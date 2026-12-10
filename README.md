@@ -16,6 +16,22 @@
 - **分级配药与闭环复检**：结合识别病害、病斑严重度分级引擎、药剂知识库与处方引擎生成配药工单、模拟喷洒作业记录，并安排 7 天 / 14 天闭环复检与防效评估。
 - **模型注册中心 / 病害知识档案 / 数据与闭环分析**：展示已发布模型版本、训练评估曲线、病害图谱与全链路闭环统计看板。
 
+---
+
+## 系统界面预览
+
+| 3D 闭环流程演示 | 环境感知与适飞总览（含土壤与 1min 自动同步） |
+| :---: | :---: |
+| ![3D 闭环流程演示](docs/screenshots/screen_showcase3d.png) | ![环境感知与适飞总览](docs/screenshots/screen_cockpit.png) |
+
+| 航拍采集与实时摄像头识别 | 智能路由与人工复核 |
+| :---: | :---: |
+| ![航拍采集与实时摄像头识别](docs/screenshots/screen_camera.png) | ![智能路由与人工复核](docs/screenshots/screen_routes.png) |
+
+| 分级配药与闭环复检 | 数据与闭环分析看板 |
+| :---: | :---: |
+| ![分级配药与闭环复检](docs/screenshots/screen_closedloop.png) | ![数据与闭环分析看板](docs/screenshots/screen_analytics.png) |
+
 ### 2. 技术栈
 - **后端框架**：Python 3.12 + Flask（`Flask>=3.0.3,<4`）+ SQLite（24 张核心业务与闭环表）
 - **视觉与机器学习**：Ultralytics YOLOv8n-cls（`ultralytics==8.3.162`）、PyTorch、scikit-learn（RandomForest）、OpenCV、Pillow
