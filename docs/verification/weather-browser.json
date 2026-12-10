@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "checks": [
+    "soybean labels/counts",
+    "focused crop tree",
+    "clickable class legend",
+    "complete SVG/PNG export",
+    "fullscreen enter/exit/Escape/denied",
+    "coordinate dialog",
+    "48-hour recommendations",
+    "whole-window checks",
+    "dispatch refetch/deduplication",
+    "pre-execution recheck",
+    "offline unknown",
+    "manual weather and thunderstorm",
+    "390/768/1440/1920 widths"
+  ],
+  "uses_controlled_weather": true,
+  "formal_business_data_modified": false
+}

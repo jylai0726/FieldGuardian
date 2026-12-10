@@ -1,0 +1,68 @@
+{
+  "status": "trained",
+  "model_version": "flight-rf-v2.0",
+  "algorithm": "RandomForestClassifier (120 trees, balanced)",
+  "trained_at": "2026-12-08T02:46:51+00:00",
+  "dataset_samples": 6000,
+  "train_samples": 4800,
+  "test_samples": 1200,
+  "class_distribution": {
+    "A": 1597,
+    "B": 877,
+    "C": 656,
+    "D": 2870
+  },
+  "cv_5fold_macro_f1_mean": 0.8383,
+  "cv_5fold_macro_f1_std": 0.0063,
+  "test_accuracy": 0.9008,
+  "test_macro_f1": 0.8622,
+  "labels": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "confusion_matrix": [
+    [
+      297,
+      23,
+      0,
+      0
+    ],
+    [
+      14,
+      149,
+      12,
+      0
+    ],
+    [
+      0,
+      19,
+      105,
+      7
+    ],
+    [
+      9,
+      16,
+      19,
+      530
+    ]
+  ],
+  "feature_importances": {
+    "wind_speed_ms": 0.17,
+    "wind_gust_ms": 0.167,
+    "next2h_max_wind": 0.1032,
+    "next2h_max_gust": 0.0939,
+    "mission_is_spray": 0.0899,
+    "illuminance_lux": 0.0799,
+    "air_temp_c": 0.0685,
+    "visibility_m": 0.0588,
+    "leaf_wetness_pct": 0.0454,
+    "air_humidity_pct": 0.0365,
+    "next2h_total_rain": 0.0253,
+    "rainfall_mm": 0.0224,
+    "is_day": 0.0217,
+    "soil_moisture_pct": 0.0175
+  },
+  "note": "物理安全护栏与农田微气候边界联合生成的四级适飞分类模型，推理阶段始终由第一层硬安全护栏兜底。"
+}

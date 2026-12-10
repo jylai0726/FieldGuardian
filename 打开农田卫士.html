@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>基于多端采集的农田卫士影像自动分析系统的设计与实现 · 启动入口</title>
+  <link rel="icon" href="static/favicon.svg" type="image/svg+xml">
+  <style>
+    :root{color-scheme:dark;--bg:#101020;--panel:#19182e;--ink:#f0eefb;--muted:#b9b4cf;--line:#38324e;--accent:#c7b5ff;--green:#91e8bc}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 85% 5%,#37245590,transparent 48%),var(--bg);color:var(--ink);font:16px/1.8 "Microsoft YaHei","PingFang SC",sans-serif}
+    main{max-width:1100px;padding:36px 32px 60px;margin:auto}.brand{display:flex;align-items:center;gap:12px;font-weight:700;letter-spacing:.08em}.brand img{width:32px;height:32px}.brand small{margin-left:auto;font-size:12px;color:var(--muted);font-weight:400;letter-spacing:.12em}
+    .hero{padding:72px 0 44px;display:grid;grid-template-columns:1.25fr 1fr;gap:54px;align-items:center}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:.18em;margin:0 0 16px}h1{font-weight:500;font-size:46px;line-height:1.4;letter-spacing:.02em;margin:0 0 20px}h1 em{color:var(--accent);font-style:normal}.intro{color:var(--muted);max-width:500px;font-size:16px;margin:0}.status{display:flex;gap:10px;align-items:center;font-size:14px;margin-top:28px}.dot{width:9px;height:9px;flex-shrink:0;background:#a9a1bc;border-radius:50%}.online .dot{background:var(--green);box-shadow:0 0 16px #91e8bc55}.online #status-text{color:var(--green)}
+    .visual{height:240px;position:relative;overflow:hidden;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#272044,#16172b)}.visual svg{width:100%;height:100%}.visual-label{position:absolute;top:18px;left:20px;font-size:11px;letter-spacing:.15em;color:#c8bedf}.visual-note{position:absolute;bottom:14px;right:18px;color:#c8bedf;font-size:11px}
+    .steps{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#19182eb3}.step{padding:23px 28px;display:grid;grid-template-columns:30px 1fr;gap:18px;border-top:1px solid var(--line)}.step:first-child{border-top:0}.number{font-size:12px;color:var(--accent);padding-top:4px}h2{font-size:18px;font-weight:500;margin:0 0 7px}.step p{margin:0;color:var(--muted);font-size:14px}.file{color:var(--ink);font-weight:500}.action-row{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:18px}.button{display:inline-flex;justify-content:center;align-items:center;text-decoration:none;border-radius:9px;padding:10px 24px;background:var(--accent);color:#231738;font-size:15px;font-weight:700}.button[aria-disabled=true]{background:#39334c;color:#c9c2d8;cursor:not-allowed}.auto{color:var(--muted);font-size:13px;display:flex;align-items:center;gap:8px}.auto input{width:16px;height:16px;accent-color:var(--accent)}code{color:#ddd4f5;font:13px/1.8 Consolas,monospace;overflow-wrap:anywhere}.hint{margin-top:24px;font-size:13px;color:var(--muted)}.project{padding-top:24px;margin-top:30px;border-top:1px solid var(--line);font-size:12px;color:#a69fbc}.noscript{color:#f2d6a3}a:focus-visible,input:focus-visible{outline:3px solid var(--green);outline-offset:5px}
+    @media(max-width:700px){main{padding:24px 20px 40px}.hero{padding:44px 0 30px;grid-template-columns:1fr;gap:26px}h1{font-size:34px}.visual{height:180px}.brand small{display:none}.visual-label{top:8px;font-size:10px}.step{padding:20px 18px;gap:10px;grid-template-columns:24px 1fr}.action-row{gap:14px}.project{line-height:1.9}}
+    @media(prefers-reduced-motion:no-preference){.visual .scan{animation:scan 5s ease-in-out infinite}@keyframes scan{50%{transform:translateY(55px)}}}
+  </style>
+</head>
+<body>
+  <main>
+    <header class="brand"><img src="static/favicon.svg" alt=""><span>农田卫士</span><small>LOCAL WORKSPACE / 本地工作空间</small></header>
+    <section class="hero">
+      <div><p class="eyebrow">FIELDGUARDIAN · 系统入口</p><h1>从一张田间影像，<br>开启<em>作物监测</em>。</h1><p class="intro">上传照片、识别病害、查看分析结果。<br>首次使用请先启动本地服务。</p><div class="status" id="status" role="status" aria-live="polite"><span class="dot"></span><span id="status-text">正在检测本机服务…</span></div></div>
+      <div class="visual" aria-hidden="true"><span class="visual-label">FIELD OBSERVATION / 田间观测</span><svg viewBox="0 0 430 240" fill="none"><defs><linearGradient id="land" x1="70" y1="80" x2="330" y2="250" gradientUnits="userSpaceOnUse"><stop stop-color="#70588d"/><stop offset="1" stop-color="#2a4253"/></linearGradient></defs><path d="M45 145 210 70 385 145 215 225Z" fill="url(#land)" stroke="#9985ba"/><g stroke="#c8b9e0" opacity=".32"><path d="m80 161 167-76M115 177 283 101M150 193 319 117M185 209 354 133M78 130l173 79M112 114l174 79M146 99l174 79M180 84l174 79"/></g><path d="m150 112 62-30 66 30-64 30Z" fill="#bca0ef" opacity=".35" class="scan"/><g stroke="#d9c5ff" stroke-width="3" stroke-linecap="round"><path d="m185 47 26 13 29-13M211 60v18M197 66l-16 8M225 66l16 8"/><ellipse cx="181" cy="45" rx="17" ry="5"/><ellipse cx="243" cy="45" rx="17" ry="5"/><ellipse cx="177" cy="77" rx="17" ry="5"/><ellipse cx="245" cy="77" rx="17" ry="5"/></g><circle cx="214" cy="150" r="9" stroke="#acdfc7"/><circle cx="214" cy="150" r="3" fill="#acdfc7"/></svg><span class="visual-note">影像采集 → YOLO识别 → 人工复核</span></div>
+    </section>
+    <section class="steps" aria-label="启动步骤">
+      <article class="step"><span class="number">01</span><div><h2>启动本地服务</h2><p>在同一文件夹中双击 <span class="file">一键启动.bat</span>。启动成功会自动打开网站，请保留启动窗口。首次使用需按 README 安装 Python 与项目依赖。</p></div></article>
+      <article class="step"><span class="number">02</span><div><h2>进入农田卫士</h2><p>网站地址：<code>http://127.0.0.1:5000</code>。本入口会持续检查服务状态。</p><div class="action-row"><a class="button" id="enter" href="http://127.0.0.1:5000/" aria-disabled="true">等待服务启动</a><label class="auto"><input id="auto-enter" type="checkbox" checked>服务就绪后自动进入</label></div></div></article>
+      <article class="step"><span class="number">03</span><div><h2>登录并查看演示资料</h2><p>本地演示账号 <span class="file">404</span>，密码 <span class="file">123456</span>。登录后选择“模拟资料”，可查看田块、照片、识别结果和处理通知。可从 <code>training/demo</code> 选图测试。</p></div></article>
+    </section>
+    <p class="hint">双击 HTML 会打开此入口页；浏览器不能替你启动 Python 服务。未进入网站时，请先双击“一键启动.bat”。若提示缺少依赖或端口占用，请查看启动窗口及 <code>docs/local-run.md</code>。</p>
+    <noscript><p class="noscript">浏览器禁用了 JavaScript。请先双击“一键启动.bat”，再手动访问 http://127.0.0.1:5000。</p></noscript>
+    <footer class="project">作品名称：基于多端采集的农田卫士影像自动分析系统的设计与实现</footer>
+  </main>
+  <script>
+    (() => {
+      const url = 'http://127.0.0.1:5000/';
+      const status = document.getElementById('status');
+      const label = document.getElementById('status-text');
+      const enter = document.getElementById('enter');
+      const auto = document.getElementById('auto-enter');
+      let ready = false, busy = false, redirect;
+      function update(value) {
+        ready = value; status.classList.toggle('online', value);
+        label.textContent = value ? '本机服务已就绪，可以进入系统' : '服务尚未启动，请双击“一键启动.bat”';
+        enter.textContent = value ? '进入系统 →' : '等待服务启动';
+        enter.setAttribute('aria-disabled', String(!value));
+        clearTimeout(redirect);
+        if (value && auto.checked) redirect = setTimeout(() => location.assign(url), 1100);
+      }
+      function check() {
+        if (busy || document.hidden) return;
+        busy = true;
+        const probe = new Image();
+        let finished = false;
+        const timeout = setTimeout(() => finish(false), 1800);
+        function finish(value) {
+          if (finished) return;
+          finished = true; clearTimeout(timeout); busy = false;
+          probe.onload = probe.onerror = null; update(value);
+        }
+        probe.onload = () => finish(true); probe.onerror = () => finish(false);
+        probe.src = url + 'static/launcher-ready.svg?t=' + Date.now();
+      }
+      enter.addEventListener('click', event => { if (!ready) { event.preventDefault(); check(); } });
+      auto.addEventListener('change', () => update(ready));
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+      check(); setInterval(check, 2600);
+    })();
+  </script>
+</body>
+</html>

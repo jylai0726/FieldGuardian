@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-28",
+  "passed": true,
+  "unit_tests": 81,
+  "ml_browser": true,
+  "weather_browser": true,
+  "workflow_browser": true,
+  "original_image_count": 14971,
+  "original_archive_count": 20,
+  "class_count": 20,
+  "demo_counts": {
+    "fields": 9,
+    "tasks": 15,
+    "photos": 80,
+    "predictions": 80,
+    "reviews": 30,
+    "notifications": 9,
+    "capture_dispatches": 9
+  },
+  "weight_hashes_matched": true,
+  "database_integrity": "ok",
+  "foreign_keys": "ok",
+  "no_live_session_or_phone_credentials": true,
+  "personal_path_scan": "passed",
+  "live_application_code_unchanged": true,
+  "environment": {
+    "Flask": "3.0.3",
+    "Pillow": "13.0.0",
+    "pytest": "7.4.4"
+  },
+  "model_result": {
+    "test_samples": 460,
+    "pipeline_top1": 0.7891304347826087,
+    "pipeline_macro_f1": 0.7881260891869851
+  },
+  "limits": [
+    "Physical drone/camera and public tunnel not validated by these isolated checks",
+    "Existing-dataset test results are not field-trial accuracy"
+  ],
+  "delivery_variant": "lightweight-demo",
+  "delivered_image_count": 60,
+  "full_dataset_included": false,
+  "training_images_included": false,
+  "validation_scope": "Historical full-package tests retained; lightweight extraction checks recorded separately",
+  "lightweight_runtime_passed": true,
+  "delivered_archive_count": 20,
+  "desktop_entry_passed": true,
+  "desktop_entry_scope": "BAT -> PowerShell -> Python supervisor; local HTML readiness; native login; owned shutdown; isolated ports"
+}

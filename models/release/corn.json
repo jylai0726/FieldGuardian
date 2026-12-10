@@ -1,0 +1,370 @@
+{
+  "id": "corn",
+  "architecture": "YOLOv8n-cls",
+  "version": "corn-yolov8n-cls-v1",
+  "weights": "corn.pt",
+  "sha256": "66529037134811b4e74518a832a88068fbcaebf9cb53ec0dfdded5238be6321a",
+  "names": {
+    "c00": "北方叶枯病",
+    "c01": "普通锈病",
+    "c02": "尾孢叶斑病",
+    "c03": "健康"
+  },
+  "image_size": 128,
+  "epochs": 13,
+  "freeze": 9,
+  "history": [
+    {
+      "epoch": 1.0,
+      "time": 2.08184,
+      "train/loss": 1.26633,
+      "metrics/accuracy_top1": 0.73864,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.89373,
+      "lr/pg0": 0.087195,
+      "lr/pg1": 0.000195,
+      "lr/pg2": 0.000195
+    },
+    {
+      "epoch": 2.0,
+      "time": 4.35755,
+      "train/loss": 0.84703,
+      "metrics/accuracy_top1": 0.82955,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.54705,
+      "lr/pg0": 0.0733898,
+      "lr/pg1": 0.000389813,
+      "lr/pg2": 0.000389813
+    },
+    {
+      "epoch": 3.0,
+      "time": 6.67207,
+      "train/loss": 0.59086,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.42107,
+      "lr/pg0": 0.0595689,
+      "lr/pg1": 0.000568875,
+      "lr/pg2": 0.000568875
+    },
+    {
+      "epoch": 4.0,
+      "time": 9.20638,
+      "train/loss": 0.49394,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.37221,
+      "lr/pg0": 0.0457322,
+      "lr/pg1": 0.000732187,
+      "lr/pg2": 0.000732187
+    },
+    {
+      "epoch": 5.0,
+      "time": 11.2583,
+      "train/loss": 0.42768,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.34879,
+      "lr/pg0": 0.0318797,
+      "lr/pg1": 0.00087975,
+      "lr/pg2": 0.00087975
+    },
+    {
+      "epoch": 6.0,
+      "time": 13.9868,
+      "train/loss": 0.45127,
+      "metrics/accuracy_top1": 0.89773,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.35514,
+      "lr/pg0": 0.0180116,
+      "lr/pg1": 0.00101156,
+      "lr/pg2": 0.00101156
+    },
+    {
+      "epoch": 7.0,
+      "time": 15.9454,
+      "train/loss": 0.3304,
+      "metrics/accuracy_top1": 0.90909,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.4352,
+      "lr/pg0": 0.00412762,
+      "lr/pg1": 0.00112763,
+      "lr/pg2": 0.00112763
+    },
+    {
+      "epoch": 8.0,
+      "time": 17.9452,
+      "train/loss": 0.33597,
+      "metrics/accuracy_top1": 0.875,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.32788,
+      "lr/pg0": 0.00110625,
+      "lr/pg1": 0.00110625,
+      "lr/pg2": 0.00110625
+    },
+    {
+      "epoch": 9.0,
+      "time": 19.8756,
+      "train/loss": 0.29364,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.28763,
+      "lr/pg0": 0.00105,
+      "lr/pg1": 0.00105,
+      "lr/pg2": 0.00105
+    },
+    {
+      "epoch": 10.0,
+      "time": 21.8459,
+      "train/loss": 0.2751,
+      "metrics/accuracy_top1": 0.89773,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.33221,
+      "lr/pg0": 0.00099375,
+      "lr/pg1": 0.00099375,
+      "lr/pg2": 0.00099375
+    },
+    {
+      "epoch": 11.0,
+      "time": 24.1219,
+      "train/loss": 0.24121,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.28453,
+      "lr/pg0": 0.0009375,
+      "lr/pg1": 0.0009375,
+      "lr/pg2": 0.0009375
+    },
+    {
+      "epoch": 12.0,
+      "time": 26.5964,
+      "train/loss": 0.22096,
+      "metrics/accuracy_top1": 0.86364,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.26098,
+      "lr/pg0": 0.00088125,
+      "lr/pg1": 0.00088125,
+      "lr/pg2": 0.00088125
+    },
+    {
+      "epoch": 13.0,
+      "time": 28.5524,
+      "train/loss": 0.22674,
+      "metrics/accuracy_top1": 0.88636,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.24781,
+      "lr/pg0": 0.000825,
+      "lr/pg1": 0.000825,
+      "lr/pg2": 0.000825
+    }
+  ],
+  "train_samples": 420,
+  "val": {
+    "split": "val",
+    "samples": 88,
+    "top1": 0.9090909090909091,
+    "macro_f1": 0.9089026915113871,
+    "mean_inference_ms": 2.9170852272644963,
+    "labels": [
+      "北方叶枯病",
+      "普通锈病",
+      "尾孢叶斑病",
+      "健康"
+    ],
+    "confusion": [
+      [
+        18,
+        0,
+        2,
+        2
+      ],
+      [
+        0,
+        20,
+        2,
+        0
+      ],
+      [
+        2,
+        0,
+        20,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        22
+      ]
+    ],
+    "per_class": [
+      {
+        "label": "北方叶枯病",
+        "precision": 0.9,
+        "recall": 0.8181818181818182,
+        "f1": 0.8571428571428571,
+        "support": 22
+      },
+      {
+        "label": "普通锈病",
+        "precision": 1.0,
+        "recall": 0.9090909090909091,
+        "f1": 0.9523809523809523,
+        "support": 22
+      },
+      {
+        "label": "尾孢叶斑病",
+        "precision": 0.8333333333333334,
+        "recall": 0.9090909090909091,
+        "f1": 0.8695652173913043,
+        "support": 22
+      },
+      {
+        "label": "健康",
+        "precision": 0.9166666666666666,
+        "recall": 1.0,
+        "f1": 0.9565217391304348,
+        "support": 22
+      }
+    ],
+    "operating_point": {
+      "threshold": 0.5,
+      "accepted": 86,
+      "coverage": 0.9772727272727273,
+      "precision": 0.9186046511627907
+    },
+    "threshold_candidates": [
+      {
+        "threshold": 0.5,
+        "accepted": 86,
+        "coverage": 0.9772727272727273,
+        "precision": 0.9186046511627907
+      },
+      {
+        "threshold": 0.55,
+        "accepted": 84,
+        "coverage": 0.9545454545454546,
+        "precision": 0.9285714285714286
+      },
+      {
+        "threshold": 0.6,
+        "accepted": 83,
+        "coverage": 0.9431818181818182,
+        "precision": 0.927710843373494
+      },
+      {
+        "threshold": 0.65,
+        "accepted": 77,
+        "coverage": 0.875,
+        "precision": 0.935064935064935
+      },
+      {
+        "threshold": 0.7,
+        "accepted": 74,
+        "coverage": 0.8409090909090909,
+        "precision": 0.9324324324324325
+      },
+      {
+        "threshold": 0.75,
+        "accepted": 71,
+        "coverage": 0.8068181818181818,
+        "precision": 0.9295774647887324
+      },
+      {
+        "threshold": 0.8,
+        "accepted": 69,
+        "coverage": 0.7840909090909091,
+        "precision": 0.9420289855072463
+      },
+      {
+        "threshold": 0.85,
+        "accepted": 66,
+        "coverage": 0.75,
+        "precision": 0.9393939393939394
+      },
+      {
+        "threshold": 0.9,
+        "accepted": 56,
+        "coverage": 0.6363636363636364,
+        "precision": 0.9642857142857143
+      },
+      {
+        "threshold": 0.95,
+        "accepted": 50,
+        "coverage": 0.5681818181818182,
+        "precision": 0.98
+      }
+    ]
+  },
+  "test": {
+    "split": "test",
+    "samples": 92,
+    "top1": 0.8695652173913043,
+    "macro_f1": 0.8695035460992907,
+    "mean_inference_ms": 18.651558695637505,
+    "labels": [
+      "北方叶枯病",
+      "普通锈病",
+      "尾孢叶斑病",
+      "健康"
+    ],
+    "confusion": [
+      [
+        17,
+        0,
+        5,
+        1
+      ],
+      [
+        0,
+        22,
+        1,
+        0
+      ],
+      [
+        5,
+        0,
+        18,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        23
+      ]
+    ],
+    "per_class": [
+      {
+        "label": "北方叶枯病",
+        "precision": 0.7727272727272727,
+        "recall": 0.7391304347826086,
+        "f1": 0.7555555555555555,
+        "support": 23
+      },
+      {
+        "label": "普通锈病",
+        "precision": 1.0,
+        "recall": 0.9565217391304348,
+        "f1": 0.9777777777777777,
+        "support": 23
+      },
+      {
+        "label": "尾孢叶斑病",
+        "precision": 0.75,
+        "recall": 0.782608695652174,
+        "f1": 0.7659574468085106,
+        "support": 23
+      },
+      {
+        "label": "健康",
+        "precision": 0.9583333333333334,
+        "recall": 1.0,
+        "f1": 0.9787234042553191,
+        "support": 23
+      }
+    ]
+  },
+  "training_seconds": 35.35534959999859,
+  "operating_threshold": 0.5
+}

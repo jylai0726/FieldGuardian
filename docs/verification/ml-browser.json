@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "errors": [],
+  "checks": [
+    "real four-model report",
+    "mixed confusion matrices",
+    "11 chart types",
+    "PNG export",
+    "crop filter",
+    "browser-independent inference queue",
+    "photo result detail",
+    "review to notification",
+    "phone upload to model",
+    "base return to model",
+    "all navigation modules",
+    "390/768/1440/1920 responsive layouts"
+  ]
+}

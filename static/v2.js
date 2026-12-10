@@ -1,0 +1,1166 @@
+'use strict';
+(() => {
+  const e = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const gradeColor = g => ({A:'excellent',B:'good',C:'warn',D:'stop'}[g] || 'good');
+  const gradeTitle = g => ({A:'极佳适飞',B:'良好可飞',C:'临界谨慎',D:'禁止飞行'}[g] || '未评估');
+  const sevColors = ['excellent','good','warn','warn','stop'];
+  const dispenseLabels = {queued:'排队中',dosing:'抽液计量中',mixing:'恒速混匀中',verifying:'浓度校验中',ready:'配液就绪'};
+  const sprayLabels = {waiting_liquid:'等待配液',preflight_check:'二次适喷校验',loading:'自动装药中',spraying:'无人机喷洒中',returning:'自动返航中',completed:'喷洒完成',aborted:'已中止'};
+  const verdictLabels = {excellent:'显著有效 (≥70%)',effective:'有效 (40–69%)',poor:'效果不佳 (<40%)',worsened:'病情扩散预警'};
+
+  window.v2Zones = [];
+  window.v2SoilTypes = ['潮土','褐土','砂壤土','黏土','黑土','紫色土','砂姜黑土','黄褐土','盐碱土'];
+  window.routesHubTab = 'routing';
+  window.closedLoopTab = 'pipeline';
+  let autoSyncTimer = null;
+  let autoSyncRemain = 60;
+  let autoSyncBusy = false;
+
+  function getAutoSyncSec() {
+    const saved = sessionStorage.getItem('farmguard-autosync-sec');
+    return saved === null ? 60 : Number(saved);
+  }
+  function stopCockpitAutoSync() {
+    if (autoSyncTimer) { clearInterval(autoSyncTimer); autoSyncTimer = null; }
+  }
+  function fmtDelta(val, unit = '') {
+    if (val == null || Math.abs(Number(val)) < 0.05) return '';
+    const n = Number(val);
+    return `<span class="delta-tag ${n > 0 ? 'up' : 'down'}">${n > 0 ? '↑+' : '↓'}${n.toFixed(1)}${unit}</span>`;
+  }
+
+  function renderFlightGauge(assess, reading, delta = null) {
+    if (!assess) {
+      return `<div class="v2-warning">尚未完成天气同步或适飞评估，请点击「同步实时天气并评估」。</div>`;
+    }
+    const cls = gradeColor(assess.grade);
+    const score = Number(assess.ml_score ?? 0);
+    const fc = assess.feature_contributions?.weather_summary || reading?.weather_api_json || {};
+    const breakdown = assess.feature_contributions?.breakdown || [];
+    const soilProf = assess.feature_contributions?.soil_profile || null;
+    const hardReasons = Array.isArray(assess.hard_gate_reasons) ? assess.hard_gate_reasons : [];
+    const probs = assess.feature_contributions?.probabilities || {};
+
+    return `
+      <div class="wx-banner">
+        <span><strong>实时气象：</strong>${e(fc.weather || '晴')} · 温度 <strong>${e(reading?.air_temp_c ?? '-')}℃</strong>${fmtDelta(delta?.air_temp_c)} · 湿度 <strong>${e(reading?.air_humidity_pct ?? '-')}%</strong>${fmtDelta(delta?.air_humidity_pct)} · 风速 <strong>${e(reading?.wind_speed_ms ?? '-')} m/s</strong>${fmtDelta(delta?.wind_speed_ms)}（阵风 ${e(reading?.wind_gust_ms ?? '-')}）</span>
+        <span class="v2-muted">未来2h降雨 ${e(fc.next2h_total_rain ?? 0)} mm · 来源：${e(fc.provider || reading?.source || '本地')} · ${e(when(reading?.recorded_at))}</span>
+      </div>
+      <div class="flight-gauge-box ${cls}">
+        <div class="flight-ring" style="--pct:${Math.max(4, Math.min(100, score))}">
+          <div class="flight-ring-inner">
+            <span class="grade">${e(assess.grade)}级</span>
+            <span class="score">${score.toFixed(1)}分</span>
+          </div>
+        </div>
+        <div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
+            <span class="v2-grade-pill ${cls}">${e(assess.grade)} · ${e(assess.grade_label || gradeTitle(assess.grade))}</span>${fmtDelta(delta?.score, '分')}
+            <span class="v2-muted">ML 适飞概率 ${(Number(assess.ml_probability || 0) * 100).toFixed(1)}% · 模型 ${e(assess.model_version)}</span>
+          </div>
+          <p style="margin:4px 0;font-size:13px">${e(assess.summary || '')}</p>
+          <div class="v2-muted" style="font-size:11.5px">等级分布：A ${(Number(probs.A||0)*100).toFixed(0)}% · B ${(Number(probs.B||0)*100).toFixed(0)}% · C ${(Number(probs.C||0)*100).toFixed(0)}% · D ${(Number(probs.D||0)*100).toFixed(0)}%</div>
+        </div>
+      </div>
+      ${hardReasons.length ? `<div class="v2-danger"><strong>硬安全护栏拦截：</strong>${hardReasons.map(e).join('；')}</div>` : ''}
+      ${breakdown.length ? `<div class="factor-grid">${breakdown.map(f => `<div class="factor-chip ${e(f.status)}"><b>${e(f.label)}</b><span>${e(f.value)} ${f.tag ? `(${e(f.tag)})` : (f.penalty > 0 ? `(-${f.penalty}分)` : '(优)')}</span></div>`).join('')}</div>` : ''}
+      ${soilProf ? `<div class="soil-advisory ${soilProf.alerts?.length ? 'warn' : ''}"><strong>土壤与微肥评估：</strong>${e(soilProf.advisory)}</div>` : ''}
+    `;
+  }
+
+  /* ================= 1. Merged Cockpit: Overview + Real-Time Multi-Location Weather + ML Flight Grader ================= */
+  window.cockpitPage = async () => {
+    stopCockpitAutoSync();
+    const data = await api('/api/v2/cockpit');
+    window.v2Zones = data.zones || [];
+    window.v2CityPresets = data.city_presets || [];
+    if (Array.isArray(data.soil_types) && data.soil_types.length) window.v2SoilTypes = data.soil_types;
+    const c = data.counts || {};
+    const fm = data.flight_model || {};
+    const scenarios = data.scenarios || {};
+    const syncSec = getAutoSyncSec();
+
+    return heading(
+      '环境感知与适飞总览',
+      '实时接入多地区准确天气 API、田间 8 维传感器与土壤理化微量元素，支持每分钟自动同步动态演变并由 ML 模型直观呈现适飞等级。',
+      `<span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="60" ${syncSec===60?'selected':''}>每 1 分钟自动同步</option><option value="15" ${syncSec===15?'selected':''}>每 15 秒演示快刷</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s 后同步` : '已暂停'}</span></span><button class="btn primary" data-v2="sync-all">立即同步实时天气</button><button class="btn" data-v2="open-new-zone">+ 新增监测地区</button>`
+    ) + `
+    <div class="v2-page">
+      <section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">CLOSED-LOOP COMMAND CENTER</div><h3>全闭环运行态势</h3></div>
+          <span class="v2-grade-pill good">适飞 ML 模型 ${e(fm.model_version || 'flight-rf-v2.0')} · 测试准确率 ${fm.test_accuracy ? (fm.test_accuracy*100).toFixed(1)+'%' : '-'} / F1 ${fm.test_macro_f1 || '-'}</span>
+        </div>
+        <div class="v2-kpi-strip">
+          <div class="v2-kpi good"><strong data-kpi-flyable>${c.zones_flyable || 0} / ${c.zones_total || 0}</strong><span>当前适飞区域 (A/B级)</span></div>
+          <div class="v2-kpi accent"><strong>${c.dispatched_tasks || 0}</strong><span>已派发巡检任务</span></div>
+          <div class="v2-kpi warn"><strong>${c.pending_routes || 0}</strong><span>待审核模型路由</span></div>
+          <div class="v2-kpi"><strong>${c.active_models || 0}</strong><span>注册表活跃模型</span></div>
+          <div class="v2-kpi warn"><strong>${c.pending_prescriptions || 0}</strong><span>待签发智能处方</span></div>
+          <div class="v2-kpi accent"><strong>${c.active_sprays || 0}</strong><span>进行中无人喷洒</span></div>
+          <div class="v2-kpi"><strong>${c.pending_followups || 0}</strong><span>待 24h 药效复检</span></div>
+          <div class="v2-kpi good"><strong>${c.efficacy_closed || 0}</strong><span>已完成闭环评估</span></div>
+        </div>
+        <div class="v2-pipeline-steps">
+          <div class="v2-pipe-step"><b>1. 气象+土壤感知</b><span>1分钟动态同步 · 8维传感+微量元素</span></div>
+          <div class="v2-pipe-step"><b>2. 间隔检索派发</b><span>A/B 级自动派发 · C 级人工确认</span></div>
+          <div class="v2-pipe-step"><b>3. Agent 智能选模</b><span>气候+季节+土壤+作物+视觉 5步推理</span></div>
+          <div class="v2-pipe-step"><b>4. 病斑分级 (DI)</b><span>0-4 级病斑面积与批次病情指数</span></div>
+          <div class="v2-pipe-step"><b>5. 历史优选配药</b><span>抗药性轮换 + 历史防效 + 微肥协同</span></div>
+          <div class="v2-pipe-step"><b>6. 喷洒与 24h 闭环</b><span>二次适喷校验 → 24h 自动复飞评估</span></div>
+        </div>
+      </section>
+
+      <div class="v2-grid">
+        ${data.zones.map(z => {
+          const r = z.latest_reading || {};
+          const a = z.latest_assessment;
+          return `<section class="v2-card" data-zone-card="${e(z.id)}">
+            <div class="v2-card-head">
+              <div>
+                <h3>${e(z.name)}</h3>
+                <p class="v2-muted" style="margin:2px 0 0">${e(z.region || '自定义地区')} · 作物 ${e(cropName(z.crop))}（${e(z.growth_stage || '生长期')}）· ${e(z.area_mu)} 亩 · 土壤 <strong>${e(z.soil_type || '潮土')}</strong> (pH ${e(z.soil_ph ?? 7.1)})</p>
+                <p class="v2-muted" style="margin:2px 0 0">坐标 ${e(z.latitude)}, ${e(z.longitude)} · 常规间隔 ${e(z.scout_interval_hours)}h · ${z.hours_since_last_flight != null ? `距上次飞行 ${z.hours_since_last_flight}h` : '尚无历史飞行记录（可立即首飞）'}</p>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center">
+                <button class="btn primary" data-v2="sync-zone" data-zone="${e(z.id)}">同步实时天气</button>
+                ${!['zone_1','zone_2'].includes(z.id) ? `<button class="btn danger" data-v2="del-zone" data-zone="${e(z.id)}">移除</button>` : ''}
+              </div>
+            </div>
+
+            <div data-zone-gauge="${e(z.id)}">${renderFlightGauge(a, r)}</div>
+
+            <div class="v2-presets">
+              <span class="v2-muted" style="align-self:center;margin-right:4px">快捷工况演练：</span>
+              ${Object.entries(scenarios).map(([k, s]) => `<button class="btn" type="button" data-v2="scenario" data-zone="${e(z.id)}" data-scenario="${e(k)}" title="${e(s.description)}">${e(s.label.split('（')[0])}</button>`).join('')}
+            </div>
+
+            <details style="margin-top:12px">
+              <summary class="v2-muted" style="cursor:pointer">展开 / 手动微调 8 项田间气象传感器指标</summary>
+              <form class="v2-form sensor-form" data-zone="${e(z.id)}">
+                <label>冠层温度℃<input name="air_temp_c" type="number" step="0.1" value="${e(r.air_temp_c ?? 22)}"></label>
+                <label>相对湿度%<input name="air_humidity_pct" type="number" step="0.1" value="${e(r.air_humidity_pct ?? 60)}"></label>
+                <label>近地风速m/s<input name="wind_speed_ms" type="number" step="0.1" value="${e(r.wind_speed_ms ?? 2.0)}"></label>
+                <label>阵风峰值m/s<input name="wind_gust_ms" type="number" step="0.1" value="${e(r.wind_gust_ms ?? 3.1)}"></label>
+                <label>光照强度lux<input name="illuminance_lux" type="number" step="100" value="${e(r.illuminance_lux ?? 32000)}"></label>
+                <label>土壤含水%<input name="soil_moisture_pct" type="number" step="0.1" value="${e(r.soil_moisture_pct ?? 35)}"></label>
+                <label>叶面露水%<input name="leaf_wetness_pct" type="number" step="0.1" value="${e(r.leaf_wetness_pct ?? 20)}"></label>
+                <label>现场降雨mm/h<input name="rainfall_mm" type="number" step="0.1" value="${e(r.rainfall_mm ?? 0)}"></label>
+                <button class="btn primary" type="submit">保存传感并重新评分</button>
+              </form>
+            </details>
+
+            <details style="margin-top:8px">
+              <summary class="v2-muted" style="cursor:pointer">展开 / 配置土壤种类与微量元素（pH / N / Zn / B / Fe）</summary>
+              <form class="v2-form soil-form" data-zone="${e(z.id)}">
+                <label>土壤种类<select name="soil_type">${window.v2SoilTypes.map(st => `<option value="${e(st)}" ${st===(z.soil_type||'潮土')?'selected':''}>${e(st)}</option>`).join('')}</select></label>
+                <label>土壤 pH<input name="soil_ph" type="number" step="0.1" min="3.5" max="10" value="${e(z.soil_ph ?? 7.1)}"></label>
+                <label>速效氮 N (mg/kg)<input name="soil_n_mgkg" type="number" step="1" min="5" max="400" value="${e(z.soil_n_mgkg ?? 92)}"></label>
+                <label>有效锌 Zn (mg/kg)<input name="soil_zn_mgkg" type="number" step="0.05" min="0.05" max="20" value="${e(z.soil_zn_mgkg ?? 1.35)}"></label>
+                <label>有效硼 B (mg/kg)<input name="soil_b_mgkg" type="number" step="0.05" min="0.05" max="10" value="${e(z.soil_b_mgkg ?? 0.65)}"></label>
+                <label>有效铁 Fe (mg/kg)<input name="soil_fe_mgkg" type="number" step="0.5" min="0.5" max="150" value="${e(z.soil_fe_mgkg ?? 14.5)}"></label>
+                <button class="btn primary" type="submit">保存土壤指标并更新评估</button>
+              </form>
+            </details>
+
+            <div class="v2-actions">
+              <button class="btn primary" data-v2="auto-dispatch" data-zone="${e(z.id)}">自动检索间隔并派发</button>
+              <button class="btn" data-v2="manual-dispatch" data-zone="${e(z.id)}" data-grade="${e(a?.grade || 'C')}">人工确认派发</button>
+              <button class="btn" data-v2="assess-spray" data-zone="${e(z.id)}">查看适喷校验</button>
+            </div>
+          </section>`;
+        }).join('')}
+      </div>
+
+      <section class="v2-card">
+        <div class="v2-card-head">
+          <h3>最近无人机派发与间隔校验记录</h3>
+          <a href="#upload" class="btn">前往航拍采集与回传 →</a>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="v2-table">
+            <thead><tr><th>时间</th><th>监测区域</th><th>任务类型</th><th>触发方式</th><th>距上次飞行</th><th>状态</th><th>说明 / 关联任务</th></tr></thead>
+            <tbody>
+              ${data.dispatches.length ? data.dispatches.map(d => `<tr>
+                <td class="v2-muted">${e(when(d.created_at))}</td>
+                <td>${e(d.zone_name)}</td>
+                <td>${e({scout:'常规巡田',recheck:'24h药效复检',spray:'植保喷洒'}[d.mission_type] || d.mission_type)}</td>
+                <td>${e({auto:'自动调度',manual:'人工派发',manual_override:'人工确认/放行'}[d.trigger_mode] || d.trigger_mode)}</td>
+                <td>${d.hours_since_last != null ? `${d.hours_since_last}h / ${d.required_interval_hours}h` : '首轮'}</td>
+                <td><span class="v2-grade-pill ${d.status==='dispatched'?'excellent':d.status==='skipped_interval'?'warn':'stop'}">${e({dispatched:'已派发',skipped_interval:'冷却期跳过',blocked:'拦截禁飞',completed:'已完成'}[d.status] || d.status)}</span></td>
+                <td>${e(d.reason || '')}${d.task_id ? ` · <button class="btn link-btn" data-action="task" data-id="${d.task_id}">任务 #${d.task_id}</button>` : ''}</td>
+              </tr>`).join('') : '<tr><td colspan="7" class="v2-muted">暂无派发记录。点击上方「自动检索间隔并派发」或「人工确认派发」即可体验。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>`;
+  };
+
+  function openNewZoneDialog() {
+    const presets = window.v2CityPresets || [];
+    openDialog(dialogHead('新增监测地区（支持任意城市实时天气 API）') + `
+      <div class="dialog-body compact">
+        <div class="v2-form" style="margin-top:0;grid-template-columns:1fr auto">
+          <label>搜索城市或地区名称<input id="geocode-query" placeholder="例如：洛阳、开封、武汉、成都、哈尔滨"></label>
+          <button class="btn" type="button" id="geocode-btn">查询经纬度</button>
+        </div>
+        <div id="geocode-results" class="city-chips">
+          ${presets.slice(0, 8).map(c => `<button type="button" class="btn" data-pick-city data-name="${e(c.name)}" data-region="${e(c.region)}" data-lat="${c.latitude}" data-lon="${c.longitude}" data-soil="${e(c.soil_type||'潮土')}" data-ph="${c.soil_ph??7.1}" data-n="${c.soil_n_mgkg??92}" data-zn="${c.soil_zn_mgkg??1.35}" data-b="${c.soil_b_mgkg??0.65}" data-fe="${c.soil_fe_mgkg??14.5}">${e(c.name)}</button>`).join('')}
+        </div>
+        <form id="new-zone-form" class="v2-form">
+          <label style="grid-column:1/-1">监测区域名称<input name="name" required placeholder="例如：区域3·洛阳小麦监测点"></label>
+          <label>所属地区<input name="region" placeholder="例如：河南洛阳"></label>
+          <label>种植作物<select name="crop">${cropOptions('wheat','选择作物',true)}</select></label>
+          <label>生育期<input name="growth_stage" value="拔节期"></label>
+          <label>面积 (亩)<input name="area_mu" type="number" step="0.5" value="15"></label>
+          <label>纬度 (WGS84)<input name="latitude" type="number" step="0.0001" required value="34.6197"></label>
+          <label>经度 (WGS84)<input name="longitude" type="number" step="0.0001" required value="112.4540"></label>
+          <label>土壤种类<select name="soil_type">${window.v2SoilTypes.map(st => `<option value="${e(st)}">${e(st)}</option>`).join('')}</select></label>
+          <label>土壤 pH<input name="soil_ph" type="number" step="0.1" value="7.1"></label>
+          <label>速效氮 N (mg/kg)<input name="soil_n_mgkg" type="number" step="1" value="92"></label>
+          <label>有效锌 Zn (mg/kg)<input name="soil_zn_mgkg" type="number" step="0.05" value="1.35"></label>
+          <label>有效硼 B (mg/kg)<input name="soil_b_mgkg" type="number" step="0.05" value="0.65"></label>
+          <label>有效铁 Fe (mg/kg)<input name="soil_fe_mgkg" type="number" step="0.5" value="14.5"></label>
+          <label>常规巡检间隔 (h)<input name="scout_interval_hours" type="number" value="48"></label>
+          <div class="form-actions" style="grid-column:1/-1">
+            <button type="button" class="btn" data-action="close-dialog">取消</button>
+            <button type="submit" class="btn primary">创建并立即同步实时天气</button>
+          </div>
+        </form>
+      </div>`);
+
+    const bindPicks = () => {
+      $$('[data-pick-city]', dialog).forEach(btn => btn.addEventListener('click', () => {
+        const form = $('#new-zone-form');
+        form.elements.name.value = `监测区·${btn.dataset.name}`;
+        form.elements.region.value = btn.dataset.region;
+        form.elements.latitude.value = btn.dataset.lat;
+        form.elements.longitude.value = btn.dataset.lon;
+        if (btn.dataset.soil) form.elements.soil_type.value = btn.dataset.soil;
+        if (btn.dataset.ph) form.elements.soil_ph.value = btn.dataset.ph;
+        if (btn.dataset.n) form.elements.soil_n_mgkg.value = btn.dataset.n;
+        if (btn.dataset.zn) form.elements.soil_zn_mgkg.value = btn.dataset.zn;
+        if (btn.dataset.b) form.elements.soil_b_mgkg.value = btn.dataset.b;
+        if (btn.dataset.fe) form.elements.soil_fe_mgkg.value = btn.dataset.fe;
+      }));
+    };
+    bindPicks();
+    $('#geocode-btn')?.addEventListener('click', async () => {
+      const q = $('#geocode-query').value.trim();
+      try {
+        const res = await api(`/api/weather/geocode?q=${encodeURIComponent(q)}`);
+        const box = $('#geocode-results');
+        box.innerHTML = res.results.length
+          ? res.results.map(c => `<button type="button" class="btn" data-pick-city data-name="${e(c.name)}" data-region="${e(c.region)}" data-lat="${c.latitude}" data-lon="${c.longitude}" data-soil="${e(c.soil_type||'潮土')}" data-ph="${c.soil_ph??7.1}" data-n="${c.soil_n_mgkg??92}" data-zn="${c.soil_zn_mgkg??1.35}" data-b="${c.soil_b_mgkg??0.65}" data-fe="${c.soil_fe_mgkg??14.5}">${e(c.name)} (${e(c.region)})</button>`).join('')
+          : '<span class="v2-muted">未查到该地名，可直接填写经纬度。</span>';
+        bindPicks();
+      } catch (err) { toast(err.message, true); }
+    });
+    $('#new-zone-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const form = ev.target;
+      const body = formObject(form);
+      for (const k of ['latitude','longitude','area_mu','scout_interval_hours','soil_ph','soil_n_mgkg','soil_zn_mgkg','soil_b_mgkg','soil_fe_mgkg']) {
+        body[k] = Number(body[k]);
+      }
+      try {
+        const created = await api('/api/zones', {method:'POST', body});
+        dialog.close();
+        toast(created.weather_synced ? `已新增「${created.name}」并同步实时天气！` : `已新增「${created.name}」（当前离线，已载入基线工况）`);
+        await render();
+      } catch (err) { setFormError(form, err.message); }
+    });
+  }
+
+  async function runCockpitLiveTick() {
+    if (autoSyncBusy || !$('#auto-sync-countdown')) return;
+    autoSyncBusy = true;
+    const label = $('#auto-sync-countdown');
+    if (label) label.textContent = '正在同步…';
+    try {
+      const res = await api('/api/zones/live-tick', {method:'POST', body:{}});
+      window.v2Zones = res.zones || [];
+      const flyEl = $('[data-kpi-flyable]');
+      if (flyEl) flyEl.textContent = `${res.zones_flyable} / ${res.zones_total}`;
+      for (const z of res.zones || []) {
+        const gaugeWrap = $(`[data-zone-gauge="${z.id}"]`);
+        if (gaugeWrap) {
+          gaugeWrap.innerHTML = renderFlightGauge(z.latest_assessment, z.latest_reading, res.deltas?.[z.id]);
+          const cardEl = gaugeWrap.closest('[data-zone-card]');
+          if (cardEl) {
+            cardEl.classList.remove('v2-pulse');
+            void cardEl.offsetWidth;
+            cardEl.classList.add('v2-pulse');
+          }
+        }
+        // Keep sensor form inputs fresh unless the user is actively editing one
+        const sForm = $(`.sensor-form[data-zone="${z.id}"]`);
+        if (sForm && z.latest_reading && !sForm.contains(document.activeElement)) {
+          for (const k of ['air_temp_c','air_humidity_pct','wind_speed_ms','wind_gust_ms','illuminance_lux','soil_moisture_pct','leaf_wetness_pct','rainfall_mm']) {
+            if (sForm.elements[k] && z.latest_reading[k] != null) sForm.elements[k].value = z.latest_reading[k];
+          }
+        }
+      }
+    } catch (_) {
+      // Silent retry next interval so background sync never disrupts user
+    } finally {
+      autoSyncBusy = false;
+      const sec = getAutoSyncSec();
+      autoSyncRemain = sec;
+      if (label) label.textContent = sec ? `${autoSyncRemain}s 后同步` : '已暂停';
+    }
+  }
+
+  function startCockpitAutoSync() {
+    stopCockpitAutoSync();
+    const sec = getAutoSyncSec();
+    const dot = $('#auto-sync-dot');
+    const label = $('#auto-sync-countdown');
+    if (dot) dot.classList.toggle('paused', !sec);
+    if (!sec) {
+      if (label) label.textContent = '已暂停';
+      return;
+    }
+    autoSyncRemain = sec;
+    if (label) label.textContent = `${autoSyncRemain}s 后同步`;
+    autoSyncTimer = setInterval(() => {
+      if (!$('#auto-sync-countdown')) { stopCockpitAutoSync(); return; }
+      if (autoSyncBusy || document.hidden) return;
+      autoSyncRemain -= 1;
+      if (autoSyncRemain <= 0) {
+        runCockpitLiveTick();
+      } else {
+        $('#auto-sync-countdown').textContent = `${autoSyncRemain}s 后同步`;
+      }
+    }, 1000);
+  }
+
+  window.mountCockpitPage = () => {
+    $('#auto-sync-mode')?.addEventListener('change', ev => {
+      sessionStorage.setItem('farmguard-autosync-sec', ev.target.value);
+      startCockpitAutoSync();
+      if (Number(ev.target.value) > 0) runCockpitLiveTick();
+    });
+    startCockpitAutoSync();
+
+    $$('.sensor-form').forEach(form => form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      for (const k of Object.keys(data)) data[k] = Number(data[k]);
+      try {
+        const res = await api(`/api/zones/${form.dataset.zone}/sensors/inject`, {method:'POST', body:data});
+        toast(`传感已保存，ML 适飞评级 ${res.assessment.grade} 级（${res.assessment.ml_score}分）`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    }));
+
+    $$('.soil-form').forEach(form => form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const data = Object.fromEntries(new FormData(form));
+      for (const k of ['soil_ph','soil_n_mgkg','soil_zn_mgkg','soil_b_mgkg','soil_fe_mgkg']) data[k] = Number(data[k]);
+      try {
+        const res = await api(`/api/zones/${form.dataset.zone}/soil`, {method:'PATCH', body:data});
+        toast(`土壤指标已更新（${data.soil_type} · pH ${data.soil_ph}），重新评估为 ${res.assessment.grade} 级（${res.assessment.ml_score}分）`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    }));
+  };
+
+  /* ================= 2. Consolidated Smart Routing & Photo Review Hub ================= */
+  window.routesHubPage = async () => {
+    const tab = window.routesHubTab || 'routing';
+    const tabsBar = `<div class="v2-tabs">
+      <button class="btn ${tab==='routing'?'active':''}" data-v2="routes-tab" data-tab="routing">Agent 模型路由审核</button>
+      <button class="btn ${tab==='photos'?'active':''}" data-v2="routes-tab" data-tab="photos">照片库与病斑复核</button>
+      <button class="btn ${tab==='review'?'active':''}" data-v2="routes-tab" data-tab="review">待人工复核队列</button>
+    </div>`;
+
+    if (tab === 'photos' || tab === 'review') {
+      const inner = await photosPage(tab === 'review');
+      return tabsBar + inner;
+    }
+
+    const [routes, models, tasks] = await Promise.all([
+      api('/api/routes'),
+      api('/api/registry/models'),
+      api('/api/tasks?scope=all'),
+    ]);
+    const activeModels = models.filter(m => m.enabled);
+    const routableTasks = tasks.filter(t => t.saved > 0).slice(0, 12);
+
+    return tabsBar + heading(
+      '智能模型路由与审核中心',
+      '本地模拟 Agent 综合「监测区域作物 + 当前月份季节 + 实时传感温湿气候 + 历史病史 + 视觉初判」生成 5 步推理依据，支持人工一键确认或改选任意已注册模型。',
+      `<a href="#upload" class="btn primary">+ 上传新航拍批次</a>`
+    ) + `
+    <div class="v2-page">
+      ${routableTasks.length ? `<section class="v2-card">
+        <div class="v2-card-head"><h3>对已有航拍批次发起 / 重算 Agent 路由</h3><span class="v2-muted">选择任务后按最新气候与注册表重新评估</span></div>
+        <form id="trigger-route-form" class="v2-form" style="grid-template-columns:2fr 1fr auto">
+          <label>选择含照片的任务<select name="task_id">${routableTasks.map(t => `<option value="${t.id}">#${t.id} ${e(t.name)} (${t.saved}张 · ${e(t.field_name || '未绑区域')})</option>`).join('')}</select></label>
+          <label>审核策略<select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">高置信自动放行 / 冲突转人工</option></select></label>
+          <button class="btn primary" type="submit">执行 Agent 选模推理</button>
+        </form>
+      </section>` : ''}
+
+      ${routes.length ? routes.map(r => {
+        const trace = Array.isArray(r.agent_trace) ? r.agent_trace : [];
+        const cands = Array.isArray(r.candidates_json) ? r.candidates_json : [];
+        const isPending = r.approval_status === 'pending';
+        const badgeCls = isPending ? 'warn' : r.approval_status === 'rejected' ? 'stop' : 'excellent';
+        const statusText = {pending:'待人工确认',approved:'人工已同意',overridden:'人工已改选',auto_approved:'高置信自动放行',rejected:'已驳回'}[r.approval_status] || r.approval_status;
+
+        return `<section class="v2-card">
+          <div class="v2-card-head">
+            <div>
+              <div class="v2-kicker">ROUTE #${r.id} · ${r.photo_id ? '单图路由' : `批次路由 (${r.photo_count || 0} 张)`}</div>
+              <h3>${e(r.task_name)} ${r.zone_name ? `· ${e(r.zone_name)}` : ''}</h3>
+              <p class="v2-muted">推荐模型：<strong>${e(r.recommended_model_id)}</strong> · 当前选定：<strong>${e(r.selected_model_id || '-')}</strong> · ${e(when(r.created_at))}</p>
+            </div>
+            <span class="v2-grade-pill ${badgeCls}">${statusText}</span>
+          </div>
+
+          <div class="v2-grid">
+            <div>
+              <div class="v2-kicker" style="margin-bottom:6px">本地模拟 AGENT 5 步工具调用轨迹</div>
+              <div class="agent-trace">
+                ${trace.map(st => `<div class="agent-step"><div class="agent-step-num">${e(st.step)}</div><div><strong>${e(st.title || st.tool)}</strong><span>${e(st.result)}</span></div></div>`).join('')}
+              </div>
+            </div>
+            <div>
+              <div class="v2-kicker" style="margin-bottom:6px">候选模型综合评分对比</div>
+              ${cands.map(c => `<div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(12,11,43,.32);border:1px solid rgba(255,255,255,.1)">
+                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><strong>${e(c.name || c.model_id)}</strong><strong>${(Number(c.score||0)*100).toFixed(1)}分</strong></div>
+                <div class="v2-bar-track"><div class="v2-bar-fill ${c.model_id===r.recommended_model_id?'good':''}" style="width:${Math.min(100, Math.round(Number(c.score||0)*100))}%"></div></div>
+                <div class="v2-muted" style="font-size:11.5px">${e(c.reason || '')}</div>
+              </div>`).join('')}
+
+              <div class="v2-actions" style="align-items:center">
+                <select class="route-model-select" data-route-select="${r.id}" style="min-height:38px;border-radius:9px;padding:6px 10px;background:rgba(12,11,43,.5);color:#fff;border:1px solid rgba(255,255,255,.22)">
+                  ${activeModels.map(m => `<option value="${e(m.model_id)}" ${m.model_id===(r.selected_model_id||r.recommended_model_id)?'selected':''}>${e(m.name)} (${e(m.model_id)})</option>`).join('')}
+                </select>
+                <button class="btn primary" data-v2="approve-route" data-route="${r.id}">${isPending ? '确认并执行推理' : '改选并重新推理'}</button>
+                ${isPending ? `<button class="btn danger" data-v2="reject-route" data-route="${r.id}">驳回</button>` : ''}
+                <button class="btn" data-action="task" data-id="${r.task_id}">查看批次照片</button>
+              </div>
+            </div>
+          </div>
+        </section>`;
+      }).join('') : `<section class="v2-card"><p class="v2-muted">暂无路由记录。前往「航拍采集与回传」选择监测区域上传图片，系统将自动触发本地 Agent 5 步选模。</p></section>`}
+    </div>`;
+  };
+
+  window.mountRoutesHubPage = () => {
+    $('#trigger-route-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const d = formObject(ev.target);
+      try {
+        await api(`/api/tasks/${d.task_id}/route`, {method:'POST', body:{strategy:d.strategy, force:true}});
+        toast('Agent 路由推理已更新');
+        await render();
+      } catch (err) { toast(err.message, true); }
+    });
+  };
+
+  /* ================= 3. Pluggable Model Registry Center ================= */
+  window.registryPage = async () => {
+    const models = await api('/api/registry/models');
+    return heading(
+      '插件式模型注册中心',
+      '采用标准热插拔注册机制：当前已内置 2 个核心主监测模型（小麦病害 + 玉米病害）并支持随时注册新作物、新病害或虫害的检测/分割/分类模型。',
+      `<button class="btn" data-v2="scan-registry">扫描本地插件目录</button><button class="btn primary" data-v2="open-register-model">+ 注册新模型插件</button>`
+    ) + `
+    <div class="v2-page">
+      <div class="v2-grid">
+        ${models.map(m => {
+          const crops = Array.isArray(m.applicable_crops) ? m.applicable_crops : [];
+          const months = Array.isArray(m.applicable_months) ? m.applicable_months : [];
+          const labels = m.labels_json && typeof m.labels_json === 'object' ? Object.values(m.labels_json) : [];
+          const metrics = m.metrics_json || {};
+          const climate = m.climate_profile || {};
+          return `<section class="v2-card">
+            <div class="v2-card-head">
+              <div>
+                <div class="v2-kicker">${e(m.model_id)} · ${e(m.task_type.toUpperCase())} · ${e({disease:'病害监测',pest:'虫害监测',weed:'杂草监测'}[m.target_type] || m.target_type)}</div>
+                <h3>${e(m.name)}</h3>
+              </div>
+              <span class="v2-grade-pill ${m.enabled ? 'excellent' : 'warn'}">${m.enabled ? '已启用' : '已停用'}</span>
+            </div>
+            <p class="v2-muted">适用作物：<strong>${e(crops.map(cropName).join('、') || '通用')}</strong> · 高发月份：${e(months.join(',') || '全年')}</p>
+            <p class="v2-muted">气候先验：${e(climate.desc || (climate.temp_range ? `${climate.temp_range[0]}–${climate.temp_range[1]}℃` : '全气候'))} · 严重度方式：<code>${e(m.severity_mode)}</code></p>
+            ${metrics.test_top1 ? `<p class="v2-muted">历史独立测试 Top-1：<strong>${(metrics.test_top1*100).toFixed(1)}%</strong> · 宏F1：<strong>${(metrics.test_macro_f1*100).toFixed(1)}%</strong> · 耗时 ${metrics.mean_inference_ms} ms</p>` : `<p class="v2-muted">运行时：<code>${e(m.runtime)}</code> · 版本 ${e(m.version)}</p>`}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${labels.map(l => `<span class="badge">${e(l)}</span>`).join('')}</div>
+            <div class="v2-actions">
+              <button class="btn ${m.enabled ? '' : 'primary'}" data-v2="toggle-model" data-model="${e(m.model_id)}" data-enabled="${!m.enabled}">${m.enabled ? '停用模型' : '启用模型'}</button>
+              ${m.enabled ? `<button class="btn" data-v2="test-model" data-model="${e(m.model_id)}" data-name="${e(m.name)}">传图试跑</button>` : ''}
+              ${!m.is_builtin ? `<button class="btn danger" data-v2="delete-model" data-model="${e(m.model_id)}">卸载插件</button>` : ''}
+            </div>
+          </section>`;
+        }).join('')}
+      </div>
+      <div class="v2-card">
+        <div class="v2-card-head"><h3>模型插件热插拔说明</h3><span class="v2-muted">目录：models/registry/&lt;model_id&gt;/plugin.json</span></div>
+        <p class="v2-muted">系统支持直接上传 Ultralytics YOLOv8 <code>detect / segment / classify</code> 权重（<code>.pt</code>）在线注册；即便暂未上传权重，也可先注册作物/虫害插件包并启用视觉病斑分割启发式演练模式，Agent 路由会自动发现并纳入候选列表。</p>
+      </div>
+    </div>`;
+  };
+
+  function openRegisterModelDialog() {
+    openDialog(dialogHead('注册新监测模型插件（热插拔接入）') + `
+      <div class="dialog-body compact">
+        <form id="register-model-form" class="v2-form">
+          <label>模型唯一 ID<input name="model_id" required placeholder="例如：pest_aphid_det_v1"></label>
+          <label>模型显示名称<input name="name" required placeholder="例如：麦田蚜虫目标检测模型"></label>
+          <label>任务类型<select name="task_type"><option value="detect">目标检测 (detect)</option><option value="segment">实例分割 (segment)</option><option value="classify">图像分类 (classify)</option></select></label>
+          <label>监测对象<select name="target_type"><option value="pest">虫害 (pest)</option><option value="disease">病害 (disease)</option><option value="weed">杂草 (weed)</option></select></label>
+          <label>适用作物 (逗号分隔)<input name="applicable_crops" value="wheat" placeholder="wheat,corn,rice"></label>
+          <label>高发月份 (逗号分隔)<input name="applicable_months" value="4,5,6,7,8" placeholder="4,5,6"></label>
+          <label style="grid-column:1/-1">识别标签 (逗号分隔)<input name="labels" required value="蚜虫,玉米螟,健康" placeholder="蚜虫,健康"></label>
+          <label style="grid-column:1/-1">可选上传 YOLO 权重 (.pt)<input name="weights" type="file" accept=".pt"><small class="v2-muted">留空则以启发式病斑/目标插件模式立即可用，后续可随时替换 .pt 权重。</small></label>
+          <div class="form-actions" style="grid-column:1/-1">
+            <button type="button" class="btn" data-action="close-dialog">取消</button>
+            <button type="submit" class="btn primary">立即注册并启用</button>
+          </div>
+        </form>
+      </div>`);
+    $('#register-model-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const fd = new FormData(ev.target);
+      try {
+        const res = await api('/api/registry/models', {method:'POST', body:fd});
+        dialog.close();
+        toast(`模型「${res.name}」已热注册并启用，路由中心立即可选！`);
+        await render();
+      } catch (err) { setFormError(ev.target, err.message); }
+    });
+  }
+
+  function openTestModelDialog(modelId, modelName) {
+    openDialog(dialogHead(`在线试跑：${modelName}`) + `
+      <div class="dialog-body compact">
+        <form id="test-model-form" class="v2-form">
+          <label style="grid-column:1/-1">选择田间测试图片<input name="file" type="file" required accept=".jpg,.jpeg,.png,.webp"></label>
+          <button type="submit" class="btn primary">运行推理与严重度评估</button>
+        </form>
+        <div id="test-model-out" style="margin-top:14px"></div>
+      </div>`);
+    $('#test-model-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const out = $('#test-model-out');
+      out.innerHTML = '<div class="loading">正在推理与分割计算…</div>';
+      try {
+        const res = await api(`/api/registry/models/${encodeURIComponent(modelId)}/test`, {method:'POST', body:new FormData(ev.target)});
+        out.innerHTML = `<div class="v2-ok">
+          <strong>识别结论：${e(res.primary_label)}（置信度 ${(Number(res.disease_confidence||0)*100).toFixed(1)}%）</strong><br>
+          严重度：<strong>${res.severity_level} 级 · ${e(res.grade_label)}</strong> · 病斑面积占比 ${(Number(res.lesion_area_ratio||0)*100).toFixed(1)}% · 检出区域 ${res.detection_count || 0} 处 · 耗时 ${res.inference_ms} ms
+        </div>`;
+      } catch (err) { out.innerHTML = `<div class="v2-danger">${e(err.message)}</div>`; }
+    });
+  }
+
+  /* ================= 4. Severity -> Prescription -> Dispensing -> Spraying -> 24h Closed Loop ================= */
+  window.closedLoopPage = async () => {
+    const [severities, prescriptions, dispenses, sprays, followups, efficacies, pesticides] = await Promise.all([
+      api('/api/severity'),
+      api('/api/prescriptions'),
+      api('/api/dispense'),
+      api('/api/spray'),
+      api('/api/followups'),
+      api('/api/efficacy'),
+      api('/api/pesticides'),
+    ]);
+    const batchSevs = severities.filter(s => s.photo_id == null);
+
+    return heading(
+      '分级配药与 24h 药效闭环',
+      '从区域病情指数 (DI) 分级 → 历史药效与抗药性轮换智能配药 → 自动配药机 → 二次适喷校验与无人喷洒 → 24h 自动复检与防效反哺。'
+    ) + `
+    <div class="v2-page">
+      <!-- Stage 1: Batch Severity Reports -->
+      <section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">STEP 1 · SEVERITY GRADING (DI)</div><h3>区域病虫害严重度分级报告（批次综合 DI）</h3></div>
+          <span class="v2-muted">公式：DI = Σ(各级样本数 × 级值) / (总样本 × 4) × 100</span>
+        </div>
+        <div style="overflow-x:auto">
+          <table class="v2-table">
+            <thead><tr><th>报告 / 任务</th><th>监测区域</th><th>主导病虫害</th><th>病斑面积比 / 检出数</th><th>病情指数 DI</th><th>综合等级</th><th>操作</th></tr></thead>
+            <tbody>
+              ${batchSevs.length ? batchSevs.map(s => `<tr>
+                <td>#${s.id} · ${e(s.task_name)}</td>
+                <td>${e(s.zone_name)} (${e(s.area_mu || 10)}亩)</td>
+                <td><strong>${e(s.primary_target)}</strong></td>
+                <td>${(Number(s.lesion_area_ratio||0)*100).toFixed(1)}% / ${s.detection_count || 0} 处</td>
+                <td><strong>${Number(s.disease_index || 0).toFixed(1)}</strong></td>
+                <td><span class="v2-grade-pill ${sevColors[s.severity_level] || 'good'}">${s.severity_level}级 · ${e(s.grade_label)}</span></td>
+                <td>
+                  ${s.severity_level > 0 ? `<button class="btn primary" data-v2="gen-rx" data-sev="${s.id}">生成智能配药处方</button>` : '<span class="v2-muted">健康无需施药</span>'}
+                  <button class="btn" data-v2="override-sev" data-sev="${s.id}" data-cur="${s.severity_level}">人工调级</button>
+                </td>
+              </tr>`).join('') : '<tr><td colspan="7" class="v2-muted">暂无批次分级报告。上传图片并完成模型推理后，系统自动计算单图与区域综合 DI。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Stage 2: Smart Prescriptions + Stage 3: Auto Dispensing -->
+      <div class="v2-grid">
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">STEP 2 · SMART PRESCRIPTION</div><h3>历史驱动智能配药处方单</h3></div>
+            <span class="v2-muted">${prescriptions.length} 条</span>
+          </div>
+          ${prescriptions.length ? prescriptions.map(pr => {
+            const basis = pr.decision_basis || {};
+            const notes = basis.notes || [];
+            const hasDisp = dispenses.some(d => d.prescription_id === pr.id);
+            return `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+                <strong>处方 #${pr.id} · ${e(pr.pesticide_name)}</strong>
+                <span class="v2-grade-pill ${pr.approval_status==='approved'?'excellent':'warn'}">${pr.approval_status==='approved'?'已签发':'待人工审核'}</span>
+              </div>
+              <p class="v2-muted" style="margin:6px 0">${e(pr.zone_name)} · ${e(pr.primary_target)} (${pr.severity_level}级) · 机理 ${e(pr.moa_group)}</p>
+              <p style="font-size:13px"><strong>配比方案：</strong>母液 <strong>${pr.concentrate_ml} mL</strong> + 兑水 <strong>${pr.water_liters} L</strong>（稀释 ${e(pr.dilution_ratio)}，总药液 ${pr.total_liquid_liters} L / ${pr.area_mu} 亩）</p>
+              <ul class="v2-muted" style="margin:6px 0 0 18px;font-size:12px">${notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
+              <div class="v2-actions">
+                ${pr.approval_status!=='approved' ? `<button class="btn primary" data-v2="approve-rx" data-rx="${pr.id}">农技审核签发处方</button>` : !hasDisp ? `<button class="btn primary" data-v2="start-dispense" data-rx="${pr.id}">下发自动配药机器人</button>` : '<span class="v2-muted">已下发至自动配药平台</span>'}
+              </div>
+            </div>`;
+          }).join('') : '<p class="v2-muted">暂无处方单。在上方严重度报告点击「生成智能配药处方」即可结合历史防效与抗药性轮换生成。</p>'}
+        </section>
+
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">STEP 3 · EMBODIED DISPENSING</div><h3>自动配药机 / 具身机器人状态</h3></div>
+            <span class="v2-muted">${dispenses.length} 条</span>
+          </div>
+          ${dispenses.length ? dispenses.map(o => {
+            const hasSpray = sprays.some(sp => sp.dispense_order_id === o.id);
+            return `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+                <strong>配药单 #${o.id} · ${e(o.pesticide_name)}</strong>
+                <span class="v2-grade-pill ${o.state==='ready'?'excellent':'good'}">${e(dispenseLabels[o.state] || o.state)} (${o.progress_pct}%)</span>
+              </div>
+              <div class="v2-bar-track"><div class="v2-bar-fill ${o.state==='ready'?'good':''}" style="width:${o.progress_pct}%"></div></div>
+              <p class="v2-muted">${e(o.zone_name)} · 目标母液 ${o.actual_concentrate_ml} mL · 兑水 ${o.actual_water_liters} L · 适配器 <code>${e(o.adapter_type)}</code></p>
+              <div class="v2-actions">
+                ${o.state!=='ready' ? `<button class="btn primary" data-v2="advance-dispense" data-order="${o.id}" data-complete="true">一键完成混匀就绪</button><button class="btn" data-v2="advance-dispense" data-order="${o.id}" data-complete="false">推进下一步</button>` : !hasSpray ? `<button class="btn primary" data-v2="dispatch-spray" data-order="${o.id}">执行适喷校验并起飞喷洒</button>` : '<span class="v2-muted">已装药并转入无人喷洒平台</span>'}
+              </div>
+            </div>`;
+          }).join('') : '<p class="v2-muted">暂无自动配药工单。签发处方后点击「下发自动配药机器人」。</p>'}
+        </section>
+      </div>
+
+      <!-- Stage 4: Unmanned Spraying + Stage 5: 24h Followup & Efficacy Closed Loop -->
+      <div class="v2-grid">
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">STEP 4 · AUTONOMOUS SPRAYING</div><h3>自动值守无人机喷洒作业</h3></div>
+            <span class="v2-muted">${sprays.length} 条</span>
+          </div>
+          ${sprays.length ? sprays.map(sp => `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+              <strong>喷洒单 #${sp.id} · ${e(sp.zone_name)}</strong>
+              <span class="v2-grade-pill ${sp.state==='completed'?'excellent':'good'}">${e(sprayLabels[sp.state] || sp.state)} (${sp.progress_pct}%)</span>
+            </div>
+            <div class="v2-bar-track"><div class="v2-bar-fill ${sp.state==='completed'?'good':''}" style="width:${sp.progress_pct}%"></div></div>
+            <p class="v2-muted">药剂：${e(sp.pesticide_name)} · 起飞适喷校验：<strong>${e(sp.preflight_grade || '-')}级 (${sp.preflight_score || '-'}分)</strong> · 已喷 ${sp.sprayed_area_mu}/${sp.area_mu} 亩</p>
+            <div class="v2-actions">
+              ${sp.state!=='completed' ? `<button class="btn primary" data-v2="advance-spray" data-spray="${sp.id}" data-complete="true">完成喷洒并自动建 24h 复检</button><button class="btn" data-v2="advance-spray" data-spray="${sp.id}" data-complete="false">推进进度</button>` : '<span class="v2-muted">作业完成 · 已自动生成 T+24h 药效复检计划</span>'}
+            </div>
+          </div>`).join('') : '<p class="v2-muted">暂无喷洒作业。配液就绪后将自动执行严格适喷校验并派发植保无人机。</p>'}
+        </section>
+
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">STEP 5 · 24H RECHECK CLOSED LOOP</div><h3>24 小时后药效复检调度</h3></div>
+            <span class="v2-muted">${followups.length} 条</span>
+          </div>
+          ${followups.length ? followups.map(f => `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+              <strong>复检 #${f.id} · ${e(f.zone_name)}</strong>
+              <span class="v2-grade-pill ${f.status==='evaluated'?'excellent':f.status==='dispatched'?'good':'warn'}">${e({scheduled:'等待 24h 窗口',waiting_weather:'待适飞气象',dispatched:'复飞任务已派发',evaluated:'闭环评估完成'}[f.status] || f.status)}</span>
+            </div>
+            <p class="v2-muted">原病害：${e(f.primary_target)} (施药前 DI=${f.before_di}) · 药剂：${e(f.pesticide_name)} · 计划时间：${e(when(f.due_at))}</p>
+            <div class="v2-actions">
+              ${f.status==='scheduled' ? `<button class="btn" data-v2="ff-followup" data-fup="${f.id}">模拟快进 24 小时</button><button class="btn primary" data-v2="trigger-followup" data-fup="${f.id}">触发适飞评估并复飞</button>` : ''}
+              ${f.status==='waiting_weather' ? `<button class="btn primary" data-v2="trigger-followup" data-fup="${f.id}">重新检测适飞并复飞</button>` : ''}
+              ${f.status==='dispatched' ? `<button class="btn primary" data-v2="eval-efficacy" data-fup="${f.id}" data-before="${f.before_di}">录入复检结果并评估药效</button>` : ''}
+              ${f.status==='evaluated' ? '<span class="v2-muted">已闭环归档并反哺药剂历史防效</span>' : ''}
+            </div>
+          </div>`).join('') : '<p class="v2-muted">喷洒完成后将自动创建 T+24h 药效复检任务，回归适飞调度形成闭环。</p>'}
+        </section>
+      </div>
+
+      <!-- Stage 6: Efficacy Evaluations & Pesticide Feedback Ledger -->
+      <section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">STEP 6 · DATA FEEDBACK LEDGER</div><h3>药效评估结果与药剂库历史防效反哺</h3></div>
+        </div>
+        <div style="overflow-x:auto;margin-bottom:16px">
+          <table class="v2-table">
+            <thead><tr><th>评估时间</th><th>区域 / 病害</th><th>使用药剂</th><th>施药前 DI</th><th>24h 复检 DI</th><th>病情减退率</th><th>防治评级</th><th>闭环动作</th></tr></thead>
+            <tbody>
+              ${efficacies.length ? efficacies.map(ev => `<tr>
+                <td class="v2-muted">${e(when(ev.evaluated_at))}</td>
+                <td>${e(ev.zone_name)} · ${e(ev.primary_target)}</td>
+                <td>${e(ev.pesticide_name)}<div class="v2-muted">${e(ev.moa_group)}</div></td>
+                <td>${ev.before_di} (${e(ev.before_grade)})</td>
+                <td>${ev.after_di} (${e(ev.after_grade)})</td>
+                <td><strong>${ev.reduction_rate_pct}%</strong></td>
+                <td><span class="v2-grade-pill ${ev.verdict==='excellent'?'excellent':ev.verdict==='effective'?'good':'stop'}">${e(verdictLabels[ev.verdict] || ev.verdict)}</span></td>
+                <td>${ev.next_action==='rotate_pesticide_respray' ? `<button class="btn primary" data-v2="rotate-rx" data-sev="${ev.after_report_id}" data-moa="${e(ev.moa_group)}">一键轮换药剂复喷</button>` : '<span class="v2-muted">已反哺药效台账 · 结案</span>'}</td>
+              </tr>`).join('') : '<tr><td colspan="8" class="v2-muted">完成 24h 复检评估后，此处展示施药前后 DI 对比、减退率与数据闭环反哺记录。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+        <details>
+          <summary class="v2-muted" style="cursor:pointer">查看农药知识库与实时闭环实测防效权重（${pesticides.length} 种药剂）</summary>
+          <table class="v2-table" style="margin-top:10px">
+            <thead><tr><th>药剂名称</th><th>作用机理 (MOA)</th><th>适用病虫害</th><th>基准防效</th><th>闭环实测防效</th><th>样本数</th></tr></thead>
+            <tbody>
+              ${pesticides.map(p => `<tr>
+                <td><strong>${e(p.name)}</strong></td>
+                <td>${e(p.moa_group)}</td>
+                <td class="v2-muted">${e((p.target_labels||[]).slice(0,5).join('、'))}</td>
+                <td>${(Number(p.base_efficacy_score||0)*100).toFixed(0)}%</td>
+                <td>${p.measured_efficacy_score != null ? `<strong>${(Number(p.measured_efficacy_score)*100).toFixed(1)}%</strong>` : '待闭环采样'}</td>
+                <td>${p.efficacy_samples || 0}</td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </details>
+      </section>
+    </div>`;
+  };
+
+  /* ================= 5. Live Drone Camera Simulator (frame_source + Decoupled MJPEG & Async AI) ================= */
+  let camPollTimer = null;
+  let camAutoSnapTimer = null;
+  let camAutoSnapOn = false;
+
+  window.stopLiveCameraPolling = () => {
+    if (camPollTimer) { clearInterval(camPollTimer); camPollTimer = null; }
+    if (camAutoSnapTimer) { clearInterval(camAutoSnapTimer); camAutoSnapTimer = null; }
+    camAutoSnapOn = false;
+  };
+
+  function renderCamResultHtml(st) {
+    const res = st?.latest_result;
+    if (!st?.running) {
+      return `<div class="v2-muted">启动摄像头图传后，后台异步推理线程将每 ${e(st?.infer_interval ?? 0.6)} 秒自动抽帧识别，完全不阻塞画面流畅度。</div>`;
+    }
+    if (!st.infer_enabled) {
+      return `<div class="v2-muted">实时 AI 识别已暂停（画面保持纯图传模式）。</div>`;
+    }
+    if (!res) {
+      return `<div class="v2-muted">等待首帧异步识别结果…</div>`;
+    }
+    if (res.error) {
+      return `<div class="v2-danger">识别异常：${e(res.error)}</div>`;
+    }
+    const lv = Number(res.severity_level ?? 0);
+    const sevCls = sevColors[lv] || 'good';
+    const cands = Array.isArray(res.disease_candidates) ? res.disease_candidates.slice(0, 3) : [];
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div>
+          <div class="v2-kicker">REAL-TIME INFERENCE</div>
+          <strong style="font-size:19px;color:#fff">${e(res.primary_label || '未知')}</strong>
+        </div>
+        <span class="v2-grade-pill ${sevCls}">${lv}级 · ${e(res.grade_label || '健康')}</span>
+      </div>
+      <div class="v2-muted" style="font-size:12px">
+        病斑占比 <strong>${(Number(res.lesion_area_ratio || 0) * 100).toFixed(1)}%</strong> · 检出区域 <strong>${res.detection_count || 0}</strong> 处 · 推理耗时 <strong>${res.inference_ms || '-'} ms</strong>
+      </div>
+      <div>
+        ${cands.map(c => `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>${e(c.label)}</span><span>${(Number(c.confidence || 0) * 100).toFixed(1)}%</span></div><div class="v2-bar-track"><div class="v2-bar-fill ${c.label===res.primary_label?'good':''}" style="width:${Math.min(100, Math.round(Number(c.confidence||0)*100))}%"></div></div></div>`).join('')}
+      </div>
+      <div class="v2-muted" style="font-size:11.5px">模型：<code>${e(res.model_id || st.model_id)}</code> · 更新于 ${e(when(res.analyzed_at))}</div>
+    `;
+  }
+
+  function syncCamHud(st) {
+    const hud = $('#live-cam-hud');
+    const fpsEl = $('#live-cam-fps');
+    const box = $('#live-cam-result');
+    const taskInfo = $('#live-cam-task-info');
+    if (fpsEl) fpsEl.textContent = st.running ? `LIVE · ${st.width}×${st.height} · ${st.fps} FPS` : '未连接视频源';
+    if (hud) {
+      const r = st.latest_result;
+      if (st.running && r && !r.error) {
+        const lv = Number(r.severity_level ?? 0);
+        hud.style.display = 'grid';
+        hud.innerHTML = `<span class="v2-kicker">实时识别 HUD</span><strong>${e(r.primary_label)} · ${(Number(r.disease_confidence||0)*100).toFixed(0)}%</strong><span class="v2-grade-pill ${sevColors[lv]||'good'}">${lv}级 ${e(r.grade_label)} · 占比 ${(Number(r.lesion_area_ratio||0)*100).toFixed(1)}%</span>`;
+      } else {
+        hud.style.display = 'none';
+      }
+    }
+    if (box) box.innerHTML = renderCamResultHtml(st);
+    if (taskInfo) {
+      taskInfo.innerHTML = st.active_task_id
+        ? `当前抓拍批次：<strong>任务 #${st.active_task_id}</strong>（已入库 <strong>${st.captured_count}</strong> 张） · <a href="#routes" class="btn link-btn">去路由审核</a> · <a href="#closedloop" class="btn link-btn">去分级配药</a>`
+        : '点击「抓拍入库并进入闭环」自动创建航拍任务并触发 Agent 路由与 DI 分级。';
+    }
+  }
+
+  window.liveCameraShell = () => `
+    <div id="live-camera-root" class="v2-page">
+      <div class="cam-stage-grid">
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">UAV SIMULATED LIVE FEED · FRAME_SOURCE</div><h3>实时无人机图传画面（外接摄像头 / RTSP 流）</h3></div>
+            <span id="cam-conn-pill" class="v2-grade-pill warn">待启动</span>
+          </div>
+          <div class="cam-viewport" id="cam-viewport">
+            <div class="cam-placeholder">
+              <h3>外接摄像头待接入</h3>
+              <p>选择右侧识别到的 USB 外接摄像头（或内置演示源），点击下方「启动实时图传」即可流畅观看 25–30 FPS 画面并同步叠加 AI 病害识别。</p>
+            </div>
+            <div id="live-cam-hud" class="cam-hud-badge" style="display:none"></div>
+            <span id="live-cam-fps" class="cam-hud-fps">未连接视频源</span>
+          </div>
+          <div class="cam-toolbar">
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button class="btn primary" type="button" id="cam-start-btn">启动实时图传</button>
+              <button class="btn danger" type="button" id="cam-stop-btn" disabled>停止图传</button>
+              <button class="btn blue" type="button" id="cam-snap-btn" disabled>抓拍入库并进入闭环</button>
+              <button class="btn" type="button" id="cam-autosnap-btn" disabled>开启每5秒自动巡拍</button>
+            </div>
+            <div class="cam-toggles">
+              <label><input type="checkbox" id="cam-infer-toggle" checked> 异步 AI 识别</label>
+              <label><input type="checkbox" id="cam-overlay-toggle" checked> 画面叠加病斑框</label>
+            </div>
+          </div>
+          <p id="live-cam-task-info" class="v2-muted" style="margin-top:10px">点击「抓拍入库并进入闭环」自动创建航拍任务并触发 Agent 路由与 DI 分级。</p>
+        </section>
+
+        <div class="v2-page" style="gap:14px">
+          <section class="v2-card">
+            <div class="v2-card-head">
+              <h3>摄像头与图传参数</h3>
+              <button class="btn" type="button" id="cam-probe-btn">重新扫描设备</button>
+            </div>
+            <form id="cam-config-form" class="v2-form" style="margin-top:0">
+              <label style="grid-column:1/-1">选择摄像头 / 视频源
+                <select name="source" id="cam-source-select"><option value="0">正在扫描摄像头…</option></select>
+              </label>
+              <label style="grid-column:1/-1">或手动输入 RTSP / 本地视频路径（可选）
+                <input name="custom_source" placeholder="留空则使用上方下拉选择，如 rtsp://192.168.1.10/live">
+              </label>
+              <label>Windows 采集后端
+                <select name="backend"><option value="dshow">dshow (兼容推荐)</option><option value="msmf">msmf (高帧率)</option><option value="auto">auto</option></select>
+              </label>
+              <label>画面分辨率
+                <select name="resolution"><option value="960x540">960×540 (流畅推荐)</option><option value="1280x720">1280×720 (高清)</option><option value="640x480">640×480 (极速)</option></select>
+              </label>
+              <label style="grid-column:1/-1">关联监测区域（抓拍自动归属）
+                <select name="zone_id" id="cam-zone-select">${zoneOptions(zones[0]?.id || 'zone_1')}</select>
+              </label>
+              <label>实时识别模型（热切换）
+                <select name="model_id" id="cam-model-select"><option value="wheat_disease_v2">正在读取注册表…</option></select>
+              </label>
+              <label>识别频率
+                <select name="infer_interval"><option value="0.4">极快 (0.4s)</option><option value="0.6" selected>均衡 (0.6s)</option><option value="1.0">节能 (1.0s)</option><option value="2.0">低频 (2.0s)</option></select>
+              </label>
+            </form>
+          </section>
+
+          <section class="v2-card">
+            <div class="v2-card-head"><h3>实时病害与严重度监测</h3></div>
+            <div id="live-cam-result" class="cam-result-box"><div class="v2-muted">等待摄像头启动…</div></div>
+          </section>
+        </div>
+      </div>
+    </div>`;
+
+  window.mountLiveCamera = async () => {
+    window.stopLiveCameraPolling();
+    const root = $('#live-camera-root');
+    if (!root) return;
+
+    const form = $('#cam-config-form');
+    const sourceSel = $('#cam-source-select');
+    const modelSel = $('#cam-model-select');
+    const startBtn = $('#cam-start-btn');
+    const stopBtn = $('#cam-stop-btn');
+    const snapBtn = $('#cam-snap-btn');
+    const autoSnapBtn = $('#cam-autosnap-btn');
+    const inferToggle = $('#cam-infer-toggle');
+    const overlayToggle = $('#cam-overlay-toggle');
+    const connPill = $('#cam-conn-pill');
+
+    const applyRunningUI = (st) => {
+      const on = !!st.running;
+      startBtn.disabled = on;
+      stopBtn.disabled = !on;
+      snapBtn.disabled = !on;
+      autoSnapBtn.disabled = !on;
+      connPill.className = `v2-grade-pill ${on ? 'excellent' : (st.error ? 'stop' : 'warn')}`;
+      connPill.textContent = on ? '实时图传中' : (st.error ? '采集异常' : '待启动');
+      const vp = $('#cam-viewport');
+      if (vp) {
+        const existingImg = $('#live-cam-feed', vp);
+        if (on && !existingImg) {
+          vp.querySelector('.cam-placeholder')?.remove();
+          const img = document.createElement('img');
+          img.id = 'live-cam-feed';
+          img.alt = '实时无人机图传画面';
+          img.src = `/api/camera/stream?t=${Date.now()}`;
+          vp.prepend(img);
+        } else if (!on && existingImg) {
+          existingImg.remove();
+          const ph = document.createElement('div');
+          ph.className = 'cam-placeholder';
+          ph.innerHTML = `<h3>${st.error ? '视频流已中断' : '实时图传已停止'}</h3><p>${e(st.error || '选择摄像头设备后点击「启动实时图传」即可重新连接。')}</p>`;
+          vp.prepend(ph);
+        }
+      }
+      syncCamHud(st);
+    };
+
+    const loadDevicesAndModels = async () => {
+      try {
+        const [devRes, models] = await Promise.all([api('/api/camera/devices'), api('/api/registry/models')]);
+        const devs = devRes.devices || [];
+        sourceSel.innerHTML = devs.length
+          ? devs.map(d => `<option value="${e(d.id)}" ${d.id===devRes.status?.source?'selected':''}>${e(d.label)}</option>`).join('')
+          : '<option value="0">摄像头 #0（未检测到，可点击重新扫描）</option><option value="demo:samples">内置农田航拍演示源</option>';
+        const enabledModels = (models || []).filter(m => m.enabled);
+        modelSel.innerHTML = enabledModels.map(m => `<option value="${e(m.model_id)}" ${m.model_id===devRes.status?.model_id?'selected':''}>${e(m.name)}</option>`).join('');
+        if (devRes.status) {
+          inferToggle.checked = !!devRes.status.infer_enabled;
+          overlayToggle.checked = !!devRes.status.overlay_enabled;
+          applyRunningUI(devRes.status);
+        }
+      } catch (err) { toast(err.message, true); }
+    };
+
+    await loadDevicesAndModels();
+
+    $('#cam-probe-btn')?.addEventListener('click', async () => {
+      toast('正在扫描可用摄像头设备…');
+      await loadDevicesAndModels();
+      toast('摄像头设备列表已刷新');
+    });
+
+    startBtn?.addEventListener('click', async () => {
+      const fd = formObject(form);
+      const [w, h] = String(fd.resolution || '960x540').split('x').map(Number);
+      const source = (fd.custom_source || '').trim() || fd.source || '0';
+      startBtn.disabled = true;
+      try {
+        const st = await api('/api/camera/start', {
+          method: 'POST',
+          body: {
+            source, backend: fd.backend || 'dshow', width: w, height: h,
+            zone_id: fd.zone_id || 'zone_1', model_id: fd.model_id || 'wheat_disease_v2',
+            infer_enabled: inferToggle.checked, overlay_enabled: overlayToggle.checked,
+            infer_interval: Number(fd.infer_interval || 0.6),
+          },
+        });
+        applyRunningUI(st);
+        toast(`实时图传已启动（视频源：${source}）`);
+      } catch (err) {
+        startBtn.disabled = false;
+        toast(err.message, true);
+      }
+    });
+
+    stopBtn?.addEventListener('click', async () => {
+      if (camAutoSnapTimer) { clearInterval(camAutoSnapTimer); camAutoSnapTimer = null; camAutoSnapOn = false; autoSnapBtn.textContent = '开启每5秒自动巡拍'; }
+      try {
+        const st = await api('/api/camera/stop', {method:'POST'});
+        applyRunningUI(st);
+        toast('已停止图传并释放摄像头');
+      } catch (err) { toast(err.message, true); }
+    });
+
+    const doSnapshot = async (silent = false) => {
+      try {
+        const res = await api('/api/camera/snapshot', {method:'POST', body:{zone_id:form.elements.zone_id.value}});
+        if (!silent) toast(res.message);
+        const st = await api('/api/camera/status');
+        syncCamHud(st);
+        if (typeof loadUploadTasks === 'function') loadUploadTasks();
+      } catch (err) { if (!silent) toast(err.message, true); }
+    };
+
+    snapBtn?.addEventListener('click', async () => {
+      snapBtn.disabled = true;
+      await doSnapshot(false);
+      snapBtn.disabled = false;
+    });
+
+    autoSnapBtn?.addEventListener('click', () => {
+      if (camAutoSnapOn) {
+        clearInterval(camAutoSnapTimer);
+        camAutoSnapTimer = null;
+        camAutoSnapOn = false;
+        autoSnapBtn.textContent = '开启每5秒自动巡拍';
+        toast('已关闭自动巡拍');
+      } else {
+        camAutoSnapOn = true;
+        autoSnapBtn.textContent = '停止自动巡拍 (5s)';
+        doSnapshot(false);
+        camAutoSnapTimer = setInterval(() => {
+          if (!$('#live-camera-root')) { window.stopLiveCameraPolling(); return; }
+          doSnapshot(true);
+        }, 5000);
+      }
+    });
+
+    const pushLiveOptions = async () => {
+      try {
+        const st = await api('/api/camera/options', {
+          method: 'PATCH',
+          body: {
+            zone_id: form.elements.zone_id.value,
+            model_id: modelSel.value,
+            infer_enabled: inferToggle.checked,
+            overlay_enabled: overlayToggle.checked,
+            infer_interval: Number(form.elements.infer_interval.value || 0.6),
+          },
+        });
+        syncCamHud(st);
+      } catch (_) {}
+    };
+    [form.elements.zone_id, modelSel, form.elements.infer_interval, inferToggle, overlayToggle].forEach(el => {
+      el?.addEventListener('change', pushLiveOptions);
+    });
+
+    camPollTimer = setInterval(async () => {
+      if (!$('#live-camera-root')) { window.stopLiveCameraPolling(); return; }
+      try {
+        const st = await api('/api/camera/status');
+        applyRunningUI(st);
+      } catch (_) {}
+    }, 650);
+  };
+
+  /* ================= Unified v2 Click Dispatcher ================= */
+  document.addEventListener('click', async event => {
+    const btn = event.target.closest('[data-v2]');
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.v2;
+    btn.disabled = true;
+    try {
+      if (act === 'open-new-zone') { btn.disabled = false; openNewZoneDialog(); return; }
+      if (act === 'open-register-model') { btn.disabled = false; openRegisterModelDialog(); return; }
+      if (act === 'test-model') { btn.disabled = false; openTestModelDialog(btn.dataset.model, btn.dataset.name); return; }
+      if (act === 'routes-tab') { window.routesHubTab = btn.dataset.tab; btn.disabled = false; await render(); return; }
+
+      if (act === 'sync-zone') {
+        const res = await api(`/api/zones/${btn.dataset.zone}/sensors/sync`, {method:'POST', body:{}});
+        toast(res.message);
+        await render();
+      } else if (act === 'sync-all') {
+        const res = await api('/api/zones/sync-all', {method:'POST', body:{}});
+        toast(`已同步 ${res.synced.length} 个地区实时天气${res.errors.length ? `（${res.errors.length} 个失败）` : ''}`);
+        await render();
+      } else if (act === 'del-zone') {
+        if (!confirm('确认移除该自定义监测区域？')) { btn.disabled = false; return; }
+        await api(`/api/zones/${btn.dataset.zone}`, {method:'DELETE'});
+        toast('监测区域已移除');
+        await render();
+      } else if (act === 'scenario') {
+        const res = await api(`/api/zones/${btn.dataset.zone}/sensors/scenario`, {method:'POST', body:{scenario:btn.dataset.scenario}});
+        toast(`已切换工况，当前适飞评级 ${res.assessment.grade} 级（${res.assessment.ml_score}分）`);
+        await render();
+      } else if (act === 'auto-dispatch') {
+        const res = await api('/api/dispatches/auto-check', {method:'POST', body:{zone_id:btn.dataset.zone, mission_type:'scout'}});
+        toast(res.dispatch.reason, res.dispatch.status !== 'dispatched');
+        await render();
+      } else if (act === 'manual-dispatch') {
+        const grade = btn.dataset.grade;
+        const reason = prompt(`当前适飞等级 ${grade} 级，请输入人工派发原因：`, grade === 'C' ? '现场复核风速可控，人工确认派发巡检' : '紧急病害排查人工派发');
+        if (!reason) { btn.disabled = false; return; }
+        const forceOverride = grade === 'D' ? confirm('当前为 D 级禁飞，是否以演练强制放行模式记录审计并派发？') : false;
+        const res = await api('/api/dispatches/manual', {method:'POST', body:{zone_id:btn.dataset.zone, mission_type:'scout', reason, force_override:forceOverride}});
+        toast(res.dispatch.reason, res.dispatch.status !== 'dispatched');
+        await render();
+      } else if (act === 'assess-spray') {
+        const res = await api('/api/flight/assess', {method:'POST', body:{zone_id:btn.dataset.zone, mission_type:'spray'}});
+        toast(`喷洒适喷校验：${res.grade}级（${res.ml_score}分）— ${res.hard_gate_reasons.length ? res.hard_gate_reasons.join('；') : res.summary}`, res.grade === 'D');
+        btn.disabled = false;
+      } else if (act === 'approve-route') {
+        const sel = document.querySelector(`[data-route-select="${btn.dataset.route}"]`);
+        const modelId = sel ? sel.value : null;
+        const res = await api(`/api/routes/${btn.dataset.route}/approve`, {method:'POST', body:{model_id:modelId}});
+        toast(`已选定 ${res.model_id}，触发 ${res.queued_photos} 张照片推理与严重度计算`);
+        await render();
+      } else if (act === 'reject-route') {
+        await api(`/api/routes/${btn.dataset.route}/reject`, {method:'POST', body:{note:'人工驳回待重选'}});
+        toast('路由已驳回');
+        await render();
+      } else if (act === 'toggle-model') {
+        await api(`/api/registry/models/${encodeURIComponent(btn.dataset.model)}`, {method:'PATCH', body:{enabled:btn.dataset.enabled === 'true'}});
+        toast('模型状态已更新');
+        await render();
+      } else if (act === 'delete-model') {
+        if (!confirm('确认卸载该扩展模型插件？')) { btn.disabled = false; return; }
+        await api(`/api/registry/models/${encodeURIComponent(btn.dataset.model)}`, {method:'DELETE'});
+        toast('插件已卸载');
+        await render();
+      } else if (act === 'scan-registry') {
+        const res = await api('/api/registry/scan', {method:'POST'});
+        toast(res.message);
+        await render();
+      } else if (act === 'gen-rx') {
+        const res = await api('/api/prescriptions/generate', {method:'POST', body:{severity_report_id:Number(btn.dataset.sev)}});
+        toast(`已生成智能配药处方 #${res.id}（稀释 ${res.dilution_ratio}），请审核签发`);
+        await render();
+      } else if (act === 'override-sev') {
+        const lv = prompt('请输入人工复核严重度等级（0=健康, 1=轻度, 2=中度, 3=重度, 4=极重度）：', btn.dataset.cur);
+        if (lv === null) { btn.disabled = false; return; }
+        await api(`/api/severity/${btn.dataset.sev}`, {method:'PATCH', body:{severity_level:Number(lv)}});
+        toast('严重度等级已人工修正');
+        await render();
+      } else if (act === 'approve-rx') {
+        await api(`/api/prescriptions/${btn.dataset.rx}/approve`, {method:'POST'});
+        toast('处方已签发，可下发自动配药机器人');
+        await render();
+      } else if (act === 'start-dispense') {
+        const res = await api(`/api/dispense/${btn.dataset.rx}/start`, {method:'POST', body:{adapter_type:'sim_robot'}});
+        toast(`自动配药单 #${res.id} 已启动`);
+        await render();
+      } else if (act === 'advance-dispense') {
+        const res = await api(`/api/dispense/${btn.dataset.order}/advance`, {method:'POST', body:{complete:btn.dataset.complete === 'true'}});
+        toast(`配药进度更新：${dispenseLabels[res.state] || res.state} (${res.progress_pct}%)`);
+        await render();
+      } else if (act === 'dispatch-spray') {
+        const res = await api('/api/spray/dispatch', {method:'POST', body:{dispense_order_id:Number(btn.dataset.order)}});
+        toast(`二次适喷校验通过（${res.preflight_assessment.grade}级），喷洒无人机已起飞！`);
+        await render();
+      } else if (act === 'advance-spray') {
+        const res = await api(`/api/spray/${btn.dataset.spray}/advance`, {method:'POST', body:{complete:btn.dataset.complete === 'true'}});
+        toast(res.followup ? '喷洒完成！已自动生成 T+24h 药效复检计划' : `喷洒进度：${sprayLabels[res.mission.state]} (${res.mission.progress_pct}%)`);
+        await render();
+      } else if (act === 'ff-followup') {
+        const res = await api(`/api/followups/${btn.dataset.fup}/fast-forward`, {method:'POST'});
+        toast(res.message);
+        await render();
+      } else if (act === 'trigger-followup') {
+        const res = await api(`/api/followups/${btn.dataset.fup}/trigger`, {method:'POST', body:{}});
+        toast(res.dispatch.reason, res.dispatch.status !== 'dispatched');
+        await render();
+      } else if (act === 'eval-efficacy') {
+        const before = Number(btn.dataset.before || 50);
+        const suggested = Math.max(0, Math.round(before * 0.22));
+        const val = prompt(`施药前病情指数 DI=${before}。如已上传复检图将自动读取；若为快速演示，请输入 24h 复检病情指数 DI (0–100)：`, String(suggested));
+        if (val === null) { btn.disabled = false; return; }
+        const res = await api('/api/efficacy/evaluate', {method:'POST', body:{followup_id:Number(btn.dataset.fup), simulated_after_di:Number(val)}});
+        toast(`闭环评估完成：减退率 ${res.reduction_rate_pct}%（${verdictLabels[res.verdict]}），已自动反哺药剂历史防效！`);
+        await render();
+      } else if (act === 'rotate-rx') {
+        const res = await api('/api/prescriptions/generate', {method:'POST', body:{severity_report_id:Number(btn.dataset.sev), force_rotate_moa:btn.dataset.moa}});
+        toast(`已自动避让 ${btn.dataset.moa}，生成轮换复喷处方 #${res.id}`);
+        await render();
+      }
+    } catch (err) {
+      toast(err.message, true);
+      btn.disabled = false;
+    }
+  });
+})();

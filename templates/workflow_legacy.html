@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>传统农作物病害检测与药物喷洒流程（旧版对比）</title><link rel="icon" type="image/svg+xml" href="/static/favicon.svg"><link rel="stylesheet" href="/static/workflow-scene.css?v=20261208-legacy"><script defer src="/static/vendor/three-r128.min.js"></script><script defer src="/static/legacy-scene.js?v=20261208-legacy"></script></head><body class="legacy-mode">
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="shade"></div>
+
+<div id="hud">
+  <header id="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 4 7v8c0 7.2 5 12.6 12 15 7-2.4 12-7.8 12-15V7L16 2Z" stroke="#f0c581" stroke-width="1.6"/><path d="M16 24c0-6 1.6-9.5 6-12-.4 5.2-1.8 9-6 12Zm0 0c0-4.2-1.2-6.6-4.4-8.4.3 3.700 1.300 6.500 4.400 8.400Z" fill="#f0c581"/></svg>
+      <div><b>传统植保模式</b><span>Legacy Manual Workflow</span></div>
+    </div>
+    <div class="legend"><span class="iface">人工经验</span><span class="alert">粗放/滞后风险</span><span class="ext">数据缺失</span></div>
+    <div class="ctrl">
+      <div id="clock"><small>模拟时间</small><b id="clockv">第1天 07:30</b></div>
+      <button class="btn" id="bPrev" title="上一环节（←）">‹ 上一步</button>
+      <button class="btn primary" id="bPlay">自动演示</button>
+      <button class="btn" id="bNext" title="下一环节（→）">下一步 ›</button>
+      <button class="btn" id="bSpeed" title="播放速度">1×</button>
+      <button class="btn" id="bHud" title="隐藏界面（H）">隐藏界面</button>
+      <a class="btn switch-ver to-new" href="/workflow-scene" title="切换到农田卫士新版系统">切换新版 ⇄</a>
+    </div>
+  </header>
+
+  <aside id="left" class="col">
+    <section class="panel scope-panel"><span class="scene-kicker">LEGACY · 传统植保对比</span><h2>人工巡田与盲喷，<br>难以形成防治闭环。</h2><p>同一块 24 区块农田，演示传统散户依赖人工抽检、经验判病与背负式全田普喷的痛点。</p><div class="scene-crops"><span>抽检盲区大</span><span>诊断滞后</span><span>全田漫灌</span></div><dl class="scene-facts"><div><dt>巡田覆盖率</dt><dd id="m-cov" class="warn">待下地抽检</dd></div><div><dt>响应与确诊耗时</dt><dd id="m-lag" class="warn">第 1 天</dd></div><div><dt>施药范围与用量</dt><dd id="m-dose" class="danger">尚未施药</dd></div><div><dt>复检与电子留痕</dt><dd id="m-trace" class="danger">无档案 / 易复发</dd></div></dl></section>
+    <section class="panel grow"><h3>传统作业事件日志</h3><div id="log"></div></section>
+  </aside>
+
+  <aside id="right" class="col">
+    <section class="panel" id="stage">
+      <div class="sh"><span id="sNo">01</span><span class="badge iface" id="sBadge">人工经验</span></div>
+      <h2 id="sName"></h2>
+      <p id="sDesc"></p>
+      <dl class="io"><dt>输入</dt><dd id="sIn"></dd><dt>输出</dt><dd id="sOut"></dd></dl>
+      <div class="tech" id="sTech"></div>
+      <div id="confirm" hidden><span id="cfTxt"></span></div>
+    </section>
+    <section class="panel"><h3 id="visT">画面</h3><canvas id="vis"></canvas></section>
+    <section class="panel grow"><h3>旧版痛点与对比要点<span class="r" id="jsonTag"></span></h3><div id="json"></div></section>
+  </aside>
+
+  <nav id="timeline" aria-label="传统流程环节"></nav>
+</div>
+
+<div id="toast"></div>
+<div id="timejump">+48 小时<small>问诊与买药延误期间，田间病害持续向外扩散</small></div>
+
+<div id="intro" hidden><button id="goAuto"></button><button id="goFree"></button></div><div id="fail"><div><b id="failT">当前设备暂不能显示三维场景</b><span id="failM">请使用支持 WebGL 的现代浏览器打开本页面。三维引擎保存在本机，无需外部网络。</span></div></div>
+
+<div class="scene-caption">传统植保模式三维示意（旧版对比） · 演示人工抽检盲区、诊断滞后、背负式全田漫灌及无复检闭环痛点</div></body></html>

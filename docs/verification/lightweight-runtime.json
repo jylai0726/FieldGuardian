@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "date": "2026-11-28",
+  "root": "FieldGuardian",
+  "dataset_samples": 60,
+  "classes": 20,
+  "preview_checks": 60,
+  "business_photos": 80,
+  "model_count": 4,
+  "login_workflow_models_charts": "passed",
+  "upload_real_inference_review_notifications": [
+    {
+      "input_folder": "wheat",
+      "predicted_crop": "wheat",
+      "top_label": "条锈病",
+      "review_notification": "passed"
+    },
+    {
+      "input_folder": "corn",
+      "predicted_crop": "corn",
+      "top_label": "北方叶枯病",
+      "review_notification": "passed"
+    },
+    {
+      "input_folder": "soybean",
+      "predicted_crop": "soybean",
+      "top_label": "耙点病",
+      "review_notification": "passed"
+    }
+  ],
+  "scope": "Isolated temporary database; pristine package data not changed",
+  "unit_tests": 74
+}

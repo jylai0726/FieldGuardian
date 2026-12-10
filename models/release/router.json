@@ -1,0 +1,401 @@
+{
+  "id": "router",
+  "architecture": "YOLOv8n-cls",
+  "version": "router-yolov8n-cls-v1",
+  "weights": "router.pt",
+  "sha256": "fb03e113c9eafc110f80cf06d8dd9279840b16f13c9a92b34fbadc28e8a8a1bc",
+  "names": {
+    "wheat": "小麦",
+    "corn": "玉米",
+    "soybean": "大豆"
+  },
+  "image_size": 128,
+  "epochs": 19,
+  "freeze": 9,
+  "history": [
+    {
+      "epoch": 1.0,
+      "time": 7.79933,
+      "train/loss": 0.60056,
+      "metrics/accuracy_top1": 0.89394,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.27453,
+      "lr/pg0": 0.0679875,
+      "lr/pg1": 0.0004875,
+      "lr/pg2": 0.0004875
+    },
+    {
+      "epoch": 2.0,
+      "time": 15.5087,
+      "train/loss": 0.18811,
+      "metrics/accuracy_top1": 0.92424,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.14392,
+      "lr/pg0": 0.0351171,
+      "lr/pg1": 0.000950469,
+      "lr/pg2": 0.000950469
+    },
+    {
+      "epoch": 3.0,
+      "time": 22.6694,
+      "train/loss": 0.12511,
+      "metrics/accuracy_top1": 0.93182,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.12983,
+      "lr/pg0": 0.00220927,
+      "lr/pg1": 0.00137594,
+      "lr/pg2": 0.00137594
+    },
+    {
+      "epoch": 4.0,
+      "time": 29.9389,
+      "train/loss": 0.09883,
+      "metrics/accuracy_top1": 0.95833,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.09772,
+      "lr/pg0": 0.00133125,
+      "lr/pg1": 0.00133125,
+      "lr/pg2": 0.00133125
+    },
+    {
+      "epoch": 5.0,
+      "time": 37.5545,
+      "train/loss": 0.05783,
+      "metrics/accuracy_top1": 0.96591,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.16081,
+      "lr/pg0": 0.001275,
+      "lr/pg1": 0.001275,
+      "lr/pg2": 0.001275
+    },
+    {
+      "epoch": 6.0,
+      "time": 44.9788,
+      "train/loss": 0.05007,
+      "metrics/accuracy_top1": 0.96212,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.10951,
+      "lr/pg0": 0.00121875,
+      "lr/pg1": 0.00121875,
+      "lr/pg2": 0.00121875
+    },
+    {
+      "epoch": 7.0,
+      "time": 52.3133,
+      "train/loss": 0.04843,
+      "metrics/accuracy_top1": 0.95833,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.11576,
+      "lr/pg0": 0.0011625,
+      "lr/pg1": 0.0011625,
+      "lr/pg2": 0.0011625
+    },
+    {
+      "epoch": 8.0,
+      "time": 60.0871,
+      "train/loss": 0.04155,
+      "metrics/accuracy_top1": 0.95833,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.11094,
+      "lr/pg0": 0.00110625,
+      "lr/pg1": 0.00110625,
+      "lr/pg2": 0.00110625
+    },
+    {
+      "epoch": 9.0,
+      "time": 71.2902,
+      "train/loss": 0.0319,
+      "metrics/accuracy_top1": 0.96212,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.19011,
+      "lr/pg0": 0.00105,
+      "lr/pg1": 0.00105,
+      "lr/pg2": 0.00105
+    },
+    {
+      "epoch": 10.0,
+      "time": 83.4021,
+      "train/loss": 0.02658,
+      "metrics/accuracy_top1": 0.9697,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.2413,
+      "lr/pg0": 0.00099375,
+      "lr/pg1": 0.00099375,
+      "lr/pg2": 0.00099375
+    },
+    {
+      "epoch": 11.0,
+      "time": 95.9272,
+      "train/loss": 0.03074,
+      "metrics/accuracy_top1": 0.96591,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.09956,
+      "lr/pg0": 0.0009375,
+      "lr/pg1": 0.0009375,
+      "lr/pg2": 0.0009375
+    },
+    {
+      "epoch": 12.0,
+      "time": 108.445,
+      "train/loss": 0.02569,
+      "metrics/accuracy_top1": 0.96591,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.1545,
+      "lr/pg0": 0.00088125,
+      "lr/pg1": 0.00088125,
+      "lr/pg2": 0.00088125
+    },
+    {
+      "epoch": 13.0,
+      "time": 120.726,
+      "train/loss": 0.02218,
+      "metrics/accuracy_top1": 0.97348,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.08371,
+      "lr/pg0": 0.000825,
+      "lr/pg1": 0.000825,
+      "lr/pg2": 0.000825
+    },
+    {
+      "epoch": 14.0,
+      "time": 133.494,
+      "train/loss": 0.01923,
+      "metrics/accuracy_top1": 0.9697,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.08851,
+      "lr/pg0": 0.00076875,
+      "lr/pg1": 0.00076875,
+      "lr/pg2": 0.00076875
+    },
+    {
+      "epoch": 15.0,
+      "time": 146.351,
+      "train/loss": 0.02959,
+      "metrics/accuracy_top1": 0.97348,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.08827,
+      "lr/pg0": 0.0007125,
+      "lr/pg1": 0.0007125,
+      "lr/pg2": 0.0007125
+    },
+    {
+      "epoch": 16.0,
+      "time": 159.034,
+      "train/loss": 0.02509,
+      "metrics/accuracy_top1": 0.9697,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.22951,
+      "lr/pg0": 0.00065625,
+      "lr/pg1": 0.00065625,
+      "lr/pg2": 0.00065625
+    },
+    {
+      "epoch": 17.0,
+      "time": 171.273,
+      "train/loss": 0.01754,
+      "metrics/accuracy_top1": 0.9697,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.08847,
+      "lr/pg0": 0.0006,
+      "lr/pg1": 0.0006,
+      "lr/pg2": 0.0006
+    },
+    {
+      "epoch": 18.0,
+      "time": 183.782,
+      "train/loss": 0.01997,
+      "metrics/accuracy_top1": 0.97348,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.07819,
+      "lr/pg0": 0.00054375,
+      "lr/pg1": 0.00054375,
+      "lr/pg2": 0.00054375
+    },
+    {
+      "epoch": 19.0,
+      "time": 196.635,
+      "train/loss": 0.01347,
+      "metrics/accuracy_top1": 0.9697,
+      "metrics/accuracy_top5": 1.0,
+      "val/loss": 0.08314,
+      "lr/pg0": 0.0004875,
+      "lr/pg1": 0.0004875,
+      "lr/pg2": 0.0004875
+    }
+  ],
+  "train_samples": 1260,
+  "val": {
+    "split": "val",
+    "samples": 264,
+    "top1": 0.9734848484848485,
+    "macro_f1": 0.9734380960803013,
+    "mean_inference_ms": 6.217323106063828,
+    "labels": [
+      "玉米",
+      "大豆",
+      "小麦"
+    ],
+    "confusion": [
+      [
+        84,
+        0,
+        4
+      ],
+      [
+        0,
+        88,
+        0
+      ],
+      [
+        1,
+        2,
+        85
+      ]
+    ],
+    "per_class": [
+      {
+        "label": "玉米",
+        "precision": 0.9882352941176471,
+        "recall": 0.9545454545454546,
+        "f1": 0.9710982658959537,
+        "support": 88
+      },
+      {
+        "label": "大豆",
+        "precision": 0.9777777777777777,
+        "recall": 1.0,
+        "f1": 0.9887640449438202,
+        "support": 88
+      },
+      {
+        "label": "小麦",
+        "precision": 0.9550561797752809,
+        "recall": 0.9659090909090909,
+        "f1": 0.96045197740113,
+        "support": 88
+      }
+    ],
+    "operating_point": {
+      "threshold": 0.5,
+      "accepted": 264,
+      "coverage": 1.0,
+      "precision": 0.9734848484848485
+    },
+    "threshold_candidates": [
+      {
+        "threshold": 0.5,
+        "accepted": 264,
+        "coverage": 1.0,
+        "precision": 0.9734848484848485
+      },
+      {
+        "threshold": 0.55,
+        "accepted": 263,
+        "coverage": 0.9962121212121212,
+        "precision": 0.973384030418251
+      },
+      {
+        "threshold": 0.6,
+        "accepted": 263,
+        "coverage": 0.9962121212121212,
+        "precision": 0.973384030418251
+      },
+      {
+        "threshold": 0.65,
+        "accepted": 261,
+        "coverage": 0.9886363636363636,
+        "precision": 0.9770114942528736
+      },
+      {
+        "threshold": 0.7,
+        "accepted": 260,
+        "coverage": 0.9848484848484849,
+        "precision": 0.9769230769230769
+      },
+      {
+        "threshold": 0.75,
+        "accepted": 258,
+        "coverage": 0.9772727272727273,
+        "precision": 0.9806201550387597
+      },
+      {
+        "threshold": 0.8,
+        "accepted": 254,
+        "coverage": 0.9621212121212122,
+        "precision": 0.9803149606299213
+      },
+      {
+        "threshold": 0.85,
+        "accepted": 253,
+        "coverage": 0.9583333333333334,
+        "precision": 0.9802371541501976
+      },
+      {
+        "threshold": 0.9,
+        "accepted": 250,
+        "coverage": 0.946969696969697,
+        "precision": 0.984
+      },
+      {
+        "threshold": 0.95,
+        "accepted": 243,
+        "coverage": 0.9204545454545454,
+        "precision": 0.9876543209876543
+      }
+    ]
+  },
+  "test": {
+    "split": "test",
+    "samples": 276,
+    "top1": 0.9891304347826086,
+    "macro_f1": 0.9891679091293364,
+    "mean_inference_ms": 20.838468840575725,
+    "labels": [
+      "玉米",
+      "大豆",
+      "小麦"
+    ],
+    "confusion": [
+      [
+        90,
+        0,
+        2
+      ],
+      [
+        0,
+        91,
+        1
+      ],
+      [
+        0,
+        0,
+        92
+      ]
+    ],
+    "per_class": [
+      {
+        "label": "玉米",
+        "precision": 1.0,
+        "recall": 0.9782608695652174,
+        "f1": 0.989010989010989,
+        "support": 92
+      },
+      {
+        "label": "大豆",
+        "precision": 1.0,
+        "recall": 0.9891304347826086,
+        "f1": 0.994535519125683,
+        "support": 92
+      },
+      {
+        "label": "小麦",
+        "precision": 0.968421052631579,
+        "recall": 1.0,
+        "f1": 0.983957219251337,
+        "support": 92
+      }
+    ]
+  },
+  "training_seconds": 213.6956252000018,
+  "operating_threshold": 0.5
+}

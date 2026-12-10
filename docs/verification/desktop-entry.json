@@ -1,0 +1,11 @@
+{
+  "bat_powershell_python_start": "passed",
+  "html_local_file_offline_guard": "passed",
+  "html_service_status": "passed",
+  "html_automatic_navigation": "passed",
+  "login_and_application": "passed",
+  "responsive_390": "passed",
+  "passed": true,
+  "owned_process_shutdown": "passed",
+  "scope": "Isolated copy with temporary ports; original services untouched"
+}

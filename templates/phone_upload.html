@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1e1b4b">
+  <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
+  <link rel="icon" href="/static/favicon.svg">
+  <link rel="stylesheet" href="/static/phone.css?v=20261125-gradient-v1">
+  <script defer src="/static/phone.js"></script>
+</head>
+<body data-token="{{ token }}" data-expires="{{ expires_at }}">
+  <main class="phone-card">
+    <header class="phone-head"><span class="eyebrow">FARMGUARD · MOBILE LINK</span><h1>手机航拍照片上传</h1><p>拍下田间细节，传回监测工作台</p></header>
+    <section class="phone-body">
+      <div class="connection"><span class="dot"></span><span id="connection-state">正在确认连接…</span><span id="expires"></span></div>
+      <dl class="meta"><dt>航拍任务</dt><dd>{{ task_name }}</dd><dt>登记作物</dt><dd>{{ crop_name }}</dd></dl>
+      <div class="capture-actions"><label class="capture-button">相机拍摄<input id="camera-picker" type="file" accept="image/*" capture="environment"></label><label class="capture-button secondary">从相册选择<input id="phone-files" type="file" accept="image/jpeg,image/png,image/webp" multiple></label></div>
+      <button class="text-button" id="live-camera" type="button">开启实时取景</button>
+      <div id="camera-panel" hidden><video id="viewfinder" autoplay muted playsinline></video><div class="actions"><button id="snapshot" class="btn primary">拍摄并加入队列</button><button id="stop-camera" class="btn">关闭相机</button></div></div>
+      <p class="hint">对焦病斑，同时保留叶片全貌。支持 JPG、PNG、WebP，每张不超过20MB，每个任务最多50张。HEIC照片请转为JPG。</p>
+      <div id="phone-list" class="files" aria-live="polite"></div>
+      <div class="actions"><button id="phone-upload" class="btn primary" disabled>上传照片</button><button id="phone-clear" class="btn" disabled>清空待上传</button></div>
+      <p id="phone-status" class="status" role="status">尚未选择照片。</p>
+      <p class="hint">上传后进入原图归档与模型分析队列，连接撤销或到期后停止接收照片。</p>
+    </section>
+  </main>
+</body>
+</html>

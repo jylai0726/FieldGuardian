@@ -1,0 +1,15 @@
+__pycache__/
+.pytest_cache/
+.venv/
+data/
+artifacts/
+*.log
+.env
+runtime/
+datasets/original/
+datasets/metadata/
+backups/
+dist/
+tools/*.exe
+*.pyc
+

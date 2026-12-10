@@ -1,0 +1,61 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title><link rel="stylesheet" href="/static/workflow-scene.css?v=20261208-legacy"><script defer src="/static/vendor/three-r128.min.js"></script><script defer src="/static/workflow-scene.js?v=20261208-v2"></script></head><body>
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="shade"></div>
+
+<div id="hud">
+  <header id="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 2 4 7v8c0 7.2 5 12.6 12 15 7-2.4 12-7.8 12-15V7L16 2Z" stroke="#22d3ee" stroke-width="1.6"/><path d="M16 24c0-6 1.6-9.5 6-12-.4 5.2-1.8 9-6 12Zm0 0c0-4.2-1.2-6.6-4.4-8.4.3 3.700 1.300 6.500 4.400 8.400Z" fill="#22d3ee"/></svg>
+      <div><b>农田卫士</b><span>Field Guardian</span></div>
+    </div>
+    <div class="legend"><span class="own">系统功能</span><span class="iface">模拟环节</span><span class="ext">后续预留</span></div>
+    <div class="ctrl">
+      <div id="clock"><small>模拟时间</small><b id="clockv">07:30:00</b></div>
+      <button class="btn" id="bPrev" title="上一环节（←）">‹ 上一步</button>
+      <button class="btn primary" id="bPlay">自动演示</button>
+      <button class="btn" id="bNext" title="下一环节（→）">下一步 ›</button>
+      <button class="btn" id="bSpeed" title="播放速度">1×</button>
+      <button class="btn" id="bHud" title="隐藏界面（H）">隐藏界面</button>
+      <a class="btn switch-ver" href="/workflow-scene/legacy" title="切换到传统人工植保模式进行对比">对比旧版 ⇄</a>
+    </div>
+  </header>
+
+  <aside id="left" class="col">
+    <section class="panel scope-panel"><span class="scene-kicker">HENAN · FIELD GUARDIAN</span><h2>一张田间照片，<br>串联一次植保协作。</h2><p>聚焦河南小麦、玉米、大豆，连接拍摄计划、图像归档、分析与人工复核。</p><div class="scene-crops"><span>小麦</span><span>玉米</span><span>大豆</span></div><dl class="scene-facts"><div><dt>图像与任务归档</dt><dd>已具备</dd></div><div><dt>基地自动回传</dt><dd>本地模拟</dd></div><div><dt>三类作物模型</dt><dd id="scene-model-status">查询模型状态…</dd></div><div><dt>配药与喷洒设备</dt><dd>后续预留</dd></div></dl></section>
+    <section class="panel" id="wx" hidden>
+      <h3>气象决策引擎 <span class="badge own">系统功能</span></h3>
+      <div class="seg" id="src"><button class="on" data-s="api">气象 API</button><button data-s="sensor">环境传感器</button></div>
+      <div id="sliders"></div>
+      <div class="presets" id="presets">
+        <button data-p="ok">适宜出飞</button><button data-p="wind">大风</button><button data-p="rain">降雨</button><button data-p="calm">风险低</button>
+      </div>
+      <div class="rg"><h4>能不能飞（安全条件）</h4><ul id="rSafe"></ul></div>
+      <div class="rg"><h4>要不要飞（业务条件，满足一项即可）</h4><ul id="rBiz"></ul></div>
+      <div class="verdict" id="verdict"></div>
+    </section>
+    <section class="panel grow"><h3>演示事件日志</h3><div id="log"></div></section>
+  </aside>
+
+  <aside id="right" class="col">
+    <section class="panel" id="stage">
+      <div class="sh"><span id="sNo">01</span><span class="badge own" id="sBadge">系统功能</span></div>
+      <h2 id="sName"></h2>
+      <p id="sDesc"></p>
+      <dl class="io"><dt>输入</dt><dd id="sIn"></dd><dt>输出</dt><dd id="sOut"></dd></dl>
+      <div class="tech" id="sTech"></div>
+      <div id="confirm" hidden><span id="cfTxt"></span><button id="cfBtn">线上确认</button></div>
+    </section>
+    <section class="panel"><h3 id="visT">画面</h3><canvas id="vis"></canvas></section>
+    <section class="panel grow"><h3>在系统中可以做什么<span class="r" id="jsonTag"></span></h3><div id="json"></div></section>
+  </aside>
+
+  <nav id="timeline" aria-label="流程环节"></nav>
+</div>
+
+<div id="toast"></div>
+<div id="timejump">持续跟踪<small>后续可扩展复检；当前不生成治疗效果</small></div>
+
+<div id="intro" hidden><button id="goAuto"></button><button id="goFree"></button></div><div id="fail"><div><b id="failT">当前设备暂不能显示三维场景</b><span id="failM">可通过下方八个流程环节了解系统，并继续使用上传、照片库和人工复核。三维引擎保存在本机，无需外部网络。</span></div></div>
+
+<div class="scene-caption">三维流程示意 · 田块布局、飞行轨迹及图像效果为演示，不发出真实飞行或施药指令</div></body></html>

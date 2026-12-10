@@ -1,0 +1,4296 @@
+{
+  "samples": 460,
+  "top1": 0.7891304347826087,
+  "crop_accuracy": 0.9826086956521739,
+  "macro_f1": 0.7881260891869851,
+  "labels": [
+    "wheat / 白粉病",
+    "wheat / 秆锈病",
+    "wheat / 黑穗病",
+    "wheat / 黄斑叶枯病",
+    "wheat / 壳针孢叶枯病",
+    "wheat / 条锈病",
+    "wheat / 叶枯病",
+    "wheat / 叶锈病",
+    "wheat / 健康",
+    "corn / 北方叶枯病",
+    "corn / 普通锈病",
+    "corn / 尾孢叶斑病",
+    "corn / 健康",
+    "soybean / 耙点病",
+    "soybean / 猝死综合征",
+    "soybean / 黄化花叶病",
+    "soybean / 蛙眼病",
+    "soybean / 细菌性斑点病",
+    "soybean / 锈病",
+    "soybean / 健康"
+  ],
+  "confusion": [
+    [
+      13,
+      0,
+      1,
+      0,
+      0,
+      1,
+      3,
+      1,
+      3,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      16,
+      0,
+      1,
+      0,
+      0,
+      4,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      1,
+      18,
+      2,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      1,
+      2,
+      11,
+      3,
+      0,
+      4,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      22,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      23,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      1,
+      1,
+      2,
+      14,
+      2,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0,
+      2,
+      0,
+      1,
+      1,
+      16,
+      0,
+      1,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      1,
+      0,
+      21,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      15,
+      0,
+      5,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      22,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      5,
+      0,
+      18,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      23,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      20,
+      0,
+      0,
+      1,
+      1,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      20,
+      0,
+      3,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      21,
+      0,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      1,
+      18,
+      1,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      0,
+      1,
+      0,
+      17,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      4,
+      1,
+      0,
+      0,
+      0,
+      18,
+      0
+    ],
+    [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      6,
+      17
+    ]
+  ],
+  "per_class": [
+    {
+      "label": "wheat / 白粉病",
+      "precision": 0.7647058823529411,
+      "recall": 0.5652173913043478,
+      "f1": 0.65,
+      "support": 23
+    },
+    {
+      "label": "wheat / 秆锈病",
+      "precision": 0.8421052631578947,
+      "recall": 0.6956521739130435,
+      "f1": 0.7619047619047619,
+      "support": 23
+    },
+    {
+      "label": "wheat / 黑穗病",
+      "precision": 0.8571428571428571,
+      "recall": 0.782608695652174,
+      "f1": 0.8181818181818182,
+      "support": 23
+    },
+    {
+      "label": "wheat / 黄斑叶枯病",
+      "precision": 0.5789473684210527,
+      "recall": 0.4782608695652174,
+      "f1": 0.5238095238095238,
+      "support": 23
+    },
+    {
+      "label": "wheat / 壳针孢叶枯病",
+      "precision": 0.8461538461538461,
+      "recall": 0.9565217391304348,
+      "f1": 0.8979591836734694,
+      "support": 23
+    },
+    {
+      "label": "wheat / 条锈病",
+      "precision": 0.8214285714285714,
+      "recall": 1.0,
+      "f1": 0.9019607843137255,
+      "support": 23
+    },
+    {
+      "label": "wheat / 叶枯病",
+      "precision": 0.4827586206896552,
+      "recall": 0.6086956521739131,
+      "f1": 0.5384615384615384,
+      "support": 23
+    },
+    {
+      "label": "wheat / 叶锈病",
+      "precision": 0.7272727272727273,
+      "recall": 0.6956521739130435,
+      "f1": 0.7111111111111111,
+      "support": 23
+    },
+    {
+      "label": "wheat / 健康",
+      "precision": 0.875,
+      "recall": 0.9130434782608695,
+      "f1": 0.8936170212765957,
+      "support": 23
+    },
+    {
+      "label": "corn / 北方叶枯病",
+      "precision": 0.6521739130434783,
+      "recall": 0.6521739130434783,
+      "f1": 0.6521739130434783,
+      "support": 23
+    },
+    {
+      "label": "corn / 普通锈病",
+      "precision": 1.0,
+      "recall": 0.9565217391304348,
+      "f1": 0.9777777777777777,
+      "support": 23
+    },
+    {
+      "label": "corn / 尾孢叶斑病",
+      "precision": 0.72,
+      "recall": 0.782608695652174,
+      "f1": 0.75,
+      "support": 23
+    },
+    {
+      "label": "corn / 健康",
+      "precision": 0.92,
+      "recall": 1.0,
+      "f1": 0.9583333333333334,
+      "support": 23
+    },
+    {
+      "label": "soybean / 耙点病",
+      "precision": 0.6896551724137931,
+      "recall": 0.8695652173913043,
+      "f1": 0.7692307692307693,
+      "support": 23
+    },
+    {
+      "label": "soybean / 猝死综合征",
+      "precision": 0.8695652173913043,
+      "recall": 0.8695652173913043,
+      "f1": 0.8695652173913043,
+      "support": 23
+    },
+    {
+      "label": "soybean / 黄化花叶病",
+      "precision": 0.9130434782608695,
+      "recall": 0.9130434782608695,
+      "f1": 0.9130434782608695,
+      "support": 23
+    },
+    {
+      "label": "soybean / 蛙眼病",
+      "precision": 0.8181818181818182,
+      "recall": 0.782608695652174,
+      "f1": 0.8,
+      "support": 23
+    },
+    {
+      "label": "soybean / 细菌性斑点病",
+      "precision": 0.85,
+      "recall": 0.7391304347826086,
+      "f1": 0.7906976744186046,
+      "support": 23
+    },
+    {
+      "label": "soybean / 锈病",
+      "precision": 0.6923076923076923,
+      "recall": 0.782608695652174,
+      "f1": 0.7346938775510204,
+      "support": 23
+    },
+    {
+      "label": "soybean / 健康",
+      "precision": 1.0,
+      "recall": 0.7391304347826086,
+      "f1": 0.85,
+      "support": 23
+    }
+  ],
+  "elapsed_seconds": 22.90731290000258,
+  "records": [
+    {
+      "sample_id": "b3f6b45e2686780c43169458",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.37248754501342773,
+      "inference_ms": 9946.48,
+      "needs_review": true
+    },
+    {
+      "sample_id": "e9cd2a96d3783666e5a9357f",
+      "truth": "wheat / 白粉病",
+      "prediction": "corn / 健康",
+      "score": 0.650316596031189,
+      "inference_ms": 237.32,
+      "needs_review": true
+    },
+    {
+      "sample_id": "7e505eafa9c47350914949d9",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.999932050704956,
+      "inference_ms": 20.79,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1b709eacf1dc5d0545f19f2b",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.9576064944267273,
+      "inference_ms": 26.62,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7de26bbe45648c274696af27",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 健康",
+      "score": 0.37112170457839966,
+      "inference_ms": 18.74,
+      "needs_review": true
+    },
+    {
+      "sample_id": "94a27084bd903768993ef439",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9980428218841553,
+      "inference_ms": 19.25,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0932edf1380e30a1d0404892",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.6625590920448303,
+      "inference_ms": 20.72,
+      "needs_review": true
+    },
+    {
+      "sample_id": "760ecdc188f036cecafb6948",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 健康",
+      "score": 0.5941818356513977,
+      "inference_ms": 18.16,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0908b3d9b5729d5aaa45637e",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.546988844871521,
+      "inference_ms": 14.53,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8cb502b53f534d6073b073c2",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.5676405429840088,
+      "inference_ms": 24.76,
+      "needs_review": true
+    },
+    {
+      "sample_id": "3bb959b4966ff42899bf2779",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9997448325157166,
+      "inference_ms": 15.93,
+      "needs_review": false
+    },
+    {
+      "sample_id": "bcba5d6b77046a14c8048ca7",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.999843955039978,
+      "inference_ms": 19.88,
+      "needs_review": false
+    },
+    {
+      "sample_id": "53972e49e3baa431ef3a9a3f",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.997738242149353,
+      "inference_ms": 26.03,
+      "needs_review": false
+    },
+    {
+      "sample_id": "85f76c79a8e14031325aab99",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 健康",
+      "score": 0.7650654315948486,
+      "inference_ms": 53.61,
+      "needs_review": true
+    },
+    {
+      "sample_id": "679bbd125da0b4b6ff4a4692",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9998183846473694,
+      "inference_ms": 46.22,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e21355f7f7548de7a0dac262",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9859663844108582,
+      "inference_ms": 15.47,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6711b64fee78798d0f58ae86",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.9550448656082153,
+      "inference_ms": 23.34,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0113729cc66a557eae668005",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.7083529233932495,
+      "inference_ms": 25.93,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ad782c8a4c03440b73bf3c66",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9979733824729919,
+      "inference_ms": 16.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "00c3aed2efc1c55d34aefd3a",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9993816614151001,
+      "inference_ms": 21.91,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f56e245e2215aea86de79038",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5148201584815979,
+      "inference_ms": 22.83,
+      "needs_review": true
+    },
+    {
+      "sample_id": "d35ae718772a30b6a90965a2",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.9950512051582336,
+      "inference_ms": 14.65,
+      "needs_review": false
+    },
+    {
+      "sample_id": "708cd6a458c1389ffabe97d5",
+      "truth": "wheat / 白粉病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.8804644346237183,
+      "inference_ms": 16.48,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3f32df6bc3a8afcf0dadee59",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9992985725402832,
+      "inference_ms": 25.79,
+      "needs_review": false
+    },
+    {
+      "sample_id": "276591d25121e7f426277862",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9371189475059509,
+      "inference_ms": 33.98,
+      "needs_review": false
+    },
+    {
+      "sample_id": "417bcbf07cf9aea1e35dbe66",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9991455078125,
+      "inference_ms": 26.29,
+      "needs_review": false
+    },
+    {
+      "sample_id": "151f089bdf09a377623ad307",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9898741245269775,
+      "inference_ms": 19.4,
+      "needs_review": false
+    },
+    {
+      "sample_id": "bc903381f03022000234b92b",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.720826268196106,
+      "inference_ms": 27.82,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ba19bab6e69fb2f65ebe10e8",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9987127780914307,
+      "inference_ms": 34.04,
+      "needs_review": false
+    },
+    {
+      "sample_id": "85aebb51148b27969d22f47b",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.8830391764640808,
+      "inference_ms": 24.07,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2376abc87e13634f859177b7",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9764154553413391,
+      "inference_ms": 16.85,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ed8836d3dcc05b47db960560",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9748719930648804,
+      "inference_ms": 50.55,
+      "needs_review": false
+    },
+    {
+      "sample_id": "afda0e18b45274c7901bd112",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9691869616508484,
+      "inference_ms": 27.03,
+      "needs_review": false
+    },
+    {
+      "sample_id": "32256237e46d907ac3f55041",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.7458981275558472,
+      "inference_ms": 26.12,
+      "needs_review": true
+    },
+    {
+      "sample_id": "14233a72eeeaff64c80924a8",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9619247317314148,
+      "inference_ms": 28.64,
+      "needs_review": false
+    },
+    {
+      "sample_id": "342e833e3d140a7e215b4a74",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.3397897481918335,
+      "inference_ms": 23.74,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0ddff57f37329437df445c21",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.6215034127235413,
+      "inference_ms": 28.05,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ec4548292f54580d4b47af9d",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.47083139419555664,
+      "inference_ms": 13.48,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8285f4c4622e3eb2e5564313",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9985159039497375,
+      "inference_ms": 32.12,
+      "needs_review": false
+    },
+    {
+      "sample_id": "903c55f5fb16a254b2cbf716",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.9494065642356873,
+      "inference_ms": 14.93,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d4bedd2519eb98d0745c9f1f",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7163654565811157,
+      "inference_ms": 30.23,
+      "needs_review": true
+    },
+    {
+      "sample_id": "77aa338e41d207b00ba8c947",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.8740390539169312,
+      "inference_ms": 44.92,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b85c9357851cbd34c1052de1",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.6273748874664307,
+      "inference_ms": 22.49,
+      "needs_review": true
+    },
+    {
+      "sample_id": "3f3142f70356bad212a4601b",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.8360536694526672,
+      "inference_ms": 36.77,
+      "needs_review": false
+    },
+    {
+      "sample_id": "9d92cb8caa9936859910c3ff",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5345312356948853,
+      "inference_ms": 43.29,
+      "needs_review": true
+    },
+    {
+      "sample_id": "046862994b5dc3656bdc95b3",
+      "truth": "wheat / 秆锈病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7421092391014099,
+      "inference_ms": 22.8,
+      "needs_review": true
+    },
+    {
+      "sample_id": "10a3f9cd324fa1d6167eeef3",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.869324266910553,
+      "inference_ms": 15.23,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5d81099386fbb8baa2b7d5bd",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.961006224155426,
+      "inference_ms": 23.52,
+      "needs_review": false
+    },
+    {
+      "sample_id": "09c6fe9ccab0961b59141e69",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.7922208309173584,
+      "inference_ms": 21.54,
+      "needs_review": true
+    },
+    {
+      "sample_id": "17cd9b28ed6e439f00f3173e",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.611261248588562,
+      "inference_ms": 19.16,
+      "needs_review": true
+    },
+    {
+      "sample_id": "374abb6545199580519aad56",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.9999041557312012,
+      "inference_ms": 29.1,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1c2dcd6e8af4fea4fb6bb5a6",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.6398332118988037,
+      "inference_ms": 31.7,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2506099354bfc79d511dd866",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.949600875377655,
+      "inference_ms": 29.75,
+      "needs_review": false
+    },
+    {
+      "sample_id": "566c349bcc7ff65201c81b5d",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.9997320771217346,
+      "inference_ms": 30.13,
+      "needs_review": false
+    },
+    {
+      "sample_id": "063b797381b558c0c93d5d13",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.4322585463523865,
+      "inference_ms": 14.11,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1499191d1c04f2a6261caafc",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.5916534662246704,
+      "inference_ms": 19.21,
+      "needs_review": true
+    },
+    {
+      "sample_id": "075b5a074772c74fe721e288",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.9822599291801453,
+      "inference_ms": 13.51,
+      "needs_review": false
+    },
+    {
+      "sample_id": "12f224d89456c8d09999da87",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5255306959152222,
+      "inference_ms": 33.21,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2427bfad27998156073bbc2b",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.999998927116394,
+      "inference_ms": 16.78,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2f6ce87b58efd6cd33acb33a",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.9456545114517212,
+      "inference_ms": 13.6,
+      "needs_review": false
+    },
+    {
+      "sample_id": "13d1fd724d5dd07873ef7b6b",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.7226280570030212,
+      "inference_ms": 28.11,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2014881a47fd9931dec63822",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.9963623881340027,
+      "inference_ms": 16.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "21a890422e694bab66edb822",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.7435611486434937,
+      "inference_ms": 18.44,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1ebe62a72c59efdb8dfab47c",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.46987399458885193,
+      "inference_ms": 31.77,
+      "needs_review": true
+    },
+    {
+      "sample_id": "55abcfccff30e671bc382ed0",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.4056534469127655,
+      "inference_ms": 26.38,
+      "needs_review": true
+    },
+    {
+      "sample_id": "31af6f2684f36ce553420228",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.44679325819015503,
+      "inference_ms": 22.77,
+      "needs_review": true
+    },
+    {
+      "sample_id": "150e70c82349fa0f7a68564c",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.7978829741477966,
+      "inference_ms": 30.85,
+      "needs_review": true
+    },
+    {
+      "sample_id": "114dec507bb353cb30cff66d",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.868998110294342,
+      "inference_ms": 15.66,
+      "needs_review": false
+    },
+    {
+      "sample_id": "77b117854ae05a680148dfa9",
+      "truth": "wheat / 黑穗病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.6245821714401245,
+      "inference_ms": 14.69,
+      "needs_review": true
+    },
+    {
+      "sample_id": "7eaaca939f41f8146ae60cd2",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.8535543084144592,
+      "inference_ms": 17.32,
+      "needs_review": false
+    },
+    {
+      "sample_id": "512277dd07236390aa6df5f9",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.970752477645874,
+      "inference_ms": 15.07,
+      "needs_review": false
+    },
+    {
+      "sample_id": "635f02c07b1dc5cc364b23a1",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9995908141136169,
+      "inference_ms": 30.5,
+      "needs_review": false
+    },
+    {
+      "sample_id": "cb8f4aef958878588a7b20a9",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.985355794429779,
+      "inference_ms": 19.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ad194c16d6c2b44930459dc8",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7725191712379456,
+      "inference_ms": 29.86,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b3cd2cb74db8043a3e1ab99b",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9873325228691101,
+      "inference_ms": 23.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "128012753754395a2676b2ac",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.5866585373878479,
+      "inference_ms": 14.64,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c97a13eb6515430a7ecd1042",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.3894699513912201,
+      "inference_ms": 20.03,
+      "needs_review": true
+    },
+    {
+      "sample_id": "eb4dc945368ca7025bae41c0",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.6428201794624329,
+      "inference_ms": 17.96,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0113f05da8f18ed0ed6c938f",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7486187219619751,
+      "inference_ms": 12.16,
+      "needs_review": true
+    },
+    {
+      "sample_id": "d61c8eef44703e4b3c8a3828",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9273598790168762,
+      "inference_ms": 15.22,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0f46e5b80d6cdbf2e8ac2c21",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黑穗病",
+      "score": 0.848909854888916,
+      "inference_ms": 17.89,
+      "needs_review": false
+    },
+    {
+      "sample_id": "fab56dd9e1c290b341e643b5",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.34319138526916504,
+      "inference_ms": 14.35,
+      "needs_review": true
+    },
+    {
+      "sample_id": "79a96851de03ba0c935c76c2",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.5718528628349304,
+      "inference_ms": 17.77,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2b68b47f9fae450f8a841bcc",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9847545623779297,
+      "inference_ms": 22.0,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6a253b864cbed121f813c28c",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.40572389960289,
+      "inference_ms": 32.38,
+      "needs_review": true
+    },
+    {
+      "sample_id": "5e8c55773347a80725532461",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.45316484570503235,
+      "inference_ms": 33.36,
+      "needs_review": true
+    },
+    {
+      "sample_id": "35a2e2c84b452ec4d5c27931",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.345234215259552,
+      "inference_ms": 15.09,
+      "needs_review": true
+    },
+    {
+      "sample_id": "5bcba39bd60a411cbb58dbd0",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.34104251861572266,
+      "inference_ms": 32.77,
+      "needs_review": true
+    },
+    {
+      "sample_id": "03ad8bc1131d54ed89c03cb6",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.5681054592132568,
+      "inference_ms": 20.28,
+      "needs_review": true
+    },
+    {
+      "sample_id": "44048fa926b21a748af9f705",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.3540676236152649,
+      "inference_ms": 21.39,
+      "needs_review": true
+    },
+    {
+      "sample_id": "e52707d9aeddfabafa3a77c1",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.3238842487335205,
+      "inference_ms": 31.74,
+      "needs_review": true
+    },
+    {
+      "sample_id": "305d8fcfaa1f7dbee01308bb",
+      "truth": "wheat / 黄斑叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.887731671333313,
+      "inference_ms": 16.24,
+      "needs_review": true
+    },
+    {
+      "sample_id": "31c2bc753ca504e2c80ca2d6",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9681589007377625,
+      "inference_ms": 23.41,
+      "needs_review": false
+    },
+    {
+      "sample_id": "519fbc26eca466d36b11e127",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9983460903167725,
+      "inference_ms": 21.33,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2afce4a61f4da8e7082ac812",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9979978203773499,
+      "inference_ms": 25.16,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d1cd1c5d565341b4e9f8fdf0",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9673501253128052,
+      "inference_ms": 27.83,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6dad2ca21ccc22565be0e232",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.8305725455284119,
+      "inference_ms": 35.93,
+      "needs_review": false
+    },
+    {
+      "sample_id": "01e0e031a6a6aeca7cec4ae9",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.882663905620575,
+      "inference_ms": 56.57,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3b296fe3bb96566033b81880",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9664160013198853,
+      "inference_ms": 45.59,
+      "needs_review": false
+    },
+    {
+      "sample_id": "867b1812e01c286661b70445",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.8147470355033875,
+      "inference_ms": 28.62,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0db00b1cd7b204781c3e6550",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.6160529851913452,
+      "inference_ms": 47.1,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1978910b3bf80d7792293940",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9738177061080933,
+      "inference_ms": 50.53,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6d254d3f396c47b3acc800ca",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.6659616827964783,
+      "inference_ms": 39.89,
+      "needs_review": true
+    },
+    {
+      "sample_id": "6342717939480f40127d856e",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.8931712508201599,
+      "inference_ms": 30.42,
+      "needs_review": false
+    },
+    {
+      "sample_id": "218804ae0dec467ef6229aef",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9897492527961731,
+      "inference_ms": 25.34,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3353e076685cfc52b662b7b1",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.5906924605369568,
+      "inference_ms": 26.75,
+      "needs_review": true
+    },
+    {
+      "sample_id": "26d145f6fffc88ee5d5422a4",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.6893424391746521,
+      "inference_ms": 30.6,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8d3946adc26675b4ddd4b78f",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9667109251022339,
+      "inference_ms": 36.03,
+      "needs_review": false
+    },
+    {
+      "sample_id": "350086f9c73bad405a7e0541",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9679675102233887,
+      "inference_ms": 22.51,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a9a3313e4379811b4512bb5c",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9968734383583069,
+      "inference_ms": 25.39,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2716c527d2506c8d4ae2d0fd",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9815743565559387,
+      "inference_ms": 32.31,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0f361a4544067589a9360b87",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.2980256974697113,
+      "inference_ms": 55.37,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1f087f1feca31c0562661943",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.5562403798103333,
+      "inference_ms": 37.09,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2cc073740e47aa0d3703e659",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.9867414832115173,
+      "inference_ms": 31.38,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7772b36e84f2b6798f446128",
+      "truth": "wheat / 壳针孢叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.6768120527267456,
+      "inference_ms": 25.88,
+      "needs_review": true
+    },
+    {
+      "sample_id": "89a8ccb297296f82c9016a6a",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9596002101898193,
+      "inference_ms": 31.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6cd96335cc96dfbd8f8a9188",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9871193170547485,
+      "inference_ms": 20.68,
+      "needs_review": false
+    },
+    {
+      "sample_id": "bc7f6c2cfb59b6ac24542ca1",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.8728354573249817,
+      "inference_ms": 19.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "65609a186b7f7032c3ceb573",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9998488426208496,
+      "inference_ms": 28.77,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6fb16f2c9860fd6851e70d43",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9861199855804443,
+      "inference_ms": 26.45,
+      "needs_review": false
+    },
+    {
+      "sample_id": "993eca139c95936f441ac34c",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9789998531341553,
+      "inference_ms": 15.34,
+      "needs_review": false
+    },
+    {
+      "sample_id": "176fa351e22668b385141049",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9893698692321777,
+      "inference_ms": 12.92,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c40ea5847620f406c703570f",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9822501540184021,
+      "inference_ms": 14.78,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5d6137d0a68bdf6bcc582216",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9546751379966736,
+      "inference_ms": 15.05,
+      "needs_review": false
+    },
+    {
+      "sample_id": "de85dd6eabb1e92122eeb9a8",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.8814687728881836,
+      "inference_ms": 14.94,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0795b0603beaf286f8d277a7",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.6134707927703857,
+      "inference_ms": 21.82,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1d2e5809b57d683c135f396e",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9763971567153931,
+      "inference_ms": 24.73,
+      "needs_review": false
+    },
+    {
+      "sample_id": "28f42a0977f12f08cfa82618",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9944484233856201,
+      "inference_ms": 21.02,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8d91447364bb2f39003f042b",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9999759197235107,
+      "inference_ms": 16.25,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3a3a1c2ec352ab2117e28210",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.968528687953949,
+      "inference_ms": 14.62,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d83f2a6fe9db192a94e5934e",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9850591421127319,
+      "inference_ms": 13.03,
+      "needs_review": false
+    },
+    {
+      "sample_id": "04ccf541d8daea1ada999433",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9940978288650513,
+      "inference_ms": 24.52,
+      "needs_review": false
+    },
+    {
+      "sample_id": "330a772719a28b317a5d4937",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.6388174295425415,
+      "inference_ms": 20.61,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0e56ef46521d688e340b5086",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9991762042045593,
+      "inference_ms": 25.57,
+      "needs_review": false
+    },
+    {
+      "sample_id": "49acd38ca00f11388cef38bf",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.8841410279273987,
+      "inference_ms": 25.47,
+      "needs_review": false
+    },
+    {
+      "sample_id": "412fe90ab96b022267d09930",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9953433275222778,
+      "inference_ms": 15.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0d7f9fbc9c1cda30e31dfb13",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9981221556663513,
+      "inference_ms": 16.77,
+      "needs_review": false
+    },
+    {
+      "sample_id": "188fd7f42235e6f489a41a5e",
+      "truth": "wheat / 条锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.7032117247581482,
+      "inference_ms": 27.27,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9f1cc9c218d7cb36ffa5aa11",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.40666359663009644,
+      "inference_ms": 27.45,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1809aadebc0015a7a37e82bc",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.6939153671264648,
+      "inference_ms": 23.39,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8701c0cc3027bc4574db934a",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7033445239067078,
+      "inference_ms": 22.92,
+      "needs_review": true
+    },
+    {
+      "sample_id": "985c8b4c23909fbaab2831f3",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.9902752637863159,
+      "inference_ms": 20.89,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c855c8a493123be7bc635f6c",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.9940770864486694,
+      "inference_ms": 46.32,
+      "needs_review": false
+    },
+    {
+      "sample_id": "148ba0a797b31e95e7cec632",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.597132682800293,
+      "inference_ms": 21.07,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f47feea70f5eb8b7d4ee28a2",
+      "truth": "wheat / 叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.8006873726844788,
+      "inference_ms": 22.83,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3a695c049c9558bdeda15656",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7473289370536804,
+      "inference_ms": 27.33,
+      "needs_review": true
+    },
+    {
+      "sample_id": "4e94e71f056680b0f443fafb",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 壳针孢叶枯病",
+      "score": 0.40856704115867615,
+      "inference_ms": 28.95,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9bcb7cea63d1229ab56bffdd",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.911700963973999,
+      "inference_ms": 18.6,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2409580769c857c74595484b",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7441803812980652,
+      "inference_ms": 14.45,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f98d2094f2104cdd753a8cc6",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.4892768859863281,
+      "inference_ms": 21.1,
+      "needs_review": true
+    },
+    {
+      "sample_id": "fd6a6d2feeb80cc6a3182307",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.9353562593460083,
+      "inference_ms": 25.82,
+      "needs_review": false
+    },
+    {
+      "sample_id": "13150d45b11e38a48c6fe948",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5725952982902527,
+      "inference_ms": 18.14,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a54b8c0f9a3262c499d288e9",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.6016879081726074,
+      "inference_ms": 16.15,
+      "needs_review": true
+    },
+    {
+      "sample_id": "6abca0e98728e0fdeefb8c4e",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.49040108919143677,
+      "inference_ms": 32.59,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8946371b38a901ed27b6c5a5",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.872901439666748,
+      "inference_ms": 23.88,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ea1167897f45c7d787dd2de7",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.43992289900779724,
+      "inference_ms": 31.65,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c92a1b63b24d655c31d2adfc",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7514140605926514,
+      "inference_ms": 53.92,
+      "needs_review": true
+    },
+    {
+      "sample_id": "24fca5d52e9d0a20efc11acf",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5800365209579468,
+      "inference_ms": 23.28,
+      "needs_review": true
+    },
+    {
+      "sample_id": "44bd281eaa106f379f0e914e",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.7197721004486084,
+      "inference_ms": 18.43,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f87098efa838ac8c2ff6890b",
+      "truth": "wheat / 叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.7720106244087219,
+      "inference_ms": 20.82,
+      "needs_review": true
+    },
+    {
+      "sample_id": "73178923404432160567a684",
+      "truth": "wheat / 叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.6433268785476685,
+      "inference_ms": 16.51,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c9fdd43405d050a2881a1ef2",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 条锈病",
+      "score": 0.5770282745361328,
+      "inference_ms": 12.69,
+      "needs_review": true
+    },
+    {
+      "sample_id": "dffcc2b064ea47fa0cf26eb8",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 秆锈病",
+      "score": 0.3750150501728058,
+      "inference_ms": 27.57,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c3fa3e298f2f2834c17374ba",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.991003155708313,
+      "inference_ms": 23.23,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d58b887d027dba7ee4017863",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.5529370307922363,
+      "inference_ms": 28.07,
+      "needs_review": true
+    },
+    {
+      "sample_id": "5441f0d2f8dff689bac3b085",
+      "truth": "wheat / 叶锈病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.7491599321365356,
+      "inference_ms": 15.86,
+      "needs_review": true
+    },
+    {
+      "sample_id": "07bee87ba00e13cd7cfe671c",
+      "truth": "wheat / 叶锈病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.788712203502655,
+      "inference_ms": 18.41,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c5b40dc9b355aa8df31278da",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9834372997283936,
+      "inference_ms": 20.98,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ab18751e00ff5aa374548be6",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9431147575378418,
+      "inference_ms": 24.85,
+      "needs_review": true
+    },
+    {
+      "sample_id": "fc88db1a38c42182b38f7a75",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.3546145558357239,
+      "inference_ms": 27.85,
+      "needs_review": true
+    },
+    {
+      "sample_id": "fd8eee3676dd6a0cd8557a69",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.6293723583221436,
+      "inference_ms": 32.24,
+      "needs_review": true
+    },
+    {
+      "sample_id": "10709472537c465226a11bf4",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9918328523635864,
+      "inference_ms": 26.45,
+      "needs_review": false
+    },
+    {
+      "sample_id": "000b22e454c9c4b52d68b74d",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9999909400939941,
+      "inference_ms": 18.94,
+      "needs_review": false
+    },
+    {
+      "sample_id": "be9e0f6277eb5b7f42d5715b",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9114149212837219,
+      "inference_ms": 17.16,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7091b36fea7043c0f1899bd0",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.8916949033737183,
+      "inference_ms": 13.22,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ede4dfed05a109387eccd2a9",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9740892052650452,
+      "inference_ms": 14.46,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b5c18fe2d55420f72955bbbf",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9906937479972839,
+      "inference_ms": 34.81,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f6d021ed27c89e48062e57a5",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9811456799507141,
+      "inference_ms": 11.49,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f67c517cfd62f05636a7ce97",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9924294352531433,
+      "inference_ms": 28.25,
+      "needs_review": false
+    },
+    {
+      "sample_id": "03723800733fae41172b625b",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9988691210746765,
+      "inference_ms": 28.79,
+      "needs_review": false
+    },
+    {
+      "sample_id": "98e371af2770466f69f0243e",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9998301267623901,
+      "inference_ms": 16.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "49b7c49d097f9664264a9c85",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9556739926338196,
+      "inference_ms": 16.67,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2635e65a21e2f22397301d1c",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.8783220648765564,
+      "inference_ms": 30.24,
+      "needs_review": false
+    },
+    {
+      "sample_id": "fcfc1e0edbe7e36403b20cff",
+      "truth": "wheat / 叶锈病",
+      "prediction": "wheat / 叶锈病",
+      "score": 0.9996445178985596,
+      "inference_ms": 30.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "91cee3602bdcc151acb9454a",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9958833456039429,
+      "inference_ms": 35.16,
+      "needs_review": false
+    },
+    {
+      "sample_id": "4457d0e3a03b47cdfffbcc25",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.920404314994812,
+      "inference_ms": 21.41,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f799735d83923050903ea7b7",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9821544885635376,
+      "inference_ms": 20.75,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c7c932269bfe0ac0d57dae6a",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9368175268173218,
+      "inference_ms": 18.5,
+      "needs_review": false
+    },
+    {
+      "sample_id": "88137cc51fe29a410e607513",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.6697473526000977,
+      "inference_ms": 23.37,
+      "needs_review": true
+    },
+    {
+      "sample_id": "857dd6255b457f44c9bd5d0e",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9903443455696106,
+      "inference_ms": 33.71,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a439fd6042c33438ecb83491",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9988403916358948,
+      "inference_ms": 20.82,
+      "needs_review": false
+    },
+    {
+      "sample_id": "eaa70b100b2cc7f0d38354bd",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.99808669090271,
+      "inference_ms": 34.73,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a40acd368a4702300e5bb150",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.44843587279319763,
+      "inference_ms": 37.29,
+      "needs_review": true
+    },
+    {
+      "sample_id": "38b1e29abe840ec999a313d5",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.6874289512634277,
+      "inference_ms": 42.36,
+      "needs_review": true
+    },
+    {
+      "sample_id": "93d18d5be60eb6ba77cb7727",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9954191446304321,
+      "inference_ms": 47.21,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f423d58ebfd9e88807712083",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.4292856752872467,
+      "inference_ms": 21.86,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f94cbcde0deaa446259ac7ac",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9994412064552307,
+      "inference_ms": 34.47,
+      "needs_review": false
+    },
+    {
+      "sample_id": "062c6ef89f90ceb60a9f6326",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9996289014816284,
+      "inference_ms": 41.14,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2a8f05835279edb2b40056e1",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9968245029449463,
+      "inference_ms": 22.75,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ca4c04ba901e1ee1a517c07f",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9690779447555542,
+      "inference_ms": 27.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "19c453230b44ad1e527d2a28",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9902418255805969,
+      "inference_ms": 28.33,
+      "needs_review": false
+    },
+    {
+      "sample_id": "17d5dbbc8ee321e036fdd9e6",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9962854385375977,
+      "inference_ms": 27.09,
+      "needs_review": false
+    },
+    {
+      "sample_id": "cbe698aea5df8da3402358a5",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9977465271949768,
+      "inference_ms": 29.18,
+      "needs_review": false
+    },
+    {
+      "sample_id": "35bd13a27f3f01eba6c0fd80",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.5813460350036621,
+      "inference_ms": 33.35,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f96d022a271cc1e1085a1e5c",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.8530809879302979,
+      "inference_ms": 34.9,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a248bb4b8238944a0aeede8b",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.7011812329292297,
+      "inference_ms": 31.99,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9b0699fb6b50d8ef84643e3e",
+      "truth": "wheat / 健康",
+      "prediction": "wheat / 健康",
+      "score": 0.9842010140419006,
+      "inference_ms": 32.52,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b73cb746c581515cd6fe1652",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9564370512962341,
+      "inference_ms": 20.27,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e946c3c9cdbf8cb51f757bdc",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7828220725059509,
+      "inference_ms": 23.48,
+      "needs_review": true
+    },
+    {
+      "sample_id": "3e1927bb8773762c63f61c59",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.815542459487915,
+      "inference_ms": 19.57,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5ba15ec5d2f6ee5fae3c0bb3",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.8918880820274353,
+      "inference_ms": 26.01,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8c245c27786375a0c63d5f81",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.5448419451713562,
+      "inference_ms": 34.37,
+      "needs_review": true
+    },
+    {
+      "sample_id": "253b4b82275f72bc62bd8b3e",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.42425763607025146,
+      "inference_ms": 22.0,
+      "needs_review": true
+    },
+    {
+      "sample_id": "4a454165a660e766917311fb",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9336342215538025,
+      "inference_ms": 19.9,
+      "needs_review": false
+    },
+    {
+      "sample_id": "43086791f830a7b1e60fb71a",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.6859650611877441,
+      "inference_ms": 23.19,
+      "needs_review": true
+    },
+    {
+      "sample_id": "aa5ccbd8dbb0c11f677afa73",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.8041063547134399,
+      "inference_ms": 29.89,
+      "needs_review": false
+    },
+    {
+      "sample_id": "dda5136239ddbcbf8d4b8a30",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.7406986355781555,
+      "inference_ms": 27.05,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a1d7d5cd82ca977196f9c338",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9907193779945374,
+      "inference_ms": 25.6,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c576c6cadf0c89d16929505f",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9963523149490356,
+      "inference_ms": 25.53,
+      "needs_review": false
+    },
+    {
+      "sample_id": "15e68c1994f57983b9331978",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9874237179756165,
+      "inference_ms": 15.95,
+      "needs_review": false
+    },
+    {
+      "sample_id": "25f5cd027f8561cccf164b33",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9912823438644409,
+      "inference_ms": 19.37,
+      "needs_review": false
+    },
+    {
+      "sample_id": "52ecc027956917d06b165e6f",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.6193498969078064,
+      "inference_ms": 25.93,
+      "needs_review": true
+    },
+    {
+      "sample_id": "e220d3a8787151f2d850ea7a",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "wheat / 叶枯病",
+      "score": 0.9353557229042053,
+      "inference_ms": 27.57,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ca19a706fa31cbdcea56566d",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9665960669517517,
+      "inference_ms": 19.26,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a2a2656b3652fbfe348c6dd3",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9215531349182129,
+      "inference_ms": 31.02,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f3dd39452567177bf2ec8aac",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9976691603660583,
+      "inference_ms": 24.26,
+      "needs_review": false
+    },
+    {
+      "sample_id": "51a9177197cfe9da6ea9c0fb",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.5376190543174744,
+      "inference_ms": 14.59,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b6fcb04f4b3574e145a7cdd6",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7088432908058167,
+      "inference_ms": 27.13,
+      "needs_review": true
+    },
+    {
+      "sample_id": "29ab4684cde00406b2fa4b1f",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "corn / 健康",
+      "score": 0.5766031742095947,
+      "inference_ms": 21.06,
+      "needs_review": true
+    },
+    {
+      "sample_id": "4a3979ca88ebd11a257650f1",
+      "truth": "corn / 北方叶枯病",
+      "prediction": "wheat / 白粉病",
+      "score": 0.35280001163482666,
+      "inference_ms": 22.73,
+      "needs_review": true
+    },
+    {
+      "sample_id": "15f87ff8a37f58cc6d676e1e",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9997925162315369,
+      "inference_ms": 27.44,
+      "needs_review": false
+    },
+    {
+      "sample_id": "888d2486b2de0ef8f112fb32",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9986866116523743,
+      "inference_ms": 19.63,
+      "needs_review": false
+    },
+    {
+      "sample_id": "56c192cd80827c271d3df086",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9993160963058472,
+      "inference_ms": 34.0,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e1e997f7dbffa0c84e724c10",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9988729357719421,
+      "inference_ms": 15.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "23b86bfe461e02b600c82879",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9998193383216858,
+      "inference_ms": 14.95,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b5472f7801262cdd2539e743",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9681321978569031,
+      "inference_ms": 21.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "411077b0877c0c067cd7b870",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9642577171325684,
+      "inference_ms": 21.75,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6aaf823015428cb4b10f7e80",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9997358918190002,
+      "inference_ms": 19.84,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c383e0abfbe0e37363505ab3",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.996594250202179,
+      "inference_ms": 16.36,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6ebb0cbbf576ebeaa030ea6c",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.8982710838317871,
+      "inference_ms": 24.92,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2f70220ce824a6507ca15988",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9996769428253174,
+      "inference_ms": 17.0,
+      "needs_review": false
+    },
+    {
+      "sample_id": "999108a3f371db7451e23d29",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9996532201766968,
+      "inference_ms": 25.09,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3f59f317ba1e3c074dcb41e3",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9973638653755188,
+      "inference_ms": 13.81,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c587e28630ed78f28e09d272",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9912267327308655,
+      "inference_ms": 18.88,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0c0dec40f50dd5836d355ea7",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9913753867149353,
+      "inference_ms": 15.47,
+      "needs_review": false
+    },
+    {
+      "sample_id": "dd8a0648ed15f056b8deb461",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9995036125183105,
+      "inference_ms": 15.94,
+      "needs_review": false
+    },
+    {
+      "sample_id": "37f757e5758fb69e2f4789d0",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9996148347854614,
+      "inference_ms": 13.15,
+      "needs_review": false
+    },
+    {
+      "sample_id": "166dfc7de8dd8642a336fe7c",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.999530553817749,
+      "inference_ms": 22.0,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d359786c4ac9c3ff07a0e558",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9999521970748901,
+      "inference_ms": 13.37,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5a499994caee32062cd7aa60",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9993139505386353,
+      "inference_ms": 20.66,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e0f5bd6f33cb9d0db45ba05a",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9994378685951233,
+      "inference_ms": 16.08,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5a292b2730e9ccf1ab52681e",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9833759665489197,
+      "inference_ms": 24.48,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d215a81947fa210ba759eb34",
+      "truth": "corn / 普通锈病",
+      "prediction": "corn / 普通锈病",
+      "score": 0.9998680353164673,
+      "inference_ms": 18.69,
+      "needs_review": false
+    },
+    {
+      "sample_id": "573e19182af7a270adadbed2",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9783938527107239,
+      "inference_ms": 14.39,
+      "needs_review": false
+    },
+    {
+      "sample_id": "64ad8576dfaf9ae0d13d8857",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.8837690949440002,
+      "inference_ms": 25.9,
+      "needs_review": false
+    },
+    {
+      "sample_id": "90c83ba69dddc31b065722b7",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.957491397857666,
+      "inference_ms": 17.68,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2efc7f721c0c24bf1d18aefe",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.9559253454208374,
+      "inference_ms": 20.67,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1e13c3d42e7a49c704af8bfa",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.8420594334602356,
+      "inference_ms": 20.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8b841aedb964e248fdab2a71",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7920622825622559,
+      "inference_ms": 18.24,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8aa8f10a496decd3b287fe9c",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.6769664883613586,
+      "inference_ms": 34.89,
+      "needs_review": true
+    },
+    {
+      "sample_id": "af626a3ccec3fe398589964c",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7154359221458435,
+      "inference_ms": 29.77,
+      "needs_review": true
+    },
+    {
+      "sample_id": "7fa348b0d09db7a0457995fb",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.6741507053375244,
+      "inference_ms": 17.52,
+      "needs_review": true
+    },
+    {
+      "sample_id": "6bf1f0e34a44a380e6ce14df",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9887464642524719,
+      "inference_ms": 25.13,
+      "needs_review": false
+    },
+    {
+      "sample_id": "06cd4b9a4b4155846d7bdaaa",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.8942902684211731,
+      "inference_ms": 16.35,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7cff32c541055474219abb1b",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.6334635615348816,
+      "inference_ms": 12.24,
+      "needs_review": true
+    },
+    {
+      "sample_id": "44fc6885a8f5eb0250163532",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9728090167045593,
+      "inference_ms": 16.0,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a408bc1b329e4dc8c824ca8e",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7471401691436768,
+      "inference_ms": 14.16,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1c1dd3a3ac11322c5aaef2c9",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.8536312580108643,
+      "inference_ms": 31.94,
+      "needs_review": false
+    },
+    {
+      "sample_id": "57f1088a5f1b77294ded990b",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.8431492447853088,
+      "inference_ms": 31.08,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c2603ac7b4bbcdfe51c360da",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9711925983428955,
+      "inference_ms": 29.77,
+      "needs_review": false
+    },
+    {
+      "sample_id": "71a3b3e1ab5b24ba154eccaf",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.8104447722434998,
+      "inference_ms": 14.84,
+      "needs_review": false
+    },
+    {
+      "sample_id": "24f88d34b9f4ca314cba197d",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.5348960161209106,
+      "inference_ms": 17.56,
+      "needs_review": true
+    },
+    {
+      "sample_id": "28170042c87118831420d80b",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.5275185704231262,
+      "inference_ms": 24.83,
+      "needs_review": true
+    },
+    {
+      "sample_id": "5de35f0c8b19d477997eb6db",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.7879519462585449,
+      "inference_ms": 24.87,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a229fb2dd432547af09bb37e",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 尾孢叶斑病",
+      "score": 0.9456135630607605,
+      "inference_ms": 26.18,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ae93271d9fdfd9257bf32034",
+      "truth": "corn / 尾孢叶斑病",
+      "prediction": "corn / 北方叶枯病",
+      "score": 0.7977707982063293,
+      "inference_ms": 22.04,
+      "needs_review": true
+    },
+    {
+      "sample_id": "489414aaab2b08fd62d5c060",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.8904795050621033,
+      "inference_ms": 28.35,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d29fe93cd3b8ee6543625515",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9939910769462585,
+      "inference_ms": 13.48,
+      "needs_review": false
+    },
+    {
+      "sample_id": "299c31816c396f25ed8335bb",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9999860525131226,
+      "inference_ms": 21.13,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0c97a009b118f3aadf43ffbc",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9979174733161926,
+      "inference_ms": 14.74,
+      "needs_review": false
+    },
+    {
+      "sample_id": "81941ccc1f1238f8ce3c8efa",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9998617172241211,
+      "inference_ms": 20.27,
+      "needs_review": false
+    },
+    {
+      "sample_id": "35ac2a2d748c66a678bf227e",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9996806383132935,
+      "inference_ms": 14.18,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c249eb000585f97e9020920c",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.999444305896759,
+      "inference_ms": 33.65,
+      "needs_review": false
+    },
+    {
+      "sample_id": "80e2bf131c50a2f36d85b031",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9995030164718628,
+      "inference_ms": 23.4,
+      "needs_review": false
+    },
+    {
+      "sample_id": "cd0f1a98f5e5a9ef72765dda",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9999762773513794,
+      "inference_ms": 33.42,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1acba283c4466198dd188a7b",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9878832697868347,
+      "inference_ms": 28.92,
+      "needs_review": false
+    },
+    {
+      "sample_id": "48a7a288c523c8c8d104e901",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9827046990394592,
+      "inference_ms": 14.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "4c6c45e4d9b6fe55273ac289",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9999611377716064,
+      "inference_ms": 24.48,
+      "needs_review": false
+    },
+    {
+      "sample_id": "08f6500a6bded772628b134a",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9997890591621399,
+      "inference_ms": 17.45,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f2ad44f9f76ab0c612c38878",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.99955815076828,
+      "inference_ms": 26.2,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ab211d83d53392e74fa6e516",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9544104933738708,
+      "inference_ms": 20.24,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3c5e578182ecbb8bba9c14db",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9999420642852783,
+      "inference_ms": 23.36,
+      "needs_review": false
+    },
+    {
+      "sample_id": "02f769ba3603d21220a34aa9",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9997196793556213,
+      "inference_ms": 41.05,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0663b0d51aba7918b9379ede",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9971621036529541,
+      "inference_ms": 25.18,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ead6e1a80e35697c094cdf45",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9996615648269653,
+      "inference_ms": 21.36,
+      "needs_review": false
+    },
+    {
+      "sample_id": "9b3e07688e7c3890d89c1e99",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9951156377792358,
+      "inference_ms": 20.53,
+      "needs_review": false
+    },
+    {
+      "sample_id": "282579d6499eb4f89ca32756",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9999454021453857,
+      "inference_ms": 27.39,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1ca9c59ec60ef8b4630d0e61",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.990800678730011,
+      "inference_ms": 19.49,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c097e16ce7763ad61c233c35",
+      "truth": "corn / 健康",
+      "prediction": "corn / 健康",
+      "score": 0.9985446929931641,
+      "inference_ms": 27.1,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8e958edbea440deeac3b3f38",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.800455629825592,
+      "inference_ms": 95.82,
+      "needs_review": false
+    },
+    {
+      "sample_id": "fc3ce1a2ae0fdf28ae7e2256",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7373552918434143,
+      "inference_ms": 41.14,
+      "needs_review": true
+    },
+    {
+      "sample_id": "98eb8ad2ab617250e28db8bc",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7832803726196289,
+      "inference_ms": 29.07,
+      "needs_review": true
+    },
+    {
+      "sample_id": "335d0e28d742910026f1a3fa",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.896946907043457,
+      "inference_ms": 20.8,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c494f97dd25e52d1d013480f",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 锈病",
+      "score": 0.837733268737793,
+      "inference_ms": 27.09,
+      "needs_review": false
+    },
+    {
+      "sample_id": "160424f5a129ead8c785f31f",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7844046354293823,
+      "inference_ms": 22.47,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c140185bf536592da28d9733",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.581762433052063,
+      "inference_ms": 25.43,
+      "needs_review": true
+    },
+    {
+      "sample_id": "5fadb2c04f80a2faad634ff4",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7124724984169006,
+      "inference_ms": 33.9,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c8fe93325ac0d9392eb7aa5a",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.9214500188827515,
+      "inference_ms": 26.02,
+      "needs_review": false
+    },
+    {
+      "sample_id": "29f1f9fd1ec8943fbac712e5",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8418579697608948,
+      "inference_ms": 27.79,
+      "needs_review": false
+    },
+    {
+      "sample_id": "046c63df1f1d07204afe69f2",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8368831872940063,
+      "inference_ms": 48.11,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0a881539fbcd2e29d0666fa3",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7313605546951294,
+      "inference_ms": 37.58,
+      "needs_review": true
+    },
+    {
+      "sample_id": "38e29dcd85a667b08b613286",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.6405589580535889,
+      "inference_ms": 23.16,
+      "needs_review": true
+    },
+    {
+      "sample_id": "07358e3d185e800149d5bc75",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.5351768136024475,
+      "inference_ms": 17.65,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a784e16eb902fa457b4e8802",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.9325665831565857,
+      "inference_ms": 15.85,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2992fd1bacd7a612d8f8a38a",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.9783041477203369,
+      "inference_ms": 25.56,
+      "needs_review": false
+    },
+    {
+      "sample_id": "140bf19aff8d25e7917a3e7f",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7556707262992859,
+      "inference_ms": 13.6,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1dc642bbf45e1459ad07f386",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7560707926750183,
+      "inference_ms": 25.5,
+      "needs_review": true
+    },
+    {
+      "sample_id": "95912755f3d760cd89638486",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.6515308022499084,
+      "inference_ms": 32.12,
+      "needs_review": true
+    },
+    {
+      "sample_id": "eaad2fcd335a8899dadecf72",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.5676445364952087,
+      "inference_ms": 17.13,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c206c049307f9c3005446880",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.5834335088729858,
+      "inference_ms": 22.99,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2c64290e23ea649865828552",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.6428993344306946,
+      "inference_ms": 14.37,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a170308fa6bde67370a773de",
+      "truth": "soybean / 耙点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8685755729675293,
+      "inference_ms": 28.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "12be4f7e052425533551c558",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9377511739730835,
+      "inference_ms": 28.53,
+      "needs_review": false
+    },
+    {
+      "sample_id": "3e84e43fb2ea9aeb545dc228",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.6023244261741638,
+      "inference_ms": 39.98,
+      "needs_review": true
+    },
+    {
+      "sample_id": "693c9207175def8d840e18ff",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9964839220046997,
+      "inference_ms": 22.94,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5eb561c1378bf7b93899d09d",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.661128580570221,
+      "inference_ms": 18.74,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9d121c8ad860fe40a7b2dd9b",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9380860924720764,
+      "inference_ms": 21.41,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f7b78fcc86e325ab37b0aff4",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.7025148868560791,
+      "inference_ms": 20.58,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9609539a9f8a290f33e034f8",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.6425237059593201,
+      "inference_ms": 16.31,
+      "needs_review": true
+    },
+    {
+      "sample_id": "d76483c7bd5955653868fc74",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.5277462005615234,
+      "inference_ms": 20.75,
+      "needs_review": true
+    },
+    {
+      "sample_id": "897b0440ccd9043908dd2682",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.982089638710022,
+      "inference_ms": 42.87,
+      "needs_review": false
+    },
+    {
+      "sample_id": "28d1375d9beb87f3671d8e33",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.7628161907196045,
+      "inference_ms": 20.38,
+      "needs_review": true
+    },
+    {
+      "sample_id": "73e2a3fdb188b826f621ad1c",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9346604347229004,
+      "inference_ms": 17.07,
+      "needs_review": false
+    },
+    {
+      "sample_id": "187bfa2972cca1e7a7bf2e51",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.6679124236106873,
+      "inference_ms": 17.42,
+      "needs_review": true
+    },
+    {
+      "sample_id": "527fa384d3f049842249db1d",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.932711660861969,
+      "inference_ms": 22.92,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2910a56a84ee04cae6f1be96",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.7810115218162537,
+      "inference_ms": 13.5,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ef3367ec893ae793dd611615",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9825427532196045,
+      "inference_ms": 29.03,
+      "needs_review": false
+    },
+    {
+      "sample_id": "acb932e283a1a37851891866",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9465540647506714,
+      "inference_ms": 25.76,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d672bb824de810fe15afc085",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.8718445897102356,
+      "inference_ms": 43.98,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0037ea4b5a3c2e78cef0f2a2",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.8115707039833069,
+      "inference_ms": 44.88,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f86703407c210463fbe1f37c",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.991954505443573,
+      "inference_ms": 44.76,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ddee38f5ba5fb9dc4be8fd9c",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.959686279296875,
+      "inference_ms": 43.59,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2ff88eebe6ae46f49a78ec58",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.8915597200393677,
+      "inference_ms": 42.39,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a9b889197878d558a6bdffa6",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9551206827163696,
+      "inference_ms": 35.58,
+      "needs_review": false
+    },
+    {
+      "sample_id": "aa071f90e2b55557a6fee9fd",
+      "truth": "soybean / 猝死综合征",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.8873122930526733,
+      "inference_ms": 23.92,
+      "needs_review": false
+    },
+    {
+      "sample_id": "eaf4aad7318a040a1274f3f2",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9762979745864868,
+      "inference_ms": 26.65,
+      "needs_review": false
+    },
+    {
+      "sample_id": "862bf8ac4ed154b61560d9c1",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9745780229568481,
+      "inference_ms": 16.62,
+      "needs_review": false
+    },
+    {
+      "sample_id": "382dc64cf94db12560738dc0",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.8688895106315613,
+      "inference_ms": 37.23,
+      "needs_review": false
+    },
+    {
+      "sample_id": "38932f40c67956243a7afe9b",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.8688085675239563,
+      "inference_ms": 22.88,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c5b2304b137eacc3d08caef7",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9878111481666565,
+      "inference_ms": 25.56,
+      "needs_review": false
+    },
+    {
+      "sample_id": "25693a4470953e7635a7f836",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9972311854362488,
+      "inference_ms": 24.17,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c2dbee92314e3d32b1f230e1",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9950384497642517,
+      "inference_ms": 19.59,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8a73aba689a1e9590727fc60",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9712443351745605,
+      "inference_ms": 21.25,
+      "needs_review": false
+    },
+    {
+      "sample_id": "56a25ab9efee83979f90e2b9",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9801133871078491,
+      "inference_ms": 22.33,
+      "needs_review": false
+    },
+    {
+      "sample_id": "785176a7f5f7ec4a23daa742",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9934419393539429,
+      "inference_ms": 14.86,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ba77b254d5988c0cda235b49",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.5197793841362,
+      "inference_ms": 23.91,
+      "needs_review": true
+    },
+    {
+      "sample_id": "946e5ae25f541134f2b78424",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9660544395446777,
+      "inference_ms": 17.6,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ea39fed6f0377b9afb22cd69",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.7290509939193726,
+      "inference_ms": 28.29,
+      "needs_review": true
+    },
+    {
+      "sample_id": "896f5da1d9a165ff17598612",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9997164607048035,
+      "inference_ms": 38.81,
+      "needs_review": false
+    },
+    {
+      "sample_id": "873f07dfb0be756c1fa646ad",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9971160888671875,
+      "inference_ms": 28.42,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f3d4b09cd817d689e5e1a210",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9999873638153076,
+      "inference_ms": 17.23,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b8175db2820c7d9c8b9ae8f6",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9864329695701599,
+      "inference_ms": 17.05,
+      "needs_review": false
+    },
+    {
+      "sample_id": "64ab357c608bb332bdfd5c91",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.980663001537323,
+      "inference_ms": 34.3,
+      "needs_review": false
+    },
+    {
+      "sample_id": "64c01d8a6630d002b3acd796",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9999465942382812,
+      "inference_ms": 56.76,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d8ca47184573110fa476ee15",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.3284280598163605,
+      "inference_ms": 579.71,
+      "needs_review": true
+    },
+    {
+      "sample_id": "67c3c160fa0bc70386f960b0",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "wheat / 黄斑叶枯病",
+      "score": 0.9406296014785767,
+      "inference_ms": 85.9,
+      "needs_review": true
+    },
+    {
+      "sample_id": "04310ad78846f9d21a8fd518",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.8188431262969971,
+      "inference_ms": 51.64,
+      "needs_review": false
+    },
+    {
+      "sample_id": "cb1f1f9620c2d49df7048635",
+      "truth": "soybean / 黄化花叶病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.9917033910751343,
+      "inference_ms": 57.14,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5897611c7a64cb63e1edc5d5",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.9714394807815552,
+      "inference_ms": 35.62,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1c9f66f2baa5a4736b13c619",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.6514654159545898,
+      "inference_ms": 39.61,
+      "needs_review": true
+    },
+    {
+      "sample_id": "de7ea9af9465d0079c9e9446",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.34790605306625366,
+      "inference_ms": 28.03,
+      "needs_review": true
+    },
+    {
+      "sample_id": "17c647657513830bbf2dc27c",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.8840610980987549,
+      "inference_ms": 30.87,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d9555a1be46ea39fa5322b09",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7304849028587341,
+      "inference_ms": 31.65,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0bc2e4cdfa8c953bb49e078f",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.755722165107727,
+      "inference_ms": 23.85,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c819057db5735718c2fca128",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.34632375836372375,
+      "inference_ms": 44.01,
+      "needs_review": true
+    },
+    {
+      "sample_id": "65d21569b659293b029cf06a",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.6525780558586121,
+      "inference_ms": 49.44,
+      "needs_review": true
+    },
+    {
+      "sample_id": "800d6408fbe9c77c9a7f03a7",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.7449101209640503,
+      "inference_ms": 35.93,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9f26f21101f8519a18f5be3f",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.880577564239502,
+      "inference_ms": 18.13,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8dec12b4104924f381ca5330",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.7255608439445496,
+      "inference_ms": 28.15,
+      "needs_review": true
+    },
+    {
+      "sample_id": "c43a5d29ec7393e5dc4bad96",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.9700530171394348,
+      "inference_ms": 23.54,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6d21cca25350d66e047f7eb0",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.9736937284469604,
+      "inference_ms": 34.15,
+      "needs_review": false
+    },
+    {
+      "sample_id": "014d55451748d9cbe85f0744",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.8151634335517883,
+      "inference_ms": 19.31,
+      "needs_review": false
+    },
+    {
+      "sample_id": "84d5e6bcc5415e34a33558ae",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.5414084792137146,
+      "inference_ms": 60.47,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b06e7ebb868c44a4a917f555",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.5902390480041504,
+      "inference_ms": 24.92,
+      "needs_review": true
+    },
+    {
+      "sample_id": "85b5e7d2bc7b00fb84b1b502",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.8968316316604614,
+      "inference_ms": 55.1,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8e7c2051d10fd450f5c149d1",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.6247860193252563,
+      "inference_ms": 14.52,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a5da10651ba524ac7f5a658f",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.9963560104370117,
+      "inference_ms": 25.19,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ab64395b43d426b447a32d01",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.556658148765564,
+      "inference_ms": 16.6,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b3e4d3732be695180a2f0fa8",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.5209729075431824,
+      "inference_ms": 30.52,
+      "needs_review": true
+    },
+    {
+      "sample_id": "03599459ab30c1fce95ea6c5",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.5082526803016663,
+      "inference_ms": 21.93,
+      "needs_review": true
+    },
+    {
+      "sample_id": "dc61cee1053cd371e710b3a9",
+      "truth": "soybean / 蛙眼病",
+      "prediction": "soybean / 蛙眼病",
+      "score": 0.7474657297134399,
+      "inference_ms": 29.04,
+      "needs_review": true
+    },
+    {
+      "sample_id": "144a16712c19925ff476cfaa",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.6083779335021973,
+      "inference_ms": 48.17,
+      "needs_review": true
+    },
+    {
+      "sample_id": "8cd3f4cb676c856db77086e5",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9055504202842712,
+      "inference_ms": 40.27,
+      "needs_review": false
+    },
+    {
+      "sample_id": "18bd97ab4e1b356bfdf507ea",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9569953680038452,
+      "inference_ms": 26.37,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e7496d51936772e8a25ea22a",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.3611404299736023,
+      "inference_ms": 28.12,
+      "needs_review": true
+    },
+    {
+      "sample_id": "9267c5c9733d9853bb564c32",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.923702597618103,
+      "inference_ms": 16.01,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d7924678b3e5589865b47a93",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9985503554344177,
+      "inference_ms": 22.55,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b4dd087a394df282277d9fc5",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9892442226409912,
+      "inference_ms": 28.66,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5f08c71ba426b49004693907",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9941455125808716,
+      "inference_ms": 42.74,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f91f30303ccbe909370af0f3",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.7278773188591003,
+      "inference_ms": 148.28,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ccf4f57042eb114373b530f4",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 锈病",
+      "score": 0.4664849638938904,
+      "inference_ms": 80.81,
+      "needs_review": true
+    },
+    {
+      "sample_id": "3f536590ac448010783dadf9",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8674696683883667,
+      "inference_ms": 100.65,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b4440193429d1fcfd4eb4cb1",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.8830363750457764,
+      "inference_ms": 40.58,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1772715c420cf9f3619fd3f2",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7222394943237305,
+      "inference_ms": 38.83,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1e7bbb89786aa01e9c171e1e",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.4559880495071411,
+      "inference_ms": 32.25,
+      "needs_review": true
+    },
+    {
+      "sample_id": "50449291931bb4f32aadead3",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.8724378943443298,
+      "inference_ms": 46.78,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c08c46b3799a147a3ee73ffb",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.8884468674659729,
+      "inference_ms": 27.66,
+      "needs_review": false
+    },
+    {
+      "sample_id": "07e0ee54d34eab95f230767b",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9257185459136963,
+      "inference_ms": 39.86,
+      "needs_review": false
+    },
+    {
+      "sample_id": "707279046b0db0c43e270e24",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 黄化花叶病",
+      "score": 0.6471360921859741,
+      "inference_ms": 28.0,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b7214410786c9f0f4c961632",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9999157190322876,
+      "inference_ms": 34.06,
+      "needs_review": false
+    },
+    {
+      "sample_id": "41f0c7033ab2a08df6247414",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9991853833198547,
+      "inference_ms": 49.28,
+      "needs_review": false
+    },
+    {
+      "sample_id": "39ca37d3a693672e6679cbe4",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.48153287172317505,
+      "inference_ms": 45.36,
+      "needs_review": true
+    },
+    {
+      "sample_id": "95e429baa63fd581744fcbfb",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9808430075645447,
+      "inference_ms": 17.45,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f4be8ab6a631a39eea98ec75",
+      "truth": "soybean / 细菌性斑点病",
+      "prediction": "soybean / 细菌性斑点病",
+      "score": 0.9942382574081421,
+      "inference_ms": 24.89,
+      "needs_review": false
+    },
+    {
+      "sample_id": "e5764b164b353997f4328b73",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.6817261576652527,
+      "inference_ms": 16.37,
+      "needs_review": true
+    },
+    {
+      "sample_id": "eecf2e3c097c200f96834b2d",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.8513588905334473,
+      "inference_ms": 24.29,
+      "needs_review": false
+    },
+    {
+      "sample_id": "0067e373d02bd7d6d97c9214",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9549697637557983,
+      "inference_ms": 24.06,
+      "needs_review": false
+    },
+    {
+      "sample_id": "eaf6b81db388d6480c453d5a",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.977249026298523,
+      "inference_ms": 25.95,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6e31c17f42c495a6c7184607",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9856678247451782,
+      "inference_ms": 13.5,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b43be0726408c64d6b4a3edf",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.38185715675354004,
+      "inference_ms": 29.39,
+      "needs_review": true
+    },
+    {
+      "sample_id": "f8d93e70c26291ef84d74cec",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9942770600318909,
+      "inference_ms": 15.76,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7f6decf05e1ace0e25e3122f",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.6614355444908142,
+      "inference_ms": 22.38,
+      "needs_review": true
+    },
+    {
+      "sample_id": "a36a6c674b9879db18c3d5ad",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8976007699966431,
+      "inference_ms": 34.41,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c671305b186ae82c0aafc419",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9976679682731628,
+      "inference_ms": 26.12,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2534006574c0e11d6a92f314",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.5566087961196899,
+      "inference_ms": 31.87,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ded1cb1ecb3ded0e407fbc48",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9692163467407227,
+      "inference_ms": 15.12,
+      "needs_review": false
+    },
+    {
+      "sample_id": "133bc7b126f4810e60bf5964",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9987500905990601,
+      "inference_ms": 18.26,
+      "needs_review": false
+    },
+    {
+      "sample_id": "2037d3c956dcc29602971399",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.8540571331977844,
+      "inference_ms": 27.16,
+      "needs_review": false
+    },
+    {
+      "sample_id": "b194577334eaec73b09265fd",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 耙点病",
+      "score": 0.7677493095397949,
+      "inference_ms": 26.35,
+      "needs_review": true
+    },
+    {
+      "sample_id": "0e0b5870bb752cd8078f7039",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.8119362592697144,
+      "inference_ms": 18.89,
+      "needs_review": false
+    },
+    {
+      "sample_id": "8220dea8643fab2a702c6c39",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.948701798915863,
+      "inference_ms": 16.81,
+      "needs_review": false
+    },
+    {
+      "sample_id": "9180cfe56843f0bb08fd98fd",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.6649971008300781,
+      "inference_ms": 21.96,
+      "needs_review": true
+    },
+    {
+      "sample_id": "b1e3372c1c85a11ddbd8c6e6",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.916359543800354,
+      "inference_ms": 22.56,
+      "needs_review": false
+    },
+    {
+      "sample_id": "99ec79711c3e030b74be93a4",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9368769526481628,
+      "inference_ms": 22.36,
+      "needs_review": false
+    },
+    {
+      "sample_id": "d5eef80a9e2639f80961ade6",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.648847222328186,
+      "inference_ms": 36.1,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ecfb86d025ac0ee5be066836",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 锈病",
+      "score": 0.9782870411872864,
+      "inference_ms": 13.18,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f34ce87c7981da78d4487b24",
+      "truth": "soybean / 锈病",
+      "prediction": "soybean / 猝死综合征",
+      "score": 0.9448201060295105,
+      "inference_ms": 30.28,
+      "needs_review": false
+    },
+    {
+      "sample_id": "f359b6c2fe7c888280111711",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.977080225944519,
+      "inference_ms": 23.3,
+      "needs_review": false
+    },
+    {
+      "sample_id": "56fd18a7d4c98948c828b2ca",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.6925517320632935,
+      "inference_ms": 17.57,
+      "needs_review": true
+    },
+    {
+      "sample_id": "44f815197aa22672d3b38b48",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.6694547533988953,
+      "inference_ms": 22.09,
+      "needs_review": true
+    },
+    {
+      "sample_id": "fa285bd5de3c2847a0787d3a",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9971350431442261,
+      "inference_ms": 44.3,
+      "needs_review": false
+    },
+    {
+      "sample_id": "ec5b88ead6e7558ea989688e",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9938931465148926,
+      "inference_ms": 27.07,
+      "needs_review": false
+    },
+    {
+      "sample_id": "7b61b096fef26da0aa19a914",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.7389178276062012,
+      "inference_ms": 22.11,
+      "needs_review": true
+    },
+    {
+      "sample_id": "2873bed49310dc142647c23f",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.4628678262233734,
+      "inference_ms": 13.91,
+      "needs_review": true
+    },
+    {
+      "sample_id": "1064da0acabc3cf752d63349",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.5957776308059692,
+      "inference_ms": 26.54,
+      "needs_review": true
+    },
+    {
+      "sample_id": "19fb310ecbe1ae14d10cb777",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9044522047042847,
+      "inference_ms": 28.46,
+      "needs_review": false
+    },
+    {
+      "sample_id": "6a27d8581aa6ff6f2185f07b",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.4974048137664795,
+      "inference_ms": 25.82,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ec10d71b49a94951f6c6e17b",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9643710851669312,
+      "inference_ms": 16.93,
+      "needs_review": false
+    },
+    {
+      "sample_id": "059da888498645717c976e9f",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.956304132938385,
+      "inference_ms": 30.95,
+      "needs_review": false
+    },
+    {
+      "sample_id": "869bd96ce328f293b1422e9d",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9652506113052368,
+      "inference_ms": 28.24,
+      "needs_review": false
+    },
+    {
+      "sample_id": "cfd62e7b713974f6ebc9a832",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9791684746742249,
+      "inference_ms": 21.33,
+      "needs_review": false
+    },
+    {
+      "sample_id": "c5491833904f00c3a104f972",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9981535077095032,
+      "inference_ms": 14.07,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a50336ab4c87155076b10793",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9521068930625916,
+      "inference_ms": 40.51,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1ed471ec1c42702a150c1687",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9682425856590271,
+      "inference_ms": 42.34,
+      "needs_review": false
+    },
+    {
+      "sample_id": "a8e2cb5fb0d0908974974bac",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.34169381856918335,
+      "inference_ms": 20.49,
+      "needs_review": true
+    },
+    {
+      "sample_id": "357c030625b0eb92b7089b97",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.7469620704650879,
+      "inference_ms": 19.73,
+      "needs_review": true
+    },
+    {
+      "sample_id": "d7d2a2eeec8f8cb223146747",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.6069930195808411,
+      "inference_ms": 19.14,
+      "needs_review": true
+    },
+    {
+      "sample_id": "ff22da5f800d2f118055eb0e",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9535060524940491,
+      "inference_ms": 18.09,
+      "needs_review": false
+    },
+    {
+      "sample_id": "5066595e037249dfd0c96f9c",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 健康",
+      "score": 0.9540174007415771,
+      "inference_ms": 31.59,
+      "needs_review": false
+    },
+    {
+      "sample_id": "1018ca26fd6273a213dc58ae",
+      "truth": "soybean / 健康",
+      "prediction": "soybean / 锈病",
+      "score": 0.6675294637680054,
+      "inference_ms": 30.02,
+      "needs_review": true
+    }
+  ],
+  "scope": "Full router+specialist cascade, independent held-out existing dataset images"
+}
