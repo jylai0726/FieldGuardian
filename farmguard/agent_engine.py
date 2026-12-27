@@ -45,9 +45,10 @@ QUICK_PROMPTS: list[dict[str, str]] = [
 ]
 
 _KNOWN_DISEASES = (
-    "条锈病", "叶锈病", "秆锈病", "赤霉病", "白粉病", "叶枯病", "褐斑病", "黑穗病",
-    "北方叶枯病", "大斑病", "灰斑病", "普通锈病", "南方锈病", "花叶病", "炭疽病",
-    "蛙眼叶斑病", "细菌性疫病", "霜霉病", "锈病", "健康",
+    "黄斑叶枯病", "壳针孢叶枯病", "北方叶枯病", "尾孢叶斑病", "黄化花叶病", "细菌性斑点病", "猝死综合征",
+    "蛙眼叶斑病", "条锈病", "叶锈病", "秆锈病", "赤霉病", "白粉病", "叶枯病", "褐斑病", "黑穗病",
+    "大斑病", "灰斑病", "普通锈病", "南方锈病", "花叶病", "炭疽病", "蛙眼病", "耙点病", "细菌性疫病",
+    "霜霉病", "锈病", "健康",
 )
 
 
@@ -238,15 +239,18 @@ def _run_deterministic_react(
         if not any(k in q for k in ("处方", "配药", "复检", "适飞", "打药", "切换", "报告")):
             return "\n\n".join(parts)
 
-    want_flight = any(k in q for k in ("适飞", "天气", "气象", "风速", "能飞", "打药", "飞防", "起飞", "喷洒"))
+    want_flight = any(k in q for k in ("适飞", "适不适合", "适合无人机", "天气", "气象", "风速", "能飞", "打药", "飞防", "起飞", "喷洒"))
     want_disease = any(k in q for k in ("病害", "病情", "严重度", "诊断", "条锈", "叶锈", "枯病", "白粉", "赤霉", "最近检出"))
     want_kb = any(k in q for k in ("症状", "混淆", "知识", "防治", "药剂", "轮换", "间隔期", "怎么治", "打什么药"))
-    want_rx = any(k in q for k in ("处方", "配药", "工单", "开药"))
-    want_followup = any(k in q for k in ("复检", "回访", "7天", "14天", "7 天", "14 天", "排期", "排程"))
+    want_pdf = any(k in q for k in ("pdf", "导出报告", "打印报告", "审计报告")) or ("导出" in q and "处方" in q)
     want_closed_loop = any(k in q for k in ("闭环", "历史", "防效", "喷洒记录", "进度"))
+    read_only_rx_query = want_pdf or any(k in q for k in ("历史处方", "看看当前", "查看历史", "复检排期"))
+    want_rx = (not read_only_rx_query) and any(k in q for k in ("起草", "生成处方", "开具", "配药", "工单", "开药", "处方"))
+    want_followup = (not any(k in q for k in ("复检排期", "历史复检", "闭环进度"))) and any(
+        k in q for k in ("安排", "排程", "排期", "回访", "复检", "7天", "14天", "7 天", "14 天")
+    ) and any(k in q for k in ("复检", "回访", "7天", "14天", "7 天", "14 天"))
     want_camera_models = any(k in q for k in ("摄像头", "图传", "模型", "插件", "切换", "onnx", "det"))
     want_switch_model = any(k in q for k in ("切换", "换成", "改为", "启用检测")) and want_camera_models
-    want_pdf = any(k in q for k in ("pdf", "导出报告", "打印报告", "审计报告"))
     want_overview = any(k in q for k in ("总览", "日报", "汇总", "所有区域", "所有监测区", "概况", "全部")) or not any(
         (want_flight, want_disease, want_kb, want_rx, want_followup, want_closed_loop, want_camera_models, want_pdf, bool(image_result))
     )

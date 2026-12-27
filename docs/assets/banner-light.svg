@@ -69,9 +69,9 @@
 
   <!-- Version Pill -->
   <g transform="translate(172, 68)">
-    <rect width="236" height="26" rx="13" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
+    <rect width="272" height="26" rx="13" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
     <circle cx="15" cy="13" r="4" fill="#16a34a"/>
-    <text x="27" y="17.5" fill="#166534" font-size="12.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">v4.0.0 · ONNX Lite Desktop &amp; Web</text>
+    <text x="27" y="17.5" fill="#166534" font-size="12.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">v4.2.0 · AI Agent · Linear UI · ONNX</text>
   </g>
 
   <!-- Main Title & Tagline -->
@@ -97,7 +97,7 @@
     <text x="594" y="57" fill="#0f172a" font-size="22" font-weight="800">139.5 MB <tspan fill="#64748b" font-size="13" font-weight="500">零 PyTorch · 10ms</tspan></text>
 
     <rect x="864" y="0" width="268" height="76" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#fde68a" stroke-width="1.2"/>
-    <text x="882" y="28" fill="#b45309" font-size="12" font-weight="700">工程质量与并发压测</text>
-    <text x="882" y="57" fill="#0f172a" font-size="22" font-weight="800">114/114 <tspan fill="#64748b" font-size="13" font-weight="500">Tests · 377 QPS</tspan></text>
+    <text x="882" y="28" fill="#b45309" font-size="12" font-weight="700">Agent 评测与工程质量门禁</text>
+    <text x="882" y="57" fill="#0f172a" font-size="22" font-weight="800">122/122 <tspan fill="#64748b" font-size="13" font-weight="500">Tests · Agent 25/25</tspan></text>
   </g>
 </svg>

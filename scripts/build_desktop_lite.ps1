@@ -19,7 +19,7 @@ Set-Location -LiteralPath $Root
 
 $BuildVenv = Join-Path $Root "build\venv-lite"
 $DistDir = Join-Path $Root "dist\FieldGuardian"
-$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v4.1-win64-portable.zip"
+$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v4.2-win64-portable.zip"
 
 Write-Host "[1/6] Verifying ONNX models and flight ML artifacts..." -ForegroundColor Cyan
 foreach ($req in @(
@@ -130,7 +130,7 @@ if ($CompileInstaller) {
     } else {
         & $IsccPath (Join-Path $Root "installer\FieldGuardian.iss")
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
-        $SetupExe = Join-Path $Root "dist\installer\FieldGuardian-Desktop-Setup-4.1.0.exe"
+        $SetupExe = Join-Path $Root "dist\installer\FieldGuardian-Desktop-Setup-4.2.0.exe"
         if (Test-Path $SetupExe) {
             $SetupMB = [math]::Round(((Get-Item $SetupExe).Length / 1MB), 1)
             Write-Host "Built Inno Setup installer: $SetupExe ($SetupMB MB)" -ForegroundColor Green

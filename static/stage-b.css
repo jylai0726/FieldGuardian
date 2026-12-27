@@ -1,0 +1,439 @@
+/* Stage B: Precision Farmland Vector GIS Heatmap, Command Center Presentation Mode, and CSP-Safe Before/After Slider */
+
+.topbar-cmd-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 11px;
+  border-radius: var(--radius-sm, 8px);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.topbar-cmd-btn:hover {
+  background: var(--panel-hover);
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.topbar-cmd-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- 1. Precision Farmland Vector GIS Heatmap ---- */
+.gis-card {
+  margin-top: 4px;
+}
+
+.gis-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.gis-stage {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  overflow: hidden;
+  position: relative;
+}
+
+.gis-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 250px;
+}
+
+.gis-bg-grid { stroke: var(--soft-border); stroke-width: 1; }
+.gis-contour { fill: none; stroke: var(--accent-soft); stroke-width: 1.5; }
+.gis-canal { fill: none; stroke: rgba(56, 189, 248, 0.35); stroke-width: 5; stroke-linecap: round; }
+.gis-route-line { fill: none; stroke: var(--accent); stroke-opacity: 0.45; stroke-width: 1.8; stroke-dasharray: 5 5; }
+
+.gis-parcel {
+  cursor: pointer;
+  transition: opacity 0.15s ease, stroke-width 0.15s ease;
+}
+
+.gis-parcel:hover {
+  opacity: 0.96;
+}
+
+.gis-parcel-poly {
+  stroke-width: 1.6;
+  transition: fill 0.15s ease, stroke 0.15s ease;
+}
+
+.gis-parcel.is-selected .gis-parcel-poly {
+  stroke-width: 2.8;
+}
+
+.gis-parcel.sev-0 .gis-parcel-poly { fill: rgba(34, 197, 94, 0.18); stroke: #22c55e; }
+.gis-parcel.sev-1 .gis-parcel-poly { fill: rgba(56, 189, 248, 0.18); stroke: #38bdf8; }
+.gis-parcel.sev-2 .gis-parcel-poly { fill: rgba(245, 158, 11, 0.22); stroke: #f59e0b; }
+.gis-parcel.sev-3 .gis-parcel-poly,
+.gis-parcel.sev-4 .gis-parcel-poly { fill: rgba(239, 68, 68, 0.24); stroke: #ef4444; }
+
+.gis-parcel-title { fill: var(--text); font-size: 13px; font-weight: 700; }
+.gis-parcel-sub { fill: var(--muted); font-size: 11px; }
+.gis-parcel-tag { fill: var(--text); font-size: 11px; font-weight: 600; }
+.gis-base-ring { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.gis-base-dot { fill: var(--accent); }
+.gis-base-txt { fill: var(--accent); font-size: 11px; font-weight: 700; }
+
+.gis-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  padding: 9px 12px;
+  border-top: 1px solid var(--soft-border);
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.gis-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gis-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.gis-swatch.sev-0 { background: #22c55e; }
+.gis-swatch.sev-1 { background: #38bdf8; }
+.gis-swatch.sev-2 { background: #f59e0b; }
+.gis-swatch.sev-3 { background: #ef4444; }
+
+.gis-detail {
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  justify-content: space-between;
+}
+
+.gis-detail-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.gis-detail-head strong {
+  font-size: 15px;
+  color: var(--text);
+}
+
+.gis-detail-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.gis-metric-tile {
+  padding: 9px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--soft-border);
+}
+
+.gis-metric-tile small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.gis-metric-tile strong {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gis-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--soft-border);
+}
+
+/* ---- 2. Before / After Reinspection Comparison Slider (CSP-Safe SVG ClipPath) ---- */
+.ba-card {
+  margin-bottom: 16px;
+}
+
+.ba-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+
+.ba-viewport {
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #090d0b;
+  overflow: hidden;
+  display: grid;
+  gap: 0;
+}
+
+.ba-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ba-divider-line {
+  stroke: #ffffff;
+  stroke-width: 2.5;
+}
+
+.ba-handle-circle {
+  fill: var(--accent, #10b981);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.ba-handle-arrows {
+  fill: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ba-tag-bg {
+  fill: rgba(10, 12, 14, 0.80);
+  stroke: rgba(255, 255, 255, 0.22);
+  stroke-width: 1;
+}
+
+.ba-tag-txt {
+  fill: #f1f5f3;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ba-slider-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.ba-range {
+  flex: 1;
+  accent-color: var(--accent, #10b981);
+  cursor: ew-resize;
+}
+
+.ba-summary-box {
+  display: grid;
+  gap: 10px;
+}
+
+.ba-delta-hero {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  background: rgba(34, 197, 94, 0.08);
+}
+
+.ba-delta-hero small {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.ba-delta-hero strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 28px;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+
+.ba-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.ba-stat {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+}
+
+.ba-stat small { display: block; font-size: 11px; color: var(--muted); }
+.ba-stat strong { display: block; margin-top: 4px; font-size: 17px; color: var(--text); }
+.ba-stat.before strong { color: var(--red); }
+.ba-stat.after strong { color: var(--green); }
+
+/* ---- 3. Command Center 16:9 Presentation Overlay ---- */
+.cmd-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 880;
+  background: #07090b;
+  color: #f1f5f3;
+  display: none;
+  flex-direction: column;
+  padding: 16px 20px;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.cmd-overlay.is-open {
+  display: flex;
+}
+
+.cmd-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.cmd-title-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.cmd-title-group strong {
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  color: #f1f5f3;
+}
+
+.cmd-clock {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 13px;
+  color: #10b981;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.34);
+}
+
+.cmd-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: 14px;
+  min-height: 0;
+}
+
+.cmd-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.cmd-panel {
+  padding: 16px 18px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.03);
+  display: grid;
+  gap: 12px;
+}
+
+.cmd-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.cmd-panel-head h3 {
+  margin: 0;
+  font-size: 14px;
+  color: #f1f5f3;
+}
+
+.cmd-kpi-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cmd-kpi {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #0f1215;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.cmd-kpi small { display: block; font-size: 11px; color: #8b9892; }
+.cmd-kpi strong { display: block; margin-top: 5px; font-size: 24px; color: #f1f5f3; font-variant-numeric: tabular-nums; }
+.cmd-kpi.good strong { color: #22c55e; }
+.cmd-kpi.accent strong { color: #38bdf8; }
+.cmd-kpi.warn strong { color: #f59e0b; }
+
+.cmd-zone-list {
+  display: grid;
+  gap: 8px;
+}
+
+.cmd-zone-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: #0f1215;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 12.5px;
+}
+
+.cmd-agent-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 1040px) {
+  .gis-layout,
+  .ba-layout,
+  .cmd-grid {
+    grid-template-columns: 1fr;
+  }
+  .cmd-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar-cmd-btn span {
+    display: none;
+  }
+}

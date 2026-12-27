@@ -142,6 +142,20 @@ def _latest_zone_card(db, zone_row, model_dir=None):
             dt = dt.replace(tzinfo=TZ)
         hours_since = round((datetime.now(TZ) - dt).total_seconds() / 3600.0, 1)
 
+    latest_sev = db.execute(
+        """SELECT id, primary_target, severity_level, manual_override_level, disease_index,
+                  lesion_area_ratio, grade_label, model_id, created_at
+           FROM severity_reports WHERE zone_id=? ORDER BY id DESC LIMIT 1""",
+        (z['id'],),
+    ).fetchone()
+    if latest_sev:
+        sev_d = dict(latest_sev)
+        eff_lvl = sev_d['manual_override_level'] if sev_d['manual_override_level'] is not None else sev_d['severity_level']
+        sev_d['effective_level'] = eff_lvl
+        z['latest_severity'] = sev_d
+    else:
+        z['latest_severity'] = None
+
     z['latest_reading'] = _decode(reading)
     z['latest_assessment'] = assess_dict
     z['last_dispatch'] = dict(last_dispatch) if last_dispatch else None
@@ -1005,7 +1019,9 @@ def setup_v2(app):
         rows = get_db().execute(
             """SELECT e.*, z.name zone_name, c.name pesticide_name, c.moa_group,
               c.measured_efficacy_score, c.efficacy_samples,
-              sb.primary_target, sb.grade_label before_grade, sa.grade_label after_grade
+              sb.primary_target, sb.grade_label before_grade, sa.grade_label after_grade,
+              sb.photo_id before_photo_id, sa.photo_id after_photo_id,
+              sb.lesion_area_ratio before_ratio, sa.lesion_area_ratio after_ratio
             FROM efficacy_evaluations e
             JOIN spray_missions sm ON sm.id=e.spray_mission_id
             JOIN sensor_zones z ON z.id=sm.zone_id
