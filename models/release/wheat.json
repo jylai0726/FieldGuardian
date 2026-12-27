@@ -1,9 +1,9 @@
 {
   "id": "wheat",
   "architecture": "YOLOv8n-cls",
-  "version": "wheat-yolov8n-cls-v1",
+  "version": "wheat-yolov8n-cls-v2-img224",
   "weights": "wheat.pt",
-  "sha256": "b7d15db128750f98ade74724f1745f0da541983f5289cf953a517419068cdd35",
+  "sha256": "59c72228e17a93a3c4233662348ecf7a6d6a3a7547573c6dbf38df92589c8b17",
   "names": {
     "c00": "白粉病",
     "c01": "秆锈病",
@@ -15,238 +15,177 @@
     "c07": "叶锈病",
     "c08": "健康"
   },
-  "image_size": 128,
-  "epochs": 20,
-  "freeze": 9,
+  "image_size": 224,
+  "epochs": 14,
+  "two_stage": {
+    "stage1_epochs": 4,
+    "stage2_epochs": 14,
+    "stage1_freeze": 9,
+    "stage2_freeze": 0
+  },
   "history": [
     {
       "epoch": 1.0,
-      "time": 6.3626,
-      "train/loss": 2.00759,
-      "metrics/accuracy_top1": 0.5303,
-      "metrics/accuracy_top5": 0.88889,
-      "val/loss": 1.50053,
-      "lr/pg0": 0.071435,
-      "lr/pg1": 0.000435,
-      "lr/pg2": 0.000435
+      "time": 58.1785,
+      "train/loss": 0.6977,
+      "metrics/accuracy_top1": 0.7132,
+      "metrics/accuracy_top5": 0.97716,
+      "val/loss": 0.89425,
+      "lr/pg0": 0.0674052,
+      "lr/pg1": 0.000163793,
+      "lr/pg2": 0.000163793
     },
     {
       "epoch": 2.0,
-      "time": 12.6385,
-      "train/loss": 1.34384,
-      "metrics/accuracy_top1": 0.64141,
-      "metrics/accuracy_top5": 0.91414,
-      "val/loss": 1.15118,
-      "lr/pg0": 0.0418518,
-      "lr/pg1": 0.000851813,
-      "lr/pg2": 0.000851813
+      "time": 114.647,
+      "train/loss": 0.53512,
+      "metrics/accuracy_top1": 0.78934,
+      "metrics/accuracy_top5": 0.98477,
+      "val/loss": 0.62564,
+      "lr/pg0": 0.0342346,
+      "lr/pg1": 0.000326524,
+      "lr/pg2": 0.000326524
     },
     {
       "epoch": 3.0,
-      "time": 19.2071,
-      "train/loss": 1.03182,
-      "metrics/accuracy_top1": 0.67677,
-      "metrics/accuracy_top5": 0.93434,
-      "val/loss": 0.91501,
-      "lr/pg0": 0.0122349,
-      "lr/pg1": 0.00123487,
-      "lr/pg2": 0.00123487
+      "time": 168.933,
+      "train/loss": 0.49596,
+      "metrics/accuracy_top1": 0.79442,
+      "metrics/accuracy_top5": 0.98731,
+      "val/loss": 0.7283,
+      "lr/pg0": 0.00104845,
+      "lr/pg1": 0.000473742,
+      "lr/pg2": 0.000473742
     },
     {
       "epoch": 4.0,
-      "time": 25.4976,
-      "train/loss": 0.81908,
-      "metrics/accuracy_top1": 0.71212,
-      "metrics/accuracy_top5": 0.93939,
-      "val/loss": 0.95632,
-      "lr/pg0": 0.00133125,
-      "lr/pg1": 0.00133125,
-      "lr/pg2": 0.00133125
+      "time": 227.491,
+      "train/loss": 0.40774,
+      "metrics/accuracy_top1": 0.78426,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.6966,
+      "lr/pg0": 0.000448185,
+      "lr/pg1": 0.000448185,
+      "lr/pg2": 0.000448185
     },
     {
       "epoch": 5.0,
-      "time": 31.9344,
-      "train/loss": 0.70399,
-      "metrics/accuracy_top1": 0.71212,
-      "metrics/accuracy_top5": 0.94444,
-      "val/loss": 1.0965,
-      "lr/pg0": 0.001275,
-      "lr/pg1": 0.001275,
-      "lr/pg2": 0.001275
+      "time": 285.501,
+      "train/loss": 0.39151,
+      "metrics/accuracy_top1": 0.79695,
+      "metrics/accuracy_top5": 0.98985,
+      "val/loss": 0.60933,
+      "lr/pg0": 0.000410579,
+      "lr/pg1": 0.000410579,
+      "lr/pg2": 0.000410579
     },
     {
       "epoch": 6.0,
-      "time": 38.663,
-      "train/loss": 0.61967,
-      "metrics/accuracy_top1": 0.72727,
-      "metrics/accuracy_top5": 0.94949,
-      "val/loss": 0.83816,
-      "lr/pg0": 0.00121875,
-      "lr/pg1": 0.00121875,
-      "lr/pg2": 0.00121875
+      "time": 342.595,
+      "train/loss": 0.3322,
+      "metrics/accuracy_top1": 0.79949,
+      "metrics/accuracy_top5": 0.98731,
+      "val/loss": 0.60229,
+      "lr/pg0": 0.000365547,
+      "lr/pg1": 0.000365547,
+      "lr/pg2": 0.000365547
     },
     {
       "epoch": 7.0,
-      "time": 45.1889,
-      "train/loss": 0.56371,
-      "metrics/accuracy_top1": 0.72727,
-      "metrics/accuracy_top5": 0.93939,
-      "val/loss": 0.86846,
-      "lr/pg0": 0.0011625,
-      "lr/pg1": 0.0011625,
-      "lr/pg2": 0.0011625
+      "time": 396.841,
+      "train/loss": 0.2937,
+      "metrics/accuracy_top1": 0.80964,
+      "metrics/accuracy_top5": 0.98985,
+      "val/loss": 0.65074,
+      "lr/pg0": 0.000315349,
+      "lr/pg1": 0.000315349,
+      "lr/pg2": 0.000315349
     },
     {
       "epoch": 8.0,
-      "time": 52.0597,
-      "train/loss": 0.50681,
-      "metrics/accuracy_top1": 0.70202,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 0.98117,
-      "lr/pg0": 0.00110625,
-      "lr/pg1": 0.00110625,
-      "lr/pg2": 0.00110625
+      "time": 452.363,
+      "train/loss": 0.2529,
+      "metrics/accuracy_top1": 0.80203,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.61295,
+      "lr/pg0": 0.0002625,
+      "lr/pg1": 0.0002625,
+      "lr/pg2": 0.0002625
     },
     {
       "epoch": 9.0,
-      "time": 59.1315,
-      "train/loss": 0.44674,
-      "metrics/accuracy_top1": 0.70707,
-      "metrics/accuracy_top5": 0.93939,
-      "val/loss": 0.94721,
-      "lr/pg0": 0.00105,
-      "lr/pg1": 0.00105,
-      "lr/pg2": 0.00105
+      "time": 506.799,
+      "train/loss": 0.2414,
+      "metrics/accuracy_top1": 0.80964,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.55381,
+      "lr/pg0": 0.000209651,
+      "lr/pg1": 0.000209651,
+      "lr/pg2": 0.000209651
     },
     {
       "epoch": 10.0,
-      "time": 65.5572,
-      "train/loss": 0.42469,
-      "metrics/accuracy_top1": 0.72222,
-      "metrics/accuracy_top5": 0.95455,
-      "val/loss": 0.84132,
-      "lr/pg0": 0.00099375,
-      "lr/pg1": 0.00099375,
-      "lr/pg2": 0.00099375
+      "time": 563.652,
+      "train/loss": 0.21964,
+      "metrics/accuracy_top1": 0.81218,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.55465,
+      "lr/pg0": 0.000159453,
+      "lr/pg1": 0.000159453,
+      "lr/pg2": 0.000159453
     },
     {
       "epoch": 11.0,
-      "time": 71.9808,
-      "train/loss": 0.38157,
-      "metrics/accuracy_top1": 0.73232,
-      "metrics/accuracy_top5": 0.95455,
-      "val/loss": 1.05035,
-      "lr/pg0": 0.0009375,
-      "lr/pg1": 0.0009375,
-      "lr/pg2": 0.0009375
+      "time": 619.111,
+      "train/loss": 0.21376,
+      "metrics/accuracy_top1": 0.80711,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.56729,
+      "lr/pg0": 0.000114421,
+      "lr/pg1": 0.000114421,
+      "lr/pg2": 0.000114421
     },
     {
       "epoch": 12.0,
-      "time": 77.9571,
-      "train/loss": 0.36673,
-      "metrics/accuracy_top1": 0.73232,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 1.22586,
-      "lr/pg0": 0.00088125,
-      "lr/pg1": 0.00088125,
-      "lr/pg2": 0.00088125
+      "time": 675.362,
+      "train/loss": 0.19899,
+      "metrics/accuracy_top1": 0.80964,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.59133,
+      "lr/pg0": 7.6815e-05,
+      "lr/pg1": 7.6815e-05,
+      "lr/pg2": 7.6815e-05
     },
     {
       "epoch": 13.0,
-      "time": 84.2337,
-      "train/loss": 0.35704,
-      "metrics/accuracy_top1": 0.73737,
-      "metrics/accuracy_top5": 0.9596,
-      "val/loss": 1.18681,
-      "lr/pg0": 0.000825,
-      "lr/pg1": 0.000825,
-      "lr/pg2": 0.000825
+      "time": 730.349,
+      "train/loss": 0.19526,
+      "metrics/accuracy_top1": 0.8198,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.67388,
+      "lr/pg0": 4.85199e-05,
+      "lr/pg1": 4.85199e-05,
+      "lr/pg2": 4.85199e-05
     },
     {
       "epoch": 14.0,
-      "time": 90.0524,
-      "train/loss": 0.31677,
-      "metrics/accuracy_top1": 0.76263,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 0.76968,
-      "lr/pg0": 0.00076875,
-      "lr/pg1": 0.00076875,
-      "lr/pg2": 0.00076875
-    },
-    {
-      "epoch": 15.0,
-      "time": 96.2466,
-      "train/loss": 0.2935,
-      "metrics/accuracy_top1": 0.75253,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 0.81907,
-      "lr/pg0": 0.0007125,
-      "lr/pg1": 0.0007125,
-      "lr/pg2": 0.0007125
-    },
-    {
-      "epoch": 16.0,
-      "time": 102.361,
-      "train/loss": 0.28288,
-      "metrics/accuracy_top1": 0.72727,
-      "metrics/accuracy_top5": 0.9697,
-      "val/loss": 0.88856,
-      "lr/pg0": 0.00065625,
-      "lr/pg1": 0.00065625,
-      "lr/pg2": 0.00065625
-    },
-    {
-      "epoch": 17.0,
-      "time": 108.873,
-      "train/loss": 0.28713,
-      "metrics/accuracy_top1": 0.73232,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 1.23065,
-      "lr/pg0": 0.0006,
-      "lr/pg1": 0.0006,
-      "lr/pg2": 0.0006
-    },
-    {
-      "epoch": 18.0,
-      "time": 114.871,
-      "train/loss": 0.28711,
-      "metrics/accuracy_top1": 0.74242,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 1.09372,
-      "lr/pg0": 0.00054375,
-      "lr/pg1": 0.00054375,
-      "lr/pg2": 0.00054375
-    },
-    {
-      "epoch": 19.0,
-      "time": 121.001,
-      "train/loss": 0.2639,
-      "metrics/accuracy_top1": 0.73737,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 0.7907,
-      "lr/pg0": 0.0004875,
-      "lr/pg1": 0.0004875,
-      "lr/pg2": 0.0004875
-    },
-    {
-      "epoch": 20.0,
-      "time": 127.308,
-      "train/loss": 0.27423,
-      "metrics/accuracy_top1": 0.73737,
-      "metrics/accuracy_top5": 0.96465,
-      "val/loss": 0.94346,
-      "lr/pg0": 0.00043125,
-      "lr/pg1": 0.00043125,
-      "lr/pg2": 0.00043125
+      "time": 786.655,
+      "train/loss": 0.1866,
+      "metrics/accuracy_top1": 0.8198,
+      "metrics/accuracy_top5": 0.99239,
+      "val/loss": 0.62725,
+      "lr/pg0": 3.09546e-05,
+      "lr/pg1": 3.09546e-05,
+      "lr/pg2": 3.09546e-05
     }
   ],
-  "train_samples": 945,
+  "train_samples": 1838,
   "val": {
     "split": "val",
-    "samples": 198,
-    "top1": 0.7626262626262627,
-    "macro_f1": 0.7623210777912496,
-    "mean_inference_ms": 4.595331818196391,
+    "samples": 394,
+    "top1": 0.8197969543147208,
+    "macro_f1": 0.8205402269717371,
+    "mean_inference_ms": 9.65444949238167,
     "labels": [
       "白粉病",
       "秆锈病",
@@ -260,245 +199,325 @@
     ],
     "confusion": [
       [
-        20,
+        43,
+        0,
         0,
         0,
         0,
         1,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        32,
+        2,
+        4,
+        0,
+        0,
+        3,
+        2,
+        0
+      ],
+      [
+        0,
+        0,
+        30,
+        2,
+        0,
+        0,
+        4,
+        0,
+        0
+      ],
+      [
+        1,
+        1,
+        3,
+        29,
+        0,
+        0,
+        10,
+        1,
+        0
+      ],
+      [
+        2,
+        2,
+        0,
+        0,
+        40,
         0,
         0,
         0,
         1
       ],
       [
-        1,
-        15,
         0,
         0,
         0,
-        0,
-        4,
-        2,
-        0
-      ],
-      [
         0,
         1,
-        17,
-        2,
+        42,
         0,
-        0,
-        2,
-        0,
-        0
+        1,
+        1
       ],
       [
         1,
-        4,
         3,
-        13,
-        0,
-        0,
-        0,
-        1,
-        0
-      ],
-      [
         2,
+        7,
         0,
-        0,
-        0,
-        18,
         1,
-        0,
+        30,
         0,
         1
       ],
       [
         0,
-        0,
-        0,
-        0,
-        2,
-        18,
-        2,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        2,
         4,
         0,
         0,
-        15,
+        0,
+        0,
         1,
-        0
+        38,
+        2
       ],
       [
-        0,
+        1,
+        3,
         0,
         2,
         0,
         0,
-        3,
-        1,
-        16,
-        0
-      ],
-      [
-        0,
-        1,
-        0,
-        1,
         0,
         0,
-        0,
-        1,
-        19
+        39
       ]
     ],
     "per_class": [
       {
         "label": "白粉病",
-        "precision": 0.8333333333333334,
-        "recall": 0.9090909090909091,
-        "f1": 0.8695652173913043,
-        "support": 22
+        "precision": 0.8958333333333334,
+        "recall": 0.9555555555555556,
+        "f1": 0.9247311827956989,
+        "support": 45
       },
       {
         "label": "秆锈病",
-        "precision": 0.7142857142857143,
-        "recall": 0.6818181818181818,
-        "f1": 0.6976744186046512,
-        "support": 22
+        "precision": 0.7111111111111111,
+        "recall": 0.7441860465116279,
+        "f1": 0.7272727272727273,
+        "support": 43
       },
       {
         "label": "黑穗病",
-        "precision": 0.7083333333333334,
-        "recall": 0.7727272727272727,
-        "f1": 0.7391304347826086,
-        "support": 22
+        "precision": 0.8108108108108109,
+        "recall": 0.8333333333333334,
+        "f1": 0.821917808219178,
+        "support": 36
       },
       {
         "label": "黄斑叶枯病",
-        "precision": 0.65,
-        "recall": 0.5909090909090909,
-        "f1": 0.6190476190476191,
-        "support": 22
+        "precision": 0.6590909090909091,
+        "recall": 0.6444444444444445,
+        "f1": 0.651685393258427,
+        "support": 45
       },
       {
         "label": "壳针孢叶枯病",
-        "precision": 0.8571428571428571,
-        "recall": 0.8181818181818182,
-        "f1": 0.8372093023255814,
-        "support": 22
+        "precision": 0.975609756097561,
+        "recall": 0.8888888888888888,
+        "f1": 0.9302325581395349,
+        "support": 45
       },
       {
         "label": "条锈病",
-        "precision": 0.8181818181818182,
-        "recall": 0.8181818181818182,
-        "f1": 0.8181818181818182,
-        "support": 22
+        "precision": 0.9545454545454546,
+        "recall": 0.9333333333333333,
+        "f1": 0.9438202247191011,
+        "support": 45
       },
       {
         "label": "叶枯病",
         "precision": 0.625,
-        "recall": 0.6818181818181818,
-        "f1": 0.6521739130434783,
-        "support": 22
+        "recall": 0.6666666666666666,
+        "f1": 0.6451612903225806,
+        "support": 45
       },
       {
         "label": "叶锈病",
-        "precision": 0.7619047619047619,
-        "recall": 0.7272727272727273,
-        "f1": 0.7441860465116279,
-        "support": 22
+        "precision": 0.8837209302325582,
+        "recall": 0.8444444444444444,
+        "f1": 0.8636363636363636,
+        "support": 45
       },
       {
         "label": "健康",
-        "precision": 0.9047619047619048,
-        "recall": 0.8636363636363636,
-        "f1": 0.8837209302325582,
-        "support": 22
+        "precision": 0.8863636363636364,
+        "recall": 0.8666666666666667,
+        "f1": 0.8764044943820225,
+        "support": 45
       }
     ],
+    "calibration": {
+      "samples": 394,
+      "temperature": 1.65,
+      "ece_before": 0.0663,
+      "ece_after": 0.0354,
+      "brier_before": 0.1197,
+      "brier_after": 0.1132,
+      "bins": [
+        {
+          "bin": "0.0-0.1",
+          "count": 0,
+          "raw_conf": null,
+          "cal_conf": null,
+          "accuracy": null
+        },
+        {
+          "bin": "0.1-0.2",
+          "count": 0,
+          "raw_conf": null,
+          "cal_conf": null,
+          "accuracy": null
+        },
+        {
+          "bin": "0.2-0.3",
+          "count": 2,
+          "raw_conf": 0.2718,
+          "cal_conf": 0.3549,
+          "accuracy": 0.5
+        },
+        {
+          "bin": "0.3-0.4",
+          "count": 7,
+          "raw_conf": 0.3567,
+          "cal_conf": 0.4115,
+          "accuracy": 0.2857
+        },
+        {
+          "bin": "0.4-0.5",
+          "count": 19,
+          "raw_conf": 0.4519,
+          "cal_conf": 0.4707,
+          "accuracy": 0.5263
+        },
+        {
+          "bin": "0.5-0.6",
+          "count": 29,
+          "raw_conf": 0.555,
+          "cal_conf": 0.5335,
+          "accuracy": 0.5862
+        },
+        {
+          "bin": "0.6-0.7",
+          "count": 17,
+          "raw_conf": 0.6568,
+          "cal_conf": 0.5972,
+          "accuracy": 0.5294
+        },
+        {
+          "bin": "0.7-0.8",
+          "count": 20,
+          "raw_conf": 0.7423,
+          "cal_conf": 0.6555,
+          "accuracy": 0.6
+        },
+        {
+          "bin": "0.8-0.9",
+          "count": 41,
+          "raw_conf": 0.8556,
+          "cal_conf": 0.7474,
+          "accuracy": 0.5854
+        },
+        {
+          "bin": "0.9-1.0",
+          "count": 259,
+          "raw_conf": 0.9836,
+          "cal_conf": 0.9438,
+          "accuracy": 0.9575
+        }
+      ]
+    },
     "operating_point": {
       "threshold": 0.8,
-      "accepted": 131,
-      "coverage": 0.6616161616161617,
-      "precision": 0.9236641221374046
+      "accepted": 300,
+      "coverage": 0.7614213197969543,
+      "precision": 0.9066666666666666
     },
     "threshold_candidates": [
       {
         "threshold": 0.5,
-        "accepted": 179,
-        "coverage": 0.9040404040404041,
-        "precision": 0.7988826815642458
+        "accepted": 366,
+        "coverage": 0.9289340101522843,
+        "precision": 0.8469945355191257
       },
       {
         "threshold": 0.55,
-        "accepted": 167,
-        "coverage": 0.8434343434343434,
-        "precision": 0.8083832335329342
+        "accepted": 354,
+        "coverage": 0.8984771573604061,
+        "precision": 0.8587570621468926
       },
       {
         "threshold": 0.6,
-        "accepted": 163,
-        "coverage": 0.8232323232323232,
-        "precision": 0.8220858895705522
+        "accepted": 337,
+        "coverage": 0.8553299492385786,
+        "precision": 0.8694362017804155
       },
       {
         "threshold": 0.65,
-        "accepted": 157,
-        "coverage": 0.7929292929292929,
-        "precision": 0.8407643312101911
+        "accepted": 330,
+        "coverage": 0.8375634517766497,
+        "precision": 0.8757575757575757
       },
       {
         "threshold": 0.7,
-        "accepted": 149,
-        "coverage": 0.7525252525252525,
-        "precision": 0.8523489932885906
+        "accepted": 320,
+        "coverage": 0.8121827411167513,
+        "precision": 0.8875
       },
       {
         "threshold": 0.75,
-        "accepted": 139,
-        "coverage": 0.702020202020202,
-        "precision": 0.8920863309352518
+        "accepted": 307,
+        "coverage": 0.7791878172588832,
+        "precision": 0.8957654723127035
       },
       {
         "threshold": 0.8,
-        "accepted": 131,
-        "coverage": 0.6616161616161617,
-        "precision": 0.9236641221374046
+        "accepted": 300,
+        "coverage": 0.7614213197969543,
+        "precision": 0.9066666666666666
       },
       {
         "threshold": 0.85,
-        "accepted": 122,
-        "coverage": 0.6161616161616161,
-        "precision": 0.9508196721311475
+        "accepted": 283,
+        "coverage": 0.7182741116751269,
+        "precision": 0.9293286219081273
       },
       {
         "threshold": 0.9,
-        "accepted": 107,
-        "coverage": 0.5404040404040404,
-        "precision": 0.9719626168224299
+        "accepted": 259,
+        "coverage": 0.6573604060913706,
+        "precision": 0.9575289575289575
       },
       {
         "threshold": 0.95,
-        "accepted": 91,
-        "coverage": 0.4595959595959596,
-        "precision": 0.967032967032967
+        "accepted": 224,
+        "coverage": 0.5685279187817259,
+        "precision": 0.9598214285714286
       }
     ]
   },
   "test": {
     "split": "test",
-    "samples": 207,
-    "top1": 0.7584541062801933,
-    "macro_f1": 0.7550914208001959,
-    "mean_inference_ms": 19.896768599025656,
+    "samples": 395,
+    "top1": 0.8177215189873418,
+    "macro_f1": 0.8203055113950479,
+    "mean_inference_ms": 2871.1896331645576,
     "labels": [
       "白粉病",
       "秆锈病",
@@ -512,171 +531,171 @@
     ],
     "confusion": [
       [
-        13,
+        37,
+        2,
         0,
         1,
+        2,
         0,
+        2,
         0,
-        1,
-        4,
-        1,
-        3
+        1
       ],
       [
         0,
-        16,
+        35,
+        2,
+        5,
+        0,
         0,
         1,
+        1,
+        0
+      ],
+      [
         0,
-        0,
-        4,
+        1,
+        31,
         2,
+        0,
+        0,
+        2,
+        0,
         0
       ],
       [
         1,
-        1,
-        18,
-        2,
-        0,
-        0,
-        1,
-        0,
-        0
-      ],
-      [
-        1,
-        1,
-        2,
-        11,
         3,
-        0,
-        4,
-        1,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        22,
-        1,
-        0,
-        0,
-        0
-      ],
-      [
-        0,
-        0,
-        0,
-        0,
-        0,
-        23,
-        0,
-        0,
-        0
-      ],
-      [
-        1,
-        0,
-        0,
-        1,
-        1,
         2,
-        16,
-        2,
+        32,
+        0,
+        0,
+        6,
+        1,
         0
       ],
       [
+        2,
+        0,
         0,
         1,
+        39,
+        2,
+        0,
+        0,
+        1
+      ],
+      [
+        1,
+        1,
+        0,
         0,
         3,
+        39,
         0,
+        0,
+        1
+      ],
+      [
         1,
+        2,
         1,
-        17,
+        7,
+        1,
+        0,
+        32,
+        1,
         0
       ],
       [
         0,
-        0,
-        0,
-        1,
-        0,
+        3,
         0,
         1,
         0,
-        21
+        0,
+        1,
+        40,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        1,
+        2,
+        0,
+        0,
+        1,
+        38
       ]
     ],
     "per_class": [
       {
         "label": "白粉病",
-        "precision": 0.8125,
-        "recall": 0.5652173913043478,
-        "f1": 0.6666666666666666,
-        "support": 23
+        "precision": 0.8222222222222222,
+        "recall": 0.8222222222222222,
+        "f1": 0.8222222222222222,
+        "support": 45
       },
       {
         "label": "秆锈病",
-        "precision": 0.8421052631578947,
-        "recall": 0.6956521739130435,
-        "f1": 0.7619047619047619,
-        "support": 23
+        "precision": 0.7446808510638298,
+        "recall": 0.7954545454545454,
+        "f1": 0.7692307692307693,
+        "support": 44
       },
       {
         "label": "黑穗病",
-        "precision": 0.8571428571428571,
-        "recall": 0.782608695652174,
-        "f1": 0.8181818181818182,
-        "support": 23
+        "precision": 0.8611111111111112,
+        "recall": 0.8611111111111112,
+        "f1": 0.8611111111111112,
+        "support": 36
       },
       {
         "label": "黄斑叶枯病",
-        "precision": 0.5789473684210527,
-        "recall": 0.4782608695652174,
-        "f1": 0.5238095238095238,
-        "support": 23
+        "precision": 0.64,
+        "recall": 0.7111111111111111,
+        "f1": 0.6736842105263158,
+        "support": 45
       },
       {
         "label": "壳针孢叶枯病",
-        "precision": 0.8461538461538461,
-        "recall": 0.9565217391304348,
-        "f1": 0.8979591836734694,
-        "support": 23
+        "precision": 0.8297872340425532,
+        "recall": 0.8666666666666667,
+        "f1": 0.8478260869565217,
+        "support": 45
       },
       {
         "label": "条锈病",
-        "precision": 0.8214285714285714,
-        "recall": 1.0,
-        "f1": 0.9019607843137255,
-        "support": 23
+        "precision": 0.9512195121951219,
+        "recall": 0.8666666666666667,
+        "f1": 0.9069767441860465,
+        "support": 45
       },
       {
         "label": "叶枯病",
-        "precision": 0.5161290322580645,
-        "recall": 0.6956521739130435,
-        "f1": 0.5925925925925926,
-        "support": 23
+        "precision": 0.7272727272727273,
+        "recall": 0.7111111111111111,
+        "f1": 0.7191011235955056,
+        "support": 45
       },
       {
         "label": "叶锈病",
-        "precision": 0.7391304347826086,
-        "recall": 0.7391304347826086,
-        "f1": 0.7391304347826086,
-        "support": 23
+        "precision": 0.9090909090909091,
+        "recall": 0.8888888888888888,
+        "f1": 0.898876404494382,
+        "support": 45
       },
       {
         "label": "健康",
-        "precision": 0.875,
-        "recall": 0.9130434782608695,
-        "f1": 0.8936170212765957,
-        "support": 23
+        "precision": 0.926829268292683,
+        "recall": 0.8444444444444444,
+        "f1": 0.8837209302325582,
+        "support": 45
       }
     ]
   },
-  "training_seconds": 140.0846296999989,
+  "training_seconds": 2068.156639599998,
   "operating_threshold": 0.8
 }

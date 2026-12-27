@@ -88,7 +88,7 @@ def write_plugin_manifest(plugin_dir: Path, *, plugin_id: str, name: str, crop: 
         "labels": {"0": "叶部病斑"},
         "review_threshold": 0.45,
         "metrics": metrics,
-        "enabled": 0,
+        "enabled": 1,
         "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     meta_path = plugin_dir / "plugin.json"
@@ -128,6 +128,8 @@ def main(argv: list[str] | None = None) -> int:
 
     settings.update({"sync": False, "wandb": False, "tensorboard": False, "mlflow": False, "comet": False})
     device = "0" if torch.cuda.is_available() else "cpu"
+    if device == "cpu":
+        torch.set_num_threads(min(12, os.cpu_count() or 8))
     model = YOLO(args.base_weights)
     model.train(
         data=str(data_yaml),
@@ -164,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
     write_plugin_manifest(
         plugin_dir,
         plugin_id=args.plugin_id,
-        name="叶部病斑目标检测插件 (YOLOv8n-det ONNX)",
+        name="小麦叶部病斑目标检测插件 (YOLOv8n-det ONNX · 弱监督原型)" if args.bootstrap_from else "叶部病斑目标检测插件 (YOLOv8n-det ONNX)",
         crop=args.crop,
         weights_file=onnx_dest.name,
         imgsz=args.imgsz,

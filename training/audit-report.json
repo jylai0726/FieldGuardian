@@ -1331,25 +1331,25 @@
   ],
   "duplicate_members": 2873,
   "cross_split_exclusions": [
-    "c6cbcc2446ac38db2542ecdc"
+    "7e1edffb87801059d065697d"
   ],
   "counts": {
-    "wheat:train": 945,
-    "wheat:val": 198,
-    "wheat:test": 207,
+    "wheat:train": 1838,
+    "wheat:val": 394,
+    "wheat:test": 395,
     "wheat:demo": 45,
-    "corn:train": 420,
-    "corn:val": 88,
-    "corn:test": 92,
+    "corn:train": 840,
+    "corn:val": 180,
+    "corn:test": 180,
     "corn:demo": 20,
-    "soybean:train": 735,
-    "soybean:val": 154,
-    "soybean:test": 161,
-    "soybean:demo": 34
+    "soybean:train": 1444,
+    "soybean:val": 309,
+    "soybean:test": 310,
+    "soybean:demo": 35
   },
   "fingerprint_method": "SHA256 + exact RGB pixels + pHash64; near duplicate <=4; global cross-split exhaustive check",
   "seed": "fieldguardian-20261127",
-  "source": "datasets/original",
+  "source": "D:\\deepseek harness D盘工作区\\农田卫士\\data",
   "inputs": [
     "image",
     "original_label"

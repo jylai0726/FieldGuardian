@@ -147,11 +147,12 @@ def main() -> int:
 
     # 3. Backbone latency & parameter profile
     onnx_manifest = json.loads((ROOT / "models" / "onnx" / "manifest.onnx.json").read_text(encoding="utf-8"))
+    yolo_imgsz = int(onnx_manifest.get("image_size", 224))
     yolo_ort_ms = onnx_manifest["models"]["wheat"]["ort_mean_ms"]
     yolo_pt_ms = onnx_manifest["models"]["wheat"]["pt_mean_ms"]
     backbones = [
-        {"backbone": "YOLOv8n-cls (ONNX 128)", "params_m": 1.44, "cpu_mean_ms": yolo_ort_ms, "imgsz": 128},
-        {"backbone": "YOLOv8n-cls (PyTorch 128)", "params_m": 1.44, "cpu_mean_ms": yolo_pt_ms, "imgsz": 128},
+        {"backbone": f"YOLOv8n-cls (ONNX {yolo_imgsz})", "params_m": 1.44, "cpu_mean_ms": yolo_ort_ms, "imgsz": yolo_imgsz},
+        {"backbone": f"YOLOv8n-cls (PyTorch {yolo_imgsz})", "params_m": 1.44, "cpu_mean_ms": yolo_pt_ms, "imgsz": yolo_imgsz},
         *_benchmark_torchvision_backbones(imgsz=224, runs=15),
     ]
 

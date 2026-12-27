@@ -6,6 +6,12 @@ __pycache__/
 data/
 artifacts/
 project_materials/
+training/datasets/
+training/logs/
+training/release_v1_backup/
+training/runs/*-v2-s1/
+training/runs/*/weights/
+models/pretrained/yolov8n.pt
 *.log
 .env
 runtime/

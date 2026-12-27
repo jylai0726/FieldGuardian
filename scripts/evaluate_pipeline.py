@@ -23,7 +23,8 @@ def main():
         top=max(result['disease_candidates'],key=lambda c:c['confidence'])
         a=row['crop']+' / '+row['label'];b=result['crop']+' / '+top['label']
         truth.append(a);pred.append(b);crop_correct.append(row['crop']==result['crop'])
-        records.append(dict(sample_id=row['id'],truth=a,prediction=b,score=top['confidence'],
+        records.append(dict(sample_id=row['id'],truth=a,prediction=b,score=top.get('raw_confidence', top['confidence']),
+                            calibrated_score=top['confidence'],
                             inference_ms=result['inference_ms'],needs_review=result['analysis_status']=='needs_review'))
     precision,recall,f1,support=precision_recall_fscore_support(truth,pred,labels=labels,zero_division=0)
     report=dict(samples=len(truth),top1=float(accuracy_score(truth,pred)),crop_accuracy=float(np.mean(crop_correct)),

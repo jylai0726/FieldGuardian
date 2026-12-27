@@ -262,3 +262,28 @@ def test_upgraded_flight_ml_v3_artifact():
     assert rep["test_macro_f1"] >= 0.88
     probs = art["model"].predict_proba(np.array([[22, 55, 2.0, 3.0, 45000, 35, 20, 0.0, 2.2, 3.2, 0.0, 18000, 1.0, 0.0]], dtype=np.float32))[0]
     assert len(probs) == 4 and np.isclose(np.sum(probs), 1.0, atol=1e-4)
+
+
+def test_wheat_lesion_det_onnx_plugin(tmp_path):
+    plugin_onnx = ROOT / "models" / "registry" / "wheat_lesion_det_v1" / "wheat_lesion_det_v1.onnx"
+    if not plugin_onnx.is_file() or not onnx_runtime_available():
+        return
+    from farmguard.db import get_db
+    from farmguard.registry import predict_with_registered_model
+
+    app = create_app({
+        "DATABASE": str(tmp_path / "det.sqlite3"),
+        "UPLOAD_DIR": str(tmp_path / "uploads"),
+        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+        "MODEL_AUTOLOAD": False,
+        "ANALYSIS_BACKGROUND": False,
+    })
+    with app.app_context():
+        db = get_db()
+        demo_img = next((ROOT / "training" / "demo" / "wheat").rglob("*.jpg"))
+        res = predict_with_registered_model(db, "wheat_lesion_det_v1", demo_img, crop_hint="wheat")
+        assert res["model_id"] == "wheat_lesion_det_v1"
+        assert res["inference_backend"] == "onnx_runtime"
+        assert res["severity_method"] == "yolo_detect_onnx"
+        assert 0 <= res["severity_level"] <= 4
+

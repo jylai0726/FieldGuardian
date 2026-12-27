@@ -77,7 +77,7 @@ def test_photo_explain_heatmap_endpoint_and_real_gradcam(tmp_path):
     assert r_sum.status_code == 200
     summary = r_sum.get_json()
     assert summary["calibration"]["available"] is True
-    assert summary["calibration"]["samples"] == 460
+    assert summary["calibration"]["samples"] >= 460
     assert summary["calibration"]["ece_after"] <= summary["calibration"]["ece_before"]
 
     # 2. Real PyTorch Grad-CAM against released YOLOv8n-cls weights

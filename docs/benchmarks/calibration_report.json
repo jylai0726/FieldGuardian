@@ -1,14 +1,14 @@
 {
   "available": true,
-  "top1": 0.7891,
-  "macro_f1": 0.7881,
-  "crop_accuracy": 0.9826,
-  "samples": 460,
+  "top1": 0.8452,
+  "macro_f1": 0.8458,
+  "crop_accuracy": 0.9876,
+  "samples": 885,
   "temperature": 1.325,
-  "ece_before": 0.0386,
-  "ece_after": 0.0278,
-  "brier_before": 0.1287,
-  "brier_after": 0.127,
+  "ece_before": 0.0515,
+  "ece_after": 0.0386,
+  "brier_before": 0.094,
+  "brier_after": 0.0903,
   "bins": [
     {
       "bin": "0.0-0.1",
@@ -27,58 +27,58 @@
     {
       "bin": "0.2-0.3",
       "count": 1,
-      "raw_conf": 0.298,
-      "cal_conf": 0.3438,
-      "accuracy": 1.0
+      "raw_conf": 0.2995,
+      "cal_conf": 0.345,
+      "accuracy": 0.0
     },
     {
       "bin": "0.3-0.4",
-      "count": 18,
-      "raw_conf": 0.3539,
-      "cal_conf": 0.3883,
-      "accuracy": 0.3333
+      "count": 8,
+      "raw_conf": 0.3575,
+      "cal_conf": 0.391,
+      "accuracy": 0.125
     },
     {
       "bin": "0.4-0.5",
-      "count": 20,
-      "raw_conf": 0.4493,
-      "cal_conf": 0.4616,
-      "accuracy": 0.35
-    },
-    {
-      "bin": "0.5-0.6",
-      "count": 36,
-      "raw_conf": 0.5588,
-      "cal_conf": 0.5445,
+      "count": 22,
+      "raw_conf": 0.4668,
+      "cal_conf": 0.4749,
       "accuracy": 0.5
     },
     {
+      "bin": "0.5-0.6",
+      "count": 53,
+      "raw_conf": 0.5438,
+      "cal_conf": 0.5331,
+      "accuracy": 0.5472
+    },
+    {
       "bin": "0.6-0.7",
-      "count": 45,
-      "raw_conf": 0.6485,
-      "cal_conf": 0.6137,
-      "accuracy": 0.6444
+      "count": 46,
+      "raw_conf": 0.6466,
+      "cal_conf": 0.6122,
+      "accuracy": 0.3478
     },
     {
       "bin": "0.7-0.8",
-      "count": 51,
-      "raw_conf": 0.7465,
-      "cal_conf": 0.6936,
-      "accuracy": 0.6863
+      "count": 63,
+      "raw_conf": 0.7521,
+      "cal_conf": 0.6983,
+      "accuracy": 0.5556
     },
     {
       "bin": "0.8-0.9",
-      "count": 57,
-      "raw_conf": 0.8612,
-      "cal_conf": 0.7996,
-      "accuracy": 0.807
+      "count": 68,
+      "raw_conf": 0.855,
+      "cal_conf": 0.7932,
+      "accuracy": 0.7206
     },
     {
       "bin": "0.9-1.0",
-      "count": 232,
-      "raw_conf": 0.9795,
-      "cal_conf": 0.9558,
-      "accuracy": 0.9526
+      "count": 624,
+      "raw_conf": 0.9844,
+      "cal_conf": 0.9664,
+      "accuracy": 0.9728
     }
   ]
 }

@@ -1,15 +1,15 @@
 {
   "schema_version": 1,
-  "release": "henan-yolov8-cls-20261127-v1",
-  "exported_at": "2026-12-27T11:25:38.863867+00:00",
-  "image_size": 128,
+  "release": "henan-yolov8-cls-img224-v2",
+  "exported_at": "2026-12-27T13:28:04.842291+00:00",
+  "image_size": 224,
   "temperature": 1.325,
   "models": {
     "router": {
       "file": "router.onnx",
-      "sha256": "780e1ffac8ea150a89a9a1f22632a57162747a87f109d0a4f0d75aee0dc242a6",
+      "sha256": "a66298d56eda2630b1d8475ad3b8bae43a5a84dffeea632b45acc486febf0a5b",
       "size_bytes": 5777346,
-      "image_size": 128,
+      "image_size": 224,
       "idx_names": {
         "0": "corn",
         "1": "soybean",
@@ -20,16 +20,16 @@
         "corn": "玉米",
         "soybean": "大豆"
       },
-      "max_prob_diff": 7.457856554538012e-11,
-      "pt_mean_ms": 3.32,
-      "ort_mean_ms": 1.63,
-      "speedup": 2.04
+      "max_prob_diff": 2.0081643015146255e-09,
+      "pt_mean_ms": 8.01,
+      "ort_mean_ms": 2.91,
+      "speedup": 2.75
     },
     "wheat": {
       "file": "wheat.onnx",
-      "sha256": "2d06ea04cef6c65e2dfe78795c4ba62dc356895cc84d24d1ac8d5956522831d2",
+      "sha256": "bd95cf8b1c5bbc5271d5c1d669f7966050514e792175ab1a1f3297b89ad5431f",
       "size_bytes": 5808092,
-      "image_size": 128,
+      "image_size": 224,
       "idx_names": {
         "0": "c00",
         "1": "c01",
@@ -53,15 +53,15 @@
         "c08": "健康"
       },
       "max_prob_diff": 5.960464477539062e-07,
-      "pt_mean_ms": 3.86,
-      "ort_mean_ms": 1.65,
-      "speedup": 2.34
+      "pt_mean_ms": 7.07,
+      "ort_mean_ms": 3.38,
+      "speedup": 2.09
     },
     "corn": {
       "file": "corn.onnx",
-      "sha256": "faae99e1a263181abd308b0050576463849e970bad6d934df3b2ba684089be64",
+      "sha256": "cc84ff43268a944d5621555c31e1f011aed2cc80db1684a07f092881d31c8818",
       "size_bytes": 5782472,
-      "image_size": 128,
+      "image_size": 224,
       "idx_names": {
         "0": "c00",
         "1": "c01",
@@ -74,16 +74,16 @@
         "c02": "尾孢叶斑病",
         "c03": "健康"
       },
-      "max_prob_diff": 1.0132789611816406e-06,
-      "pt_mean_ms": 4.25,
-      "ort_mean_ms": 1.83,
-      "speedup": 2.32
+      "max_prob_diff": 3.4924596548080444e-10,
+      "pt_mean_ms": 6.83,
+      "ort_mean_ms": 2.33,
+      "speedup": 2.93
     },
     "soybean": {
       "file": "soybean.onnx",
-      "sha256": "403cd4a3105dd81543291ab4c6d8f0d6e191bc1867b41fa51412c3d444aac024",
+      "sha256": "5b8b434a9aa9c4ed853e3c0db07095cb85e6c46efda447a766c6c91c427d8a9e",
       "size_bytes": 5797844,
-      "image_size": 128,
+      "image_size": 224,
       "idx_names": {
         "0": "c00",
         "1": "c01",
@@ -102,10 +102,10 @@
         "c05": "锈病",
         "c06": "健康"
       },
-      "max_prob_diff": 5.900859832763672e-06,
-      "pt_mean_ms": 3.93,
-      "ort_mean_ms": 1.86,
-      "speedup": 2.11
+      "max_prob_diff": 0.003022134304046631,
+      "pt_mean_ms": 10.95,
+      "ort_mean_ms": 4.58,
+      "speedup": 2.39
     }
   }
 }

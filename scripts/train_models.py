@@ -145,11 +145,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument('--batch', type=int, default=32)
     p.add_argument('--device', default='auto', help='auto | cpu | 0')
     p.add_argument('--weights', default=str(ROOT / 'models/pretrained/yolov8n-cls.pt'))
+    p.add_argument('--only', choices=['router', 'wheat', 'corn', 'soybean'], default=None, help='Train a single model only')
     p.add_argument('--force', action='store_true', help='Retrain even if release/<name>.json already exists')
     p.add_argument('--smoke', action='store_true', help='Run fast 2-stage smoke validation without modifying models/release')
     args = p.parse_args(argv)
 
     device = _resolve_device(args.device)
+    if device == 'cpu':
+        torch.set_num_threads(min(12, os.cpu_count() or 8))
     seed_weights = Path(args.weights)
     if not seed_weights.is_file():
         raise RuntimeError(f'Pretrained weights not found: {seed_weights}')
@@ -211,6 +214,8 @@ def main(argv: list[str] | None = None) -> int:
     release = ROOT / 'models/release'
     release.mkdir(parents=True, exist_ok=True)
     router = ROOT / 'training/datasets/router'
+    if router.exists() and (args.force or args.only == 'router'):
+        shutil.rmtree(router)
 
     for split in ('train', 'val', 'test'):
         grouped = {crop: [r for r in manifest['samples'] if r['crop'] == crop and r['split'] == split] for crop in CROPS}
@@ -228,6 +233,10 @@ def main(argv: list[str] | None = None) -> int:
     released = {}
     for name, labels in jobs:
         result_path = release / (name + '.json')
+        if args.only and name != args.only:
+            if result_path.exists():
+                released[name] = json.loads(result_path.read_text(encoding='utf-8'))
+            continue
         if result_path.exists() and not args.force:
             released[name] = json.loads(result_path.read_text(encoding='utf-8'))
             print(f'Already trained: {name}', flush=True)
@@ -243,6 +252,9 @@ def main(argv: list[str] | None = None) -> int:
         with log.open('w', encoding='utf-8') as stream, contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
             # Stage 1: head warm-up with frozen backbone
             m1 = YOLO(str(seed_weights))
+            def _cb_s1(trainer, _n=name, _b=begin):
+                print(f'{_n} [S1]: epoch {trainer.epoch+1}/{args.stage1_epochs}, elapsed {time.perf_counter()-_b:.0f}s', file=sys.__stdout__, flush=True)
+            m1.add_callback('on_fit_epoch_end', _cb_s1)
             m1.train(
                 data=str(data), epochs=args.stage1_epochs, imgsz=args.imgsz, batch=args.batch,
                 device=device, workers=0, project=str(ROOT / 'training/runs'), name=run_s1,
@@ -253,6 +265,9 @@ def main(argv: list[str] | None = None) -> int:
             )
             # Stage 2: full backbone unfreezing with lower LR & cosine schedule
             m2 = YOLO(str(Path(m1.trainer.best)))
+            def _cb_s2(trainer, _n=name, _b=begin):
+                print(f'{_n} [S2]: epoch {trainer.epoch+1}/{args.stage2_epochs}, elapsed {time.perf_counter()-_b:.0f}s', file=sys.__stdout__, flush=True)
+            m2.add_callback('on_fit_epoch_end', _cb_s2)
             m2.train(
                 data=str(data), epochs=args.stage2_epochs, imgsz=args.imgsz, batch=args.batch,
                 device=device, workers=0, project=str(ROOT / 'training/runs'), name=run_s2,
@@ -290,6 +305,9 @@ def main(argv: list[str] | None = None) -> int:
             seconds=round(info['training_seconds']),
         ), ensure_ascii=False), flush=True)
 
+    if len(released) < 4:
+        print(f'PARTIAL COMPLETE ({list(released.keys())})', flush=True)
+        return 0
     temps = [float(i['val']['calibration']['temperature']) for i in released.values() if 'calibration' in i.get('val', {})]
     mean_t = round(float(np.mean(temps)), 3) if temps else 1.0
     report = dict(

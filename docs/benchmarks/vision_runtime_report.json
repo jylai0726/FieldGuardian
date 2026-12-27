@@ -1,66 +1,66 @@
 {
-  "generated_at": "2026-12-27T11:33:39+00:00",
-  "demo_sample_count": 99,
+  "generated_at": "2026-12-27T13:36:33+00:00",
+  "demo_sample_count": 100,
   "cascade_runtime": {
-    "pytorch_cold_ms": 667.95,
-    "onnx_cold_ms": 356.66,
-    "onnx_warmup_ms": 82.46,
-    "pytorch_mean_ms": 38.84,
-    "pytorch_p95_ms": 70.89,
-    "onnx_mean_ms": 19.79,
-    "onnx_p95_ms": 31.33,
-    "speedup": 1.96,
-    "top1_agreement": 0.9798,
-    "max_conf_diff": 0.0601
+    "pytorch_cold_ms": 638.82,
+    "onnx_cold_ms": 125.05,
+    "onnx_warmup_ms": 38.5,
+    "pytorch_mean_ms": 18.51,
+    "pytorch_p95_ms": 28.08,
+    "onnx_mean_ms": 10.01,
+    "onnx_p95_ms": 16.5,
+    "speedup": 1.85,
+    "top1_agreement": 1.0,
+    "max_conf_diff": 0.0735
   },
   "ood_evaluation": {
     "ood_samples": 20,
-    "ood_needs_review_rate": 0.8,
-    "ood_entropy_alert_rate": 0.3,
-    "in_dist_samples": 99,
-    "in_dist_ood_false_positive_rate": 0.0404
+    "ood_needs_review_rate": 1.0,
+    "ood_entropy_alert_rate": 0.2,
+    "in_dist_samples": 100,
+    "in_dist_ood_false_positive_rate": 0.02
   },
   "backbone_profile": [
     {
-      "backbone": "YOLOv8n-cls (ONNX 128)",
+      "backbone": "YOLOv8n-cls (ONNX 224)",
       "params_m": 1.44,
-      "cpu_mean_ms": 1.65,
-      "imgsz": 128
+      "cpu_mean_ms": 3.38,
+      "imgsz": 224
     },
     {
-      "backbone": "YOLOv8n-cls (PyTorch 128)",
+      "backbone": "YOLOv8n-cls (PyTorch 224)",
       "params_m": 1.44,
-      "cpu_mean_ms": 3.86,
-      "imgsz": 128
+      "cpu_mean_ms": 7.07,
+      "imgsz": 224
     },
     {
       "backbone": "MobileNetV3-Small (224)",
       "params_m": 2.54,
-      "cpu_mean_ms": 22.76,
+      "cpu_mean_ms": 5.53,
       "imgsz": 224
     },
     {
       "backbone": "MobileNetV3-Large (224)",
       "params_m": 5.48,
-      "cpu_mean_ms": 23.77,
+      "cpu_mean_ms": 10.51,
       "imgsz": 224
     },
     {
       "backbone": "EfficientNet-B0 (224)",
       "params_m": 5.29,
-      "cpu_mean_ms": 41.85,
+      "cpu_mean_ms": 13.35,
       "imgsz": 224
     },
     {
       "backbone": "ResNet18 (224)",
       "params_m": 11.69,
-      "cpu_mean_ms": 63.15,
+      "cpu_mean_ms": 17.53,
       "imgsz": 224
     },
     {
       "backbone": "ConvNeXt-Tiny (224)",
       "params_m": 28.59,
-      "cpu_mean_ms": 148.01,
+      "cpu_mean_ms": 31.84,
       "imgsz": 224
     }
   ]

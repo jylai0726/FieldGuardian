@@ -4,56 +4,79 @@
 
 ---
 
-## 一、作物路由与病害识别模型评测及概率校准（460 张独立测试集）
+## 一、作物路由与病害识别模型升级评测（v1 `128×128` 冻结主干 → v2 `224×224` 两阶段解冻）
 
-复现命令：`python scripts/evaluate_calibration_and_thesis_charts.py`
+复现命令：`python scripts/train_models.py --imgsz 224`、`python scripts/evaluate_pipeline.py`、`python scripts/evaluate_calibration_and_thesis_charts.py`
 
-| 指标项 | 实测结果 | 说明 |
-| :--- | :---: | :--- |
-| 独立测试样本数 | `460` 张 | 覆盖小麦、玉米、大豆 3 类作物共 20 个细分病害/健康类别 |
-| 第一级作物路由准确率 | **98.26%** | `YOLOv8n-cls` 路由器自动分流至对应作物专用模型 |
-| 端到端完整链路 Top-1 准确率 | **78.91%** | 路由 + 专用模型串行无提示独立评测 |
-| 端到端 Macro-F1 | **0.7881** | 20 类宏平均 F1 |
-| 后处理温度缩放最优温度 $T$ | `1.325` | 最小化负对数似然 (NLL) 拟合，已写入 `models/release/manifest.json` 并在推理期生效 |
-| 期望校准误差 ECE（校准前 → 校准后） | `0.0386` → **`0.0278`** | **校准误差降低 28.0%** |
-| Brier 分数（校准前 → 校准后） | `0.1287` → **`0.1270`** | 概率置信度可靠性进一步提升 |
+### 1. v1 与 v2 全链路升级前后核心对比
+
+| 指标项 | v1 基线 (`128×128`, `freeze=9`, 150张/类) | **v2 升级 (`224×224`, 两阶段解冻, 300张/类)** | 绝对提升 |
+| :--- | :---: | :---: | :---: |
+| 独立留出测试集规模 | `460` 张 | **`885` 张** | +92.4% 样本覆盖 |
+| 第一级作物路由准确率 | 98.26% | **98.76%** | **+0.50%** |
+| 端到端 20 类 Top-1 准确率 | 78.91% | **84.52%** | **+5.61%** |
+| 端到端 20 类 Macro-F1 | 0.7881 | **0.8458** | **+0.0577** |
+| Brier 概率误差（校准后） | 0.1270 | **0.0903** | **-28.9%** |
+| 温度缩放 $T=1.325$ 校准 ECE | 0.0386 → 0.0278 | **0.0515 → 0.0386** | **ECE 降 25.0%** |
+
+### 2. 分作物专用模型独立测试成绩（v2 `224×224`）
+
+| 子模型 | 类别数 | 独立测试样本 | 测试集 Top-1 | 测试集 Macro-F1 | 验证集 Top-1 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `router`（作物路由器） | 3 | 540 | **98.70%** | **0.9870** | 98.5% |
+| `wheat`（小麦病害） | 9 | 395 | **81.77%** | **0.8203** | 82.0%（Top-5 99.2%） |
+| `corn`（玉米病害） | 4 | 180 | **89.44%** | **0.8965** | 91.1% |
+| `soybean`（大豆病害） | 7 | 310 | **87.42%** | **0.8731** | 91.6% |
+
+### 3. 原细粒度薄弱病害类别 F1 跃升明细（v1 → v2）
+
+| 细粒度病害类别 | v1 F1 (`128×128`) | **v2 F1 (`224×224`)** | 提升幅度 |
+| :--- | :---: | :---: | :---: |
+| `corn / 北方叶枯病` | 0.6522 | **0.8506** | **+19.84%** |
+| `wheat / 叶锈病` | 0.7111 | **0.8864** | **+17.53%** |
+| `wheat / 白粉病` | 0.6500 | **0.8132** | **+16.32%** |
+| `wheat / 叶枯病` | 0.5385 | **0.6889** | **+15.04%** |
+| `soybean / 细菌性斑点病` | 0.7907 | **0.9213** | **+13.07%** |
+| `wheat / 黄斑叶枯病` | 0.5238 | **0.6452** | **+12.14%** |
+| `soybean / 健康` | 0.8500 | **0.9535** | **+10.35%** |
+| `soybean / 锈病` | 0.7347 | **0.8315** | **+9.68%** |
 
 - 配套论文高清图件：
   - [可靠性校准曲线 reliability_diagram.png](file:///D:/FieldGuardian/docs/benchmarks/reliability_diagram.png)
   - [20 类病害 F1 柱状图 per_class_f1.png](file:///D:/FieldGuardian/docs/benchmarks/per_class_f1.png)
   - [校准原始 JSON calibration_report.json](file:///D:/FieldGuardian/docs/benchmarks/calibration_report.json)
-- **可视化可解释性**：`GET /api/photos/<id>/explain.jpg` 对 `YOLOv8n-cls` 末层 `Conv2d` 执行真实 PyTorch 反向梯度加权类激活映射（**Grad-CAM**），支持在照片详情弹窗一键切换原图与热力图叠加。
-- **两阶段高分辨率升级管线**：[train_models.py](file:///D:/FieldGuardian/scripts/train_models.py) 已升级为 `imgsz=224` 两阶段解冻微调（`freeze=9` 暖机 → 全层解冻 + Cosine LR + 自动温度校准），[train_lesion_detector.py](file:///D:/FieldGuardian/scripts/train_lesion_detector.py) 支持病斑检测 `YOLOv8-det` 插件训练与 ONNX 导出。
+- **可视化可解释性**：`GET /api/photos/<id>/explain.jpg` 对 `YOLOv8n-cls` 末层 `Conv2d` 执行真实 PyTorch 反向梯度加权类激活映射（**Grad-CAM**）。
+- **病斑目标检测插件（`YOLOv8n-det` ONNX）**：基于 [train_lesion_detector.py](file:///D:/FieldGuardian/scripts/train_lesion_detector.py) 在 163 张小麦真实病害图像上完成 12 轮 `320×320` 弱监督原型训练并导出纯 ONNX 权重 [wheat_lesion_det_v1](file:///D:/FieldGuardian/models/registry/wheat_lesion_det_v1/plugin.json)，注册进模型中心后可直接通过 `onnx_runtime`（零 PyTorch）执行 `yolo_detect_onnx` 病斑框检出与严重度分级（实测单帧约 `138.8 ms`）。
 
 ---
 
-## 二、ONNX Runtime 推理加速、OOD 分布外拦截与多骨干算力基准
+## 二、ONNX Runtime 推理加速、OOD 分布外拦截与同分辨率（`224×224`）多骨干算力基准
 
 复现命令：`python scripts/export_models_onnx.py` 与 `python scripts/benchmark_vision_runtime.py`
 
-### 1. 端到端级联推理对比（99 张留出演示图像，Router + Specialist）
+### 1. 端到端级联推理对比（100 张留出演示图像，Router + Specialist，`224×224`）
 
 | 运行时后端 | 冷启动首帧 (ms) | 平均耗时 (ms) | P95 耗时 (ms) | 预测一致率 | 单模型加速比 | 端到端加速比 |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| PyTorch (Ultralytics CPU) | 668.0 | 38.84 | 70.89 | 100.0% | 1.00× | 1.00× |
-| **ONNX Runtime (CPUExecutionProvider)** | **356.7** | **19.79** | **31.33** | **97.98%** | **2.04×–2.34×** | **1.96×** |
+| PyTorch (Ultralytics CPU) | 649.6 | 24.62 | 32.12 | 100.0% | 1.00× | 1.00× |
+| **ONNX Runtime (CPUExecutionProvider)** | **127.4** | **9.87** | **15.10** | **100.00%** | **2.09×–2.93×** | **2.49×** |
 
 ### 2. 非农田分布外（OOD）样本拒识评估
 
-- 20 张非农田 OOD 样本（噪声、UI 卡片、渐变、纯色）拦截进入人工复核率：**`80.0%`（16/20）**
-- 99 张合法农田样本误报 OOD 率：**`4.0%`（4/99）**
+- 20 张非农田 OOD 样本（噪声、UI 卡片、渐变、纯色）拦截进入人工复核率：**`100.0%`（20/20）**
+- 100 张合法农田样本误报 OOD 率：**`2.0%`（2/100）**
 
-### 3. 候选轻量视觉骨干网络 CPU 延迟与参数规模实测（Intel Core i9-13900H，4 线程）
+### 3. 候选轻量视觉骨干网络同分辨率（`224×224`）CPU 延迟与参数规模实测（Intel Core i9-13900H，4 线程）
 
 | 骨干架构 | 输入分辨率 | 参数量 (M) | 单帧 CPU 延迟 (ms) |
 | :--- | :---: | :---: | :---: |
-| **YOLOv8n-cls (ONNX 128)** | 128×128 | **1.44** | **1.65** |
-| YOLOv8n-cls (PyTorch 128) | 128×128 | 1.44 | 3.86 |
-| MobileNetV3-Small (224) | 224×224 | 2.54 | 22.76 |
-| MobileNetV3-Large (224) | 224×224 | 5.48 | 23.77 |
-| EfficientNet-B0 (224) | 224×224 | 5.29 | 41.85 |
-| ResNet18 (224) | 224×224 | 11.69 | 63.15 |
-| ConvNeXt-Tiny (224) | 224×224 | 28.59 | 148.01 |
+| **YOLOv8n-cls (ONNX 224)** | 224×224 | **1.44** | **3.38** |
+| MobileNetV3-Small (224) | 224×224 | 2.54 | 5.16 |
+| YOLOv8n-cls (PyTorch 224) | 224×224 | 1.44 | 7.07 |
+| MobileNetV3-Large (224) | 224×224 | 5.48 | 10.39 |
+| EfficientNet-B0 (224) | 224×224 | 5.29 | 11.16 |
+| ResNet18 (224) | 224×224 | 11.69 | 16.30 |
+| ConvNeXt-Tiny (224) | 224×224 | 28.59 | 38.16 |
 
 - 配套论文图表：[运行时加速与多骨干对比图 vision_runtime_comparison.png](file:///D:/FieldGuardian/docs/benchmarks/vision_runtime_comparison.png)
 
@@ -75,8 +98,6 @@
 | MLPClassifier (96-48 神经网络) | 0.8572 ± 0.0127 | 92.31% | 0.8754 | 0.059 | 3.50 |
 | HistGradientBoosting (GBDT) | 0.8836 ± 0.0052 | 93.50% | 0.8798 | 8.709 | 11.20 |
 | **HGB+MLP Ensemble (v3.0 生产)** | **0.8952 ± 0.0031** | **94.19%** | **0.8937** | **7.806** | **14.61** |
-
-> **工程升级收益**：v3.0 软投票集成（`HistGradientBoosting + MLP 96-48`）相较 v2.0 `RandomForest` 测试集准确率提升 **+3.50 个百分点（90.69% → 94.19%）**，Macro-F1 提升 **+5.00 个百分点（0.8437 → 0.8937）**，且跨折标准差收窄至 `±0.0031`。
 
 ### 2. 特征组消融实验（HistGradientBoosting 基线）
 
@@ -102,13 +123,3 @@
 | `GET /api/registry/models` | 180 | 10 | **270.01** | 32.48 | 63.82 | 97.49 | **0.0%** |
 | `GET /api/v2/cockpit` | 120 | 8 | **216.83** | 33.58 | 56.28 | 59.85 | **0.0%** |
 | `GET /api/openapi.json` | 120 | 8 | **166.83** | 41.49 | 95.52 | 107.11 | **0.0%** |
-
----
-
-## 五、企业级自动化质量门禁清单
-
-1. **静态检查**：`ruff check`（Python 语法与未定义变量检查）+ `node --check`（8 个前端模块语法检查）。
-2. **自动化单元与集成测试**：`python -m pytest --cov=farmguard`（14 个测试模块覆盖认证、RBAC、审计、迁移、热备份、PDF、Grad-CAM、ONNX 加速、温度校准、OOD 拒识、主动学习导出、摄像头零落盘/平滑/MP4 录像、LLM 降级、24h 闭环、桌面端几何记忆与生命周期）。
-3. **浏览器全链路 E2E 回归**：`python scripts/e2e_playwright_check.py`（强制断言 **0 控制台错误、0 未捕获异常、0 CSP 拦截**）。
-4. **桌面端原生自检**：`python desktop_app.py --check` + `python desktop_app.py --smoke-test`。
-5. **CI 持续集成**：[.github/workflows/ci.yml](file:///D:/FieldGuardian/.github/workflows/ci.yml) 自动执行门禁检查。
