@@ -26,6 +26,7 @@ VENDOR_ML = ROOT / ".vendor" / "ml"
 if VENDOR_ML.is_dir() and str(VENDOR_ML) not in sys.path:
     sys.path.insert(0, str(VENDOR_ML))
 
+from farmguard.desktop_config import load_desktop_settings  # noqa: E402
 from farmguard.desktop_runtime import (  # noqa: E402
     APP_TITLE,
     APP_VERSION,
@@ -33,6 +34,8 @@ from farmguard.desktop_runtime import (  # noqa: E402
     DesktopServerManager,
     preflight_check,
 )
+from farmguard.desktop_single_instance import SingleInstanceGuard  # noqa: E402
+from farmguard.desktop_tray import DesktopTrayController  # noqa: E402
 
 SPLASH_HTML = """<!doctype html>
 <html lang="zh-CN">
@@ -99,6 +102,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--height", type=int, default=900, help="初始窗口高度")
     parser.add_argument("--maximized", action="store_true", help="启动时最大化窗口")
     parser.add_argument("--debug", action="store_true", help="启用 WebView2 开发者工具")
+    parser.add_argument("--allow-multi", action="store_true", help="允许启动多个桌面端实例（跳过单实例互斥锁）")
+    parser.add_argument("--no-tray", action="store_true", help="禁用系统托盘图标")
     parser.add_argument("--smoke-test", action="store_true", help="自动启动窗口、校验页面与桥接后安全退出")
     return parser.parse_args(argv)
 
@@ -126,18 +131,41 @@ def main(argv: list[str] | None = None) -> int:
 
     import webview
 
+    # Single-instance mutex guard: focus existing window instead of spawning duplicate processes
+    instance_guard = None
+    if not args.smoke_test and not args.allow_multi:
+        instance_guard = SingleInstanceGuard()
+        if not instance_guard.acquire():
+            SingleInstanceGuard.focus_existing_window(APP_TITLE)
+            return 0
+
+    user_cfg = load_desktop_settings(ROOT)
+    resolved_port = args.port if args.port > 0 else int(user_cfg.get("preferred_port") or 0)
+    enable_phone_gw = (not args.no_phone_gateway) and bool(user_cfg.get("enable_phone_gateway", True))
+    start_maximized = bool(args.maximized or user_cfg.get("start_maximized", False))
+
     os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
     webview.settings["ALLOW_DOWNLOADS"] = True
 
     server = DesktopServerManager(
         host="127.0.0.1",
-        port=args.port,
-        enable_phone_gateway=not args.no_phone_gateway,
+        port=resolved_port,
+        enable_phone_gateway=enable_phone_gw,
     )
     bridge = DesktopBridge(server, root=ROOT)
+    force_quit = {"flag": False}
+    tray: DesktopTrayController | None = None
+
+    def _full_shutdown():
+        force_quit["flag"] = True
+        if tray is not None:
+            tray.stop()
+        server.shutdown()
+        if instance_guard is not None:
+            instance_guard.release()
 
     def _signal_handler(_signum, _frame):
-        server.shutdown()
+        _full_shutdown()
         sys.exit(0)
 
     for sig_name in ("SIGINT", "SIGTERM"):
@@ -156,18 +184,52 @@ def main(argv: list[str] | None = None) -> int:
         height=max(700, args.height),
         min_size=(1024, 660),
         resizable=True,
-        maximized=args.maximized,
+        maximized=start_maximized,
         background_color="#0c0b2b",
         text_select=True,
         zoomable=True,
     )
     bridge.attach_window(window)
 
+    def _show_window():
+        try:
+            window.show()
+            window.restore()
+        except Exception:
+            pass
+
+    def _quit_from_tray():
+        force_quit["flag"] = True
+        server.shutdown()
+        try:
+            window.destroy()
+        except Exception:
+            pass
+
+    if not args.smoke_test and not args.no_tray:
+        tray = DesktopTrayController(
+            title=APP_TITLE,
+            on_show=_show_window,
+            on_open_data=bridge.open_data_folder,
+            on_open_docs=lambda: bridge.open_in_browser("/api/docs"),
+            on_stop_camera=bridge.stop_camera,
+            on_quit=_quit_from_tray,
+        )
+        tray.start()
+
     def _on_closing():
+        live_cfg = load_desktop_settings(ROOT)
+        if (not force_quit["flag"]) and (not args.smoke_test) and tray is not None and live_cfg.get("minimize_to_tray"):
+            try:
+                window.hide()
+                return False
+            except Exception:
+                pass
         server.stop_camera()
+        return True
 
     def _on_closed():
-        server.shutdown()
+        _full_shutdown()
 
     window.events.closing += _on_closing
     window.events.closed += _on_closed
@@ -216,7 +278,7 @@ def main(argv: list[str] | None = None) -> int:
             storage_path=str(storage_dir),
         )
     finally:
-        server.shutdown()
+        _full_shutdown()
 
     if args.smoke_test:
         print(json.dumps(smoke_result, ensure_ascii=False, indent=2))

@@ -27,7 +27,9 @@ from .closed_loop import (
     start_dispense_order,
     trigger_followup_recheck,
 )
+from .audit import record_audit
 from .db import get_db
+from .migrations import run_migrations
 from .flight_ml import (
     GRADE_META,
     assess_zone_flight,
@@ -92,50 +94,8 @@ def _decode(row):
 
 
 def _migrate_v2(db):
+    run_migrations(db)
     db.execute('BEGIN IMMEDIATE')
-    task_cols = {r['name'] for r in db.execute('PRAGMA table_info(tasks)')}
-    for col, ddl in (
-        ('zone_id', 'TEXT REFERENCES sensor_zones(id)'),
-        ('mission_type', "TEXT NOT NULL DEFAULT 'scout'"),
-        ('dispatch_id', 'INTEGER'),
-        ('linked_spray_id', 'INTEGER'),
-    ):
-        if col not in task_cols:
-            db.execute(f'ALTER TABLE tasks ADD COLUMN {col} {ddl}')
-
-    pred_cols = {r['name'] for r in db.execute('PRAGMA table_info(predictions)')}
-    for col, ddl in (
-        ('model_id', 'TEXT'),
-        ('task_type', 'TEXT'),
-        ('severity_level', 'INTEGER'),
-        ('lesion_area_ratio', 'REAL'),
-    ):
-        if col not in pred_cols:
-            db.execute(f'ALTER TABLE predictions ADD COLUMN {col} {ddl}')
-
-    zone_cols = {r['name'] for r in db.execute('PRAGMA table_info(sensor_zones)')}
-    for col, ddl in (
-        ('region', "TEXT DEFAULT ''"),
-        ('soil_type', "TEXT NOT NULL DEFAULT '潮土'"),
-        ('soil_ph', 'REAL NOT NULL DEFAULT 7.1'),
-        ('soil_n_mgkg', 'REAL NOT NULL DEFAULT 92.0'),
-        ('soil_zn_mgkg', 'REAL NOT NULL DEFAULT 1.35'),
-        ('soil_b_mgkg', 'REAL NOT NULL DEFAULT 0.65'),
-        ('soil_fe_mgkg', 'REAL NOT NULL DEFAULT 14.5'),
-    ):
-        if col not in zone_cols:
-            db.execute(f'ALTER TABLE sensor_zones ADD COLUMN {col} {ddl}')
-    # Ensure default showcase zones carry distinct realistic soil profiles after upgrading an existing DB
-    if 'soil_type' not in zone_cols:
-        db.execute("UPDATE sensor_zones SET soil_type='潮土', soil_ph=7.6, soil_n_mgkg=96.0, soil_zn_mgkg=0.85, soil_b_mgkg=0.62, soil_fe_mgkg=12.4 WHERE id='zone_1'")
-        db.execute("UPDATE sensor_zones SET soil_type='砂壤土', soil_ph=6.9, soil_n_mgkg=88.0, soil_zn_mgkg=1.45, soil_b_mgkg=0.72, soil_fe_mgkg=15.8 WHERE id='zone_2'")
-
-    pest_cols = {r['name'] for r in db.execute('PRAGMA table_info(pesticide_catalog)')}
-    if 'measured_efficacy_score' not in pest_cols:
-        db.execute('ALTER TABLE pesticide_catalog ADD COLUMN measured_efficacy_score REAL')
-    if 'efficacy_samples' not in pest_cols:
-        db.execute('ALTER TABLE pesticide_catalog ADD COLUMN efficacy_samples INTEGER NOT NULL DEFAULT 0')
-
     seed_default_zones(db)
     seed_pesticide_catalog(db)
     db.commit()
@@ -690,6 +650,7 @@ def setup_v2(app):
         for c in crops:
             if not db.execute('SELECT 1 FROM crops WHERE id=?', (c,)).fetchone():
                 db.execute('INSERT INTO crops(id, name, supported, created_at) VALUES (?, ?, 1, ?)', (c, c, now_iso()))
+        record_audit('model.register', 'model', mid, detail={'runtime': runtime, 'task_type': task_type, 'target_type': target_type})
         db.commit()
         return jsonify(_decode(db.execute('SELECT * FROM registered_models WHERE model_id=?', (mid,)).fetchone())), 201
 
@@ -819,6 +780,7 @@ def setup_v2(app):
             'UPDATE route_decisions SET selected_model_id=?, approval_status=?, reviewer=?, review_note=?, reviewed_at=? WHERE id=?',
             (chosen, status, g.user['username'], str(d.get('note') or '')[:500], now_iso(), rid),
         )
+        record_audit(f'route.{status}', 'route_decision', rid, detail={'model_id': chosen, 'task_id': row['task_id']})
         db.commit()
 
         # Trigger inference for target photo or whole batch!
@@ -915,6 +877,7 @@ def setup_v2(app):
         db = get_db()
         try:
             row = approve_prescription(db, pid, g.user['username'])
+            record_audit('prescription.approve', 'prescription', pid, detail={'zone_id': row['zone_id'], 'pesticide_id': row['pesticide_id']})
             db.commit()
         except ValueError as exc:
             _reject(str(exc), 400)

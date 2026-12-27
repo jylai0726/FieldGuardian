@@ -637,6 +637,7 @@
               <ul class="v2-muted v2-notes-list">${notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
               <div class="v2-actions">
                 ${pr.approval_status!=='approved' ? `<button class="btn primary" data-v2="approve-rx" data-rx="${pr.id}">农技审核签发处方</button>` : !hasDisp ? `<button class="btn primary" data-v2="start-dispense" data-rx="${pr.id}">下发自动配药机器人</button>` : '<span class="v2-muted">已下发至自动配药平台</span>'}
+                <a class="btn" href="/api/prescriptions/${pr.id}/report.pdf?download=1" target="_blank">导出标准 PDF 处方单</a>
               </div>
             </div>`;
           }).join('') : '<p class="v2-muted">暂无处方单。在上方严重度报告点击「生成智能配药处方」即可结合历史防效与抗药性轮换生成。</p>'}

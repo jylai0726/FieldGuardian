@@ -1,0 +1,258 @@
+'use strict';
+/* Enterprise Governance Center: Self-service password, RBAC Users, Immutable Audit Trail, DB Migrations & Backups, Desktop Settings */
+(() => {
+  const e = v => esc(v ?? '');
+
+  function fmtBytes(n) {
+    const val = Number(n || 0);
+    if (val >= 1024 * 1024) return `${(val / 1024 / 1024).toFixed(2)} MB`;
+    if (val >= 1024) return `${(val / 1024).toFixed(1)} KB`;
+    return `${val} B`;
+  }
+
+  window.governancePage = async () => {
+    const [me, mig] = await Promise.all([
+      api('/api/auth/me'),
+      api('/api/system/migrations'),
+    ]);
+    const isAdmin = me.role === 'admin';
+    const canAudit = me.role === 'admin' || me.role === 'agronomist';
+
+    let usersData = null;
+    let backupsData = null;
+    let auditData = null;
+    if (isAdmin) {
+      [usersData, backupsData] = await Promise.all([
+        api('/api/users').catch(() => null),
+        api('/api/system/backups').catch(() => null),
+      ]);
+    }
+    if (canAudit) {
+      auditData = await api('/api/audit-logs?limit=60').catch(() => null);
+    }
+
+    const desktopApi = window.pywebview && window.pywebview.api;
+    let deskCfg = null;
+    if (desktopApi && typeof desktopApi.get_desktop_settings === 'function') {
+      try { deskCfg = await desktopApi.get_desktop_settings(); } catch (_) { deskCfg = null; }
+    }
+
+    return heading(
+      '企业治理与权限中心',
+      '统一管理 RBAC 四角色权限体系、不可篡改操作审计留痕、数据库版本化迁移与 SQLite 在线热备份。',
+      `<a class="btn" href="/api/docs" target="_blank">打开 OpenAPI 接口文档</a>`
+    ) + `
+    <div class="v2-page">
+      <div class="v2-grid">
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">IDENTITY &amp; RBAC PROFILE</div><h3>当前身份与安全设置</h3></div>
+            <span class="v2-grade-pill excellent">${e(me.role_label)} (${e(me.role)})</span>
+          </div>
+          <p class="v2-muted">当前账号：<strong>${e(me.display_name)}</strong>（<code>${e(me.username)}</code>）</p>
+          <div class="v2-badges-wrap">
+            ${(me.permissions || []).map(p => `<span class="badge">${e(p)}</span>`).join('')}
+          </div>
+          <form id="gov-password-form" class="v2-form v2-mt-md">
+            <label>当前密码<input name="current_password" type="password" required autocomplete="current-password"></label>
+            <label>新密码（至少 6 位）<input name="new_password" type="password" required minlength="6" autocomplete="new-password"></label>
+            <button type="submit" class="btn primary v2-full">更新密码并刷新会话</button>
+          </form>
+        </section>
+
+        <section class="v2-card">
+          <div class="v2-card-head">
+            <div><div class="v2-kicker">SCHEMA MIGRATIONS &amp; HOT BACKUP</div><h3>数据库版本迁移与在线热备份</h3></div>
+            <span class="v2-grade-pill good">Schema V${e(mig.current_version)} · ${fmtBytes(mig.database_size_bytes)}</span>
+          </div>
+          <div class="v2-scroll-x">
+            <table class="v2-table">
+              <thead><tr><th>版本</th><th>迁移名称</th><th>校验摘要</th><th>执行时间</th></tr></thead>
+              <tbody>
+                ${(mig.migrations || []).map(m => `<tr>
+                  <td><strong>V${m.version}</strong></td>
+                  <td><code>${e(m.name)}</code></td>
+                  <td class="v2-muted"><code>${e(m.checksum)}</code></td>
+                  <td class="v2-muted">${e(when(m.applied_at))}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${isAdmin ? `<div class="v2-actions">
+            <button type="button" class="btn primary" id="gov-create-backup">立即创建 SQLite 在线热备份</button>
+            <span class="v2-muted">当前已归档 ${(backupsData?.backups || []).length} 份快照（自动保留最新 10 份）</span>
+          </div>
+          ${(backupsData?.backups || []).length ? `<div class="v2-scroll-x v2-mt-md">
+            <table class="v2-table">
+              <thead><tr><th>快照文件</th><th>大小</th><th>创建时间</th><th>操作</th></tr></thead>
+              <tbody>
+                ${backupsData.backups.slice(0, 6).map(b => `<tr>
+                  <td><code>${e(b.filename)}</code></td>
+                  <td>${fmtBytes(b.size_bytes)}</td>
+                  <td class="v2-muted">${e(when(b.created_at))}</td>
+                  <td>${b.exists ? `<a class="btn link-btn" href="/api/system/backups/${encodeURIComponent(b.filename)}/download">下载快照</a>` : '<span class="v2-muted">已清理</span>'}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>` : ''}` : '<p class="v2-muted v2-mt-md">热备份创建与下载仅限系统管理员操作。</p>'}
+        </section>
+      </div>
+
+      ${isAdmin && usersData ? `<section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">RBAC USER DIRECTORY</div><h3>多角色用户与权限管理</h3></div>
+          <span class="v2-muted">共 ${(usersData.users || []).length} 个账号 · 支持 4 类岗位角色</span>
+        </div>
+        <div class="v2-grid">
+          <div class="v2-scroll-x">
+            <table class="v2-table">
+              <thead><tr><th>账号 / 姓名</th><th>岗位角色</th><th>状态</th><th>管理操作</th></tr></thead>
+              <tbody>
+                ${(usersData.users || []).map(u => `<tr>
+                  <td><strong>${e(u.username)}</strong><div class="v2-muted">${e(u.display_name)}</div></td>
+                  <td>
+                    <select class="gov-role-select v2-route-select" data-user="${e(u.username)}" aria-label="修改角色">
+                      ${(usersData.roles || []).map(r => `<option value="${e(r.id)}" ${r.id === u.role ? 'selected' : ''}>${e(r.label)}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td><span class="v2-grade-pill ${u.enabled ? 'excellent' : 'stop'}">${u.enabled ? '启用' : '已停用'}</span></td>
+                  <td>
+                    <button type="button" class="btn" data-gov="save-role" data-user="${e(u.username)}">保存角色</button>
+                    <button type="button" class="btn ${u.enabled ? 'danger' : 'primary'}" data-gov="toggle-user" data-user="${e(u.username)}" data-enabled="${!u.enabled}">${u.enabled ? '停用' : '启用'}</button>
+                  </td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          <form id="gov-create-user-form" class="v2-form">
+            <label>新账号用户名<input name="username" required placeholder="例如：expert_li"></label>
+            <label>显示姓名<input name="display_name" placeholder="例如：李农艺师"></label>
+            <label>岗位角色
+              <select name="role">
+                ${(usersData.roles || []).map(r => `<option value="${e(r.id)}">${e(r.label)} (${e(r.id)})</option>`).join('')}
+              </select>
+            </label>
+            <label>初始密码（≥6位）<input name="password" type="password" required minlength="6" placeholder="至少 6 位"></label>
+            <button type="submit" class="btn primary v2-full">+ 创建 RBAC 账号</button>
+          </form>
+        </div>
+      </section>` : ''}
+
+      ${deskCfg ? `<section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">DESKTOP CLIENT SETTINGS &amp; DIAGNOSTICS</div><h3>桌面客户端运行配置与诊断中心</h3></div>
+          <button type="button" class="btn" id="gov-export-diag">一键导出诊断日志包 (.zip)</button>
+        </div>
+        <form id="gov-desktop-cfg-form" class="v2-form">
+          <label>首选本地端口（0 为自动分配）<input name="preferred_port" type="number" min="0" max="65535" value="${e(deskCfg.preferred_port ?? 0)}"></label>
+          <label>默认采集后端
+            <select name="camera_default_backend">
+              <option value="dshow" ${deskCfg.camera_default_backend === 'dshow' ? 'selected' : ''}>dshow (兼容推荐)</option>
+              <option value="msmf" ${deskCfg.camera_default_backend === 'msmf' ? 'selected' : ''}>msmf (高帧率)</option>
+              <option value="auto" ${deskCfg.camera_default_backend === 'auto' ? 'selected' : ''}>auto</option>
+            </select>
+          </label>
+          <label class="v2-check-row"><input name="minimize_to_tray" type="checkbox" ${deskCfg.minimize_to_tray ? 'checked' : ''}> 关闭主窗口时最小化到系统托盘后台驻留</label>
+          <label class="v2-check-row"><input name="enable_phone_gateway" type="checkbox" ${deskCfg.enable_phone_gateway !== false ? 'checked' : ''}> 启动时伴随开启局域网手机扫码网关 (5001)</label>
+          <label class="v2-check-row"><input name="start_maximized" type="checkbox" ${deskCfg.start_maximized ? 'checked' : ''}> 下次启动时自动最大化窗口</label>
+          <button type="submit" class="btn primary v2-full">保存桌面客户端配置</button>
+        </form>
+      </section>` : ''}
+
+      ${canAudit ? `<section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">IMMUTABLE AUDIT TRAIL</div><h3>系统安全与关键业务审计日志</h3></div>
+          <div class="v2-row-tight">
+            <a class="btn" href="/api/audit-logs/export" target="_blank">导出审计日志 CSV</a>
+          </div>
+        </div>
+        <div class="v2-scroll-x">
+          <table class="v2-table">
+            <thead><tr><th>时间</th><th>操作人 / 角色</th><th>动作</th><th>资源</th><th>状态</th><th>请求追踪 ID</th></tr></thead>
+            <tbody>
+              ${(auditData?.logs || []).length ? auditData.logs.map(l => `<tr>
+                <td class="v2-muted">${e(when(l.created_at))}</td>
+                <td><strong>${e(l.actor)}</strong> <span class="v2-muted">(${e(l.actor_role)})</span></td>
+                <td><code>${e(l.action)}</code></td>
+                <td>${e(l.resource_type)}${l.resource_id ? ` #${e(l.resource_id)}` : ''}</td>
+                <td><span class="v2-grade-pill ${l.status === 'ok' ? 'excellent' : 'stop'}">${e(l.status)}</span></td>
+                <td class="v2-muted"><code>${e(l.request_id || '-')}</code></td>
+              </tr>`).join('') : '<tr><td colspan="6" class="v2-muted">暂无审计记录。</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </section>` : ''}
+    </div>`;
+  };
+
+  window.mountGovernancePage = () => {
+    $('#gov-password-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      try {
+        const res = await api('/api/auth/password', { method: 'POST', body: formObject(ev.target) });
+        toast(res.message || '密码已更新');
+        ev.target.reset();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    $('#gov-create-backup')?.addEventListener('click', async () => {
+      try {
+        const rec = await api('/api/system/backups', { method: 'POST' });
+        toast(`在线热备份成功：${rec.filename}`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    $('#gov-create-user-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      try {
+        const u = await api('/api/users', { method: 'POST', body: formObject(ev.target) });
+        toast(`已创建 ${u.role_label} 账号：${u.username}`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    });
+
+    $$('[data-gov="save-role"]').forEach(btn => btn.addEventListener('click', async () => {
+      const uname = btn.dataset.user;
+      const sel = document.querySelector(`.gov-role-select[data-user="${CSS.escape(uname)}"]`);
+      if (!sel) return;
+      try {
+        await api(`/api/users/${encodeURIComponent(uname)}`, { method: 'PATCH', body: { role: sel.value } });
+        toast(`账号 ${uname} 角色已更新`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    }));
+
+    $$('[data-gov="toggle-user"]').forEach(btn => btn.addEventListener('click', async () => {
+      const uname = btn.dataset.user;
+      const enabled = btn.dataset.enabled === 'true';
+      try {
+        await api(`/api/users/${encodeURIComponent(uname)}`, { method: 'PATCH', body: { enabled } });
+        toast(`账号 ${uname} 已${enabled ? '启用' : '停用'}`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    }));
+
+    const deskApi = window.pywebview && window.pywebview.api;
+    $('#gov-desktop-cfg-form')?.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      if (!deskApi || typeof deskApi.save_desktop_settings !== 'function') return;
+      const f = ev.target;
+      const payload = {
+        preferred_port: Number(f.elements.preferred_port.value || 0),
+        camera_default_backend: f.elements.camera_default_backend.value,
+        minimize_to_tray: f.elements.minimize_to_tray.checked,
+        enable_phone_gateway: f.elements.enable_phone_gateway.checked,
+        start_maximized: f.elements.start_maximized.checked,
+      };
+      const res = await deskApi.save_desktop_settings(payload);
+      toast(res && res.ok ? '桌面端配置已保存（端口与最大化设置将于下次启动生效）' : (res?.error || '保存失败'), !(res && res.ok));
+    });
+
+    $('#gov-export-diag')?.addEventListener('click', async () => {
+      if (!deskApi || typeof deskApi.export_diagnostic_bundle !== 'function') return;
+      const res = await deskApi.export_diagnostic_bundle();
+      toast(res && res.ok ? `诊断包已导出：${res.filename}` : (res?.error || '导出失败'), !(res && res.ok));
+    });
+  };
+})();

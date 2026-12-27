@@ -1,3 +1,4 @@
 -r requirements.txt
 -r requirements-ml.txt
 pywebview>=5.0,<7
+pystray>=0.19,<1

@@ -26,6 +26,7 @@ import webbrowser
 from pathlib import Path
 from typing import Any
 
+from .desktop_config import export_diagnostic_bundle, load_desktop_settings, save_desktop_settings
 from .lifecycle import shutdown_app
 from .observability import APP_VERSION
 from .wsgi import ManagedWSGIServer
@@ -86,7 +87,7 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
         "detail": platform.python_version(),
     })
 
-    for mod in ("webview", "waitress", "cv2", "flask", "PIL", "torch", "torchvision", "ultralytics", "sklearn", "scipy", "joblib"):
+    for mod in ("webview", "waitress", "pystray", "reportlab", "cv2", "flask", "PIL", "torch", "torchvision", "ultralytics", "sklearn", "scipy", "joblib"):
         checks.append({
             "item": f"dependency {mod}",
             "ok": importlib.util.find_spec(mod) is not None,
@@ -383,6 +384,28 @@ class DesktopBridge:
     def stop_camera(self) -> dict[str, Any]:
         stopped = self._server.stop_camera()
         return {"ok": True, "stopped": stopped}
+
+    def get_desktop_settings(self) -> dict[str, Any]:
+        return load_desktop_settings(self._root)
+
+    def save_desktop_settings(self, updates: dict[str, Any]) -> dict[str, Any]:
+        try:
+            saved = save_desktop_settings(self._root, updates or {})
+            return {"ok": True, "settings": saved}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def export_diagnostic_bundle(self) -> dict[str, Any]:
+        try:
+            res = export_diagnostic_bundle(self._root, self.get_desktop_info())
+            if os.name == "nt" and res.get("dir"):
+                try:
+                    os.startfile(res["dir"])  # type: ignore[attr-defined]
+                except Exception:
+                    pass
+            return res
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def quit_app(self) -> dict[str, Any]:
         self._server.shutdown()

@@ -15,11 +15,16 @@ from flask import Flask, Response, abort, current_app, g, jsonify, redirect, ren
 from PIL import Image, UnidentifiedImageError
 from werkzeug.exceptions import HTTPException
 
+from .audit import record_audit, setup_audit
+from .backup_service import setup_system_governance
 from .catalog import CROPS, calendar_records
 from .db import SCHEMA, close_db, get_db
+from .migrations import run_migrations
 from .models import validate_prediction
+from .pdf_report import setup_pdf_reports
 from .qr import qr_svg
 from .phone_gateway import public_origin
+from .rbac import check_rbac_access, role_label, role_permissions
 from .weather import coordinates
 from .auth import DEFAULT_PASSWORD_HASH, DEFAULT_USERNAME, SESSION_DURATION, csrf_token, load_user, persistent_secret, register_auth, valid_csrf
 
@@ -265,20 +270,12 @@ def create_app(test_config=None):
     with app.app_context():
         db = get_db()
         db.executescript(SCHEMA)
-        # Desktop and phone gateway start together. Serialize schema inspection
-        # and migration so neither process attempts the same ALTER twice.
-        db.execute('BEGIN IMMEDIATE')
-        # 为已有业务库增量增加删除标记，不改动原图或既有复核记录。
-        columns = {row["name"] for row in db.execute("PRAGMA table_info(photos)")}
-        for column in ("deleted_at", "deleted_by"):
-            if column not in columns:
-                db.execute(f"ALTER TABLE photos ADD COLUMN {column} TEXT")
-        field_columns = {row['name'] for row in db.execute('PRAGMA table_info(fields)')}
-        for column in ('latitude','longitude'):
-            if column not in field_columns:
-                db.execute(f'ALTER TABLE fields ADD COLUMN {column} REAL')
-        db.execute("INSERT OR IGNORE INTO users(username,password_hash,created_at) VALUES(?,?,?)",
-                   (DEFAULT_USERNAME, DEFAULT_PASSWORD_HASH, now()))
+        run_migrations(db)
+        db.execute("BEGIN IMMEDIATE")
+        db.execute(
+            "INSERT OR IGNORE INTO users(username,password_hash,role,display_name,enabled,created_at) VALUES(?,?,'admin','系统管理员 (404)',1,?)",
+            (DEFAULT_USERNAME, DEFAULT_PASSWORD_HASH, now()),
+        )
         for crop, definition in CROPS.items():
             db.execute("INSERT OR IGNORE INTO crops(id,name,supported,created_at) VALUES(?,?,1,?)", (crop, definition["name"], now()))
         # 上次进程中断时正在运行的分析可手动重试；不影响已完成结果。
@@ -323,6 +320,12 @@ def create_app(test_config=None):
             origin = request.headers.get("Origin")
             if origin and origin != request.host_url.rstrip("/"):
                 fail("不接受跨站写入", 403)
+        if request.path.startswith("/api/") and g.user:
+            allowed, deny_reason = check_rbac_access(g.user["role"], request.method, request.path)
+            if not allowed:
+                record_audit("rbac.denied", "api", f"{request.method} {request.path}", status="denied", detail=deny_reason)
+                get_db().commit()
+                fail(deny_reason, 403)
 
     @app.after_request
     def response_headers(response):
@@ -356,7 +359,13 @@ def create_app(test_config=None):
 
     @app.get("/")
     def index():
-        return render_template("index.html", csrf_token=csrf_token(), username=g.user["username"])
+        return render_template(
+            "index.html",
+            csrf_token=csrf_token(),
+            username=g.user["username"],
+            role=g.user["role"],
+            role_label=role_label(g.user["role"]),
+        )
 
     @app.get("/workflow-scene")
     def workflow_scene():
@@ -371,8 +380,10 @@ def create_app(test_config=None):
     @app.get("/api/config")
     def config():
         crops = [dict(row, labels=CROPS.get(row["id"], {}).get("labels", [])) for row in get_db().execute("SELECT * FROM crops ORDER BY rowid")]
+        role = g.user["role"] if g.user else "viewer"
         return jsonify(crops=crops, model_connected=app.config["MODEL_ADAPTER"] is not None,
                        max_files=50, max_file_mb=20, device_connected=False, timezone="Asia/Shanghai",
+                       user={"username": g.user["username"], "role": role, "role_label": role_label(role), "permissions": role_permissions(role)} if g.user else None,
                        phone_addresses=local_lan_addresses() if app.config["PHONE_MODE"] else [],
                        phone_public_origin=public_origin(app),phone_gateway_port=5001)
 
@@ -809,6 +820,7 @@ def create_app(test_config=None):
         for photo in rows:
             db.execute("UPDATE photos SET deleted_at=?,deleted_by=? WHERE id=?", (now(), g.user["username"], photo["id"]))
             event("photo_deleted", f"账号 {g.user['username']} 删除照片 #{photo['id']}；原图与历史记录保留，已移出业务列表", photo["id"], photo["task_id"])
+            record_audit("photo.delete", "photo", photo["id"], detail={"task_id": photo["task_id"], "filename": photo["filename"]})
         db.commit()
         return jsonify(deleted=len(rows))
 
@@ -945,6 +957,9 @@ def create_app(test_config=None):
     setup_ml_insights(app)
     from .analysis_queue import setup as setup_analysis_queue
     setup_analysis_queue(app, run_prediction)
+    setup_audit(app)
+    setup_system_governance(app)
+    setup_pdf_reports(app)
     from .openapi import setup_openapi
     setup_openapi(app)
     return app

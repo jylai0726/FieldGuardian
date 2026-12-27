@@ -8,9 +8,10 @@
   <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20261127-readability-v1') }}">
-  <script defer src="{{ url_for('static', filename='app.js', v='20261227-p1') }}"></script>
-  <link rel="stylesheet" href="/static/v2.css?v=20261227-p1">
-  <script defer src="/static/v2.js?v=20261227-p1"></script>
+  <script defer src="{{ url_for('static', filename='app.js', v='20261227-p2') }}"></script>
+  <link rel="stylesheet" href="/static/v2.css?v=20261227-p2">
+  <script defer src="/static/v2.js?v=20261227-p2"></script>
+  <script defer src="/static/governance.js?v=20261227-p2"></script>
   <link rel="stylesheet" href="/static/theme.css?v=20261127-readability-v1">
   <script defer src="/static/insights.js?v=20261127-readability-v1"></script>
   <script defer src="/static/fullscreen.js?v=20261127-readability-v1"></script>
@@ -31,7 +32,7 @@
     <form id="global-search" class="global-search"><span id="search-icon"></span><input aria-label="搜索照片或任务" placeholder="搜索照片、任务名称…"><kbd>↵</kbd></form>
     <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏"></button>
     <button id="header-notifications" class="icon-button" aria-label="查看站内通知"></button>
-    <span class="topbar-divider"></span><span class="avatar">{{ username[0] }}</span><span class="account-name">账号 {{ username }}</span>
+    <span class="topbar-divider"></span><span class="avatar">{{ username[0] }}</span><span class="account-name">账号 {{ username }}</span><span class="role-badge">{{ role_label }}</span>
     <button class="logout-button" data-action="logout" title="退出登录">退出登录</button>
   </header>
   <div class="app-shell">

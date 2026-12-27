@@ -42,6 +42,7 @@ const nav = [
   {group:'模型与知识支撑',id:'registry',name:'模型注册中心',icon:'model'},
   {id:'calendar',name:'病害知识档案',icon:'calendar'},
   {id:'analytics',name:'数据与闭环分析',icon:'dashboard'},
+  {group:'企业治理与安全',id:'governance',name:'权限与系统治理',icon:'check'},
 ];
 let config, zones = [], fields = [], scope = sessionStorage.getItem('farmguard-scope') || 'all', currentPage = '', epoch = 0, queue = [], uploadTaskId = null, uploading = false;
 let uploadType = 'local', photoView = 'grid', selected = new Set(), photoPage = 1, photoFilters = {}, calendarData = [];
@@ -150,6 +151,7 @@ async function render() {
     else if (currentPage === 'closedloop') html = await closedLoopPage();
     else if (currentPage === 'registry') html = await registryPage();
     else if (currentPage === 'calendar') html = await calendarPage();
+    else if (currentPage === 'governance') html = await governancePage();
     else html = await analyticsDashboard();
     if (ticket !== epoch) return;
     main.innerHTML = html;
@@ -167,6 +169,7 @@ async function render() {
     }
     if (currentPage === 'routes') mountRoutesHubPage();
     if (currentPage === 'calendar') drawCalendar();
+    if (currentPage === 'governance' && typeof mountGovernancePage === 'function') mountGovernancePage();
     if (currentPage === 'analytics') mountModelCharts();
   } catch(error) {
     if (ticket === epoch) main.innerHTML = `<div class="panel error-page"><h2>暂时无法读取记录</h2><p>${esc(error.message)}</p><button class="btn top-space" data-action="refresh">${icon('retry')}重新读取</button></div>`;
