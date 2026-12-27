@@ -51,7 +51,10 @@ def bundle_root() -> Path:
 def is_port_available(host: str, port: int) -> bool:
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # On Windows, SO_REUSEADDR allows dual-binding an already-listening port;
+        # use SO_EXCLUSIVEADDRUSE (or plain bind) so occupied ports are detected strictly.
+        if os.name == "nt" and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         sock.bind((host, port))
         return True
     except OSError:

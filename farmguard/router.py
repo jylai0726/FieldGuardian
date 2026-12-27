@@ -3,6 +3,8 @@ import json
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from .llm_router import query_llm_model_selection
+
 TZ = timezone(timedelta(hours=8))
 
 
@@ -172,6 +174,20 @@ def route_batch(db, task, photos, adapter=None, upload_dir=None, strategy='local
             needs_human = False
 
     chosen_id = linked_model_id or top['model_id']
+    llm_result = None
+    if strategy == 'llm_agent' and not linked_model_id:
+        llm_ctx = {
+            'zone_name': zone['name'] if zone else None,
+            'crop': registered_crop,
+            'month': current_month,
+            'visual_probe': visual_avg,
+            'conflict': conflict,
+        }
+        llm_result = query_llm_model_selection(context_summary=llm_ctx, candidates=candidates)
+        if llm_result:
+            chosen_id = llm_result['model_id']
+            needs_human = bool(conflict or llm_result['confidence'] < 0.72)
+
     approval_status = 'auto_approved' if (not needs_human and strategy != 'human_always') else 'pending'
 
     climate_summary = (
@@ -210,13 +226,21 @@ def route_batch(db, task, photos, adapter=None, upload_dir=None, strategy='local
             ) + (f"；区域近30天历史记录命中 {sum(recent_history.values())} 批" if recent_history else ''),
         },
         {
-            'step': 5, 'tool': 'synthesize_decision', 'title': '冲突检验与模型路由合成',
+            'step': 5, 'tool': 'llm_synthesize_decision' if llm_result else 'synthesize_decision',
+            'title': 'LLM 智能体决策与冲突检验' if llm_result else '冲突检验与模型路由合成',
             'result': (
                 f"复检任务自动锁定施药前同口径模型 {chosen_id}" if linked_model_id
                 else (
-                    f"检测到{'作物与视觉冲突' if conflict else '多候选接近或低置信'}，推荐 {chosen_id}（综合分 {top['score']}），等待人工审核确认"
-                    if approval_status == 'pending'
-                    else f"多源证据一致，自动路由至 {chosen_id}（综合分 {top['score']}），支持人工随时改选"
+                    f"外部 LLM ({llm_result['llm_model']}) 推荐 {chosen_id}（置信 {llm_result['confidence']*100:.0f}%）：{llm_result['rationale']}"
+                    if llm_result
+                    else (
+                        f"{'LLM 未配置/离线已自动降级至本地确定性基线；' if strategy == 'llm_agent' else ''}"
+                        + (
+                            f"检测到{'作物与视觉冲突' if conflict else '多候选接近或低置信'}，推荐 {chosen_id}（综合分 {top['score']}），等待人工审核确认"
+                            if approval_status == 'pending'
+                            else f"多源证据一致，自动路由至 {chosen_id}（综合分 {top['score']}），支持人工随时改选"
+                        )
+                    )
                 )
             ),
         },
@@ -234,6 +258,8 @@ def route_batch(db, task, photos, adapter=None, upload_dir=None, strategy='local
         } if reading else None,
         'visual_probe': visual_avg,
         'conflict': conflict,
+        'llm_used': bool(llm_result),
+        'llm_model': llm_result['llm_model'] if llm_result else None,
     }
 
     cur = db.execute(

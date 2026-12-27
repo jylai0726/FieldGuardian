@@ -19,6 +19,7 @@ from .audit import record_audit, setup_audit
 from .backup_service import setup_system_governance
 from .catalog import CROPS, calendar_records
 from .db import SCHEMA, close_db, get_db
+from .explainability import setup_explainability
 from .migrations import run_migrations
 from .models import validate_prediction
 from .pdf_report import setup_pdf_reports
@@ -308,7 +309,7 @@ def create_app(test_config=None):
             except ValueError:
                 fail('无法验证入口地址',400)
         load_user()
-        if phone_route or phone_asset or request.endpoint in ("observability.health_live", "observability.health_ready"):
+        if phone_route or phone_asset or request.endpoint in ("observability.health_live", "observability.health_ready", "favicon_ico"):
             return
         if request.endpoint not in ("login", "static") and not g.user:
             if request.path.startswith("/api/"):
@@ -356,6 +357,10 @@ def create_app(test_config=None):
         if getattr(g, "request_id", None):
             payload["request_id"] = g.request_id
         return jsonify(payload), 500
+
+    @app.get("/favicon.ico")
+    def favicon_ico():
+        return send_file(root / "static" / "favicon.svg", mimetype="image/svg+xml")
 
     @app.get("/")
     def index():
@@ -960,6 +965,7 @@ def create_app(test_config=None):
     setup_audit(app)
     setup_system_governance(app)
     setup_pdf_reports(app)
+    setup_explainability(app)
     from .openapi import setup_openapi
     setup_openapi(app)
     return app

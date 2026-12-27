@@ -407,7 +407,7 @@
         <div class="v2-card-head"><h3>对已有航拍批次发起 / 重算 Agent 路由</h3><span class="v2-muted">选择任务后按最新气候与注册表重新评估</span></div>
         <form id="trigger-route-form" class="v2-form v2-form-route">
           <label>选择含照片的任务<select name="task_id">${routableTasks.map(t => `<option value="${t.id}">#${t.id} ${e(t.name)} (${t.saved}张 · ${e(t.field_name || '未绑区域')})</option>`).join('')}</select></label>
-          <label>审核策略<select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">高置信自动放行 / 冲突转人工</option></select></label>
+          <label>审核策略<select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">本地规则 Agent（高置信自动放行）</option><option value="llm_agent">LLM 智能体路由（OpenAI/Ollama，离线自动降级）</option></select></label>
           <button class="btn primary" type="submit">执行 Agent 选模推理</button>
         </form>
       </section>` : ''}

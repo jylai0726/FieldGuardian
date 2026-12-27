@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-27T08:49:06+00:00",
+  "server": "Waitress 3.x (threads=12, SQLite WAL)",
+  "endpoints": {
+    "GET /api/health/ready": {
+      "requests": 240,
+      "concurrency": 12,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "qps": 377.72,
+      "p50_ms": 28.3,
+      "p95_ms": 58.62,
+      "p99_ms": 68.7,
+      "mean_ms": 31.1
+    },
+    "GET /api/v2/cockpit": {
+      "requests": 120,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "qps": 216.83,
+      "p50_ms": 33.58,
+      "p95_ms": 56.28,
+      "p99_ms": 59.85,
+      "mean_ms": 35.44
+    },
+    "GET /api/camera/status": {
+      "requests": 240,
+      "concurrency": 12,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "qps": 331.42,
+      "p50_ms": 34.27,
+      "p95_ms": 66.22,
+      "p99_ms": 85.19,
+      "mean_ms": 35.31
+    },
+    "GET /api/registry/models": {
+      "requests": 180,
+      "concurrency": 10,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "qps": 270.01,
+      "p50_ms": 32.48,
+      "p95_ms": 63.82,
+      "p99_ms": 97.49,
+      "mean_ms": 35.81
+    },
+    "GET /api/openapi.json": {
+      "requests": 120,
+      "concurrency": 8,
+      "errors": 0,
+      "error_rate_pct": 0.0,
+      "qps": 166.83,
+      "p50_ms": 41.49,
+      "p95_ms": 95.52,
+      "p99_ms": 107.11,
+      "mean_ms": 46.66
+    }
+  }
+}

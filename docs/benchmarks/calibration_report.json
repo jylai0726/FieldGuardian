@@ -1,0 +1,84 @@
+{
+  "available": true,
+  "top1": 0.7891,
+  "macro_f1": 0.7881,
+  "crop_accuracy": 0.9826,
+  "samples": 460,
+  "temperature": 1.325,
+  "ece_before": 0.0386,
+  "ece_after": 0.0278,
+  "brier_before": 0.1287,
+  "brier_after": 0.127,
+  "bins": [
+    {
+      "bin": "0.0-0.1",
+      "count": 0,
+      "raw_conf": null,
+      "cal_conf": null,
+      "accuracy": null
+    },
+    {
+      "bin": "0.1-0.2",
+      "count": 0,
+      "raw_conf": null,
+      "cal_conf": null,
+      "accuracy": null
+    },
+    {
+      "bin": "0.2-0.3",
+      "count": 1,
+      "raw_conf": 0.298,
+      "cal_conf": 0.3438,
+      "accuracy": 1.0
+    },
+    {
+      "bin": "0.3-0.4",
+      "count": 18,
+      "raw_conf": 0.3539,
+      "cal_conf": 0.3883,
+      "accuracy": 0.3333
+    },
+    {
+      "bin": "0.4-0.5",
+      "count": 20,
+      "raw_conf": 0.4493,
+      "cal_conf": 0.4616,
+      "accuracy": 0.35
+    },
+    {
+      "bin": "0.5-0.6",
+      "count": 36,
+      "raw_conf": 0.5588,
+      "cal_conf": 0.5445,
+      "accuracy": 0.5
+    },
+    {
+      "bin": "0.6-0.7",
+      "count": 45,
+      "raw_conf": 0.6485,
+      "cal_conf": 0.6137,
+      "accuracy": 0.6444
+    },
+    {
+      "bin": "0.7-0.8",
+      "count": 51,
+      "raw_conf": 0.7465,
+      "cal_conf": 0.6936,
+      "accuracy": 0.6863
+    },
+    {
+      "bin": "0.8-0.9",
+      "count": 57,
+      "raw_conf": 0.8612,
+      "cal_conf": 0.7996,
+      "accuracy": 0.807
+    },
+    {
+      "bin": "0.9-1.0",
+      "count": 232,
+      "raw_conf": 0.9795,
+      "cal_conf": 0.9558,
+      "accuracy": 0.9526
+    }
+  ]
+}

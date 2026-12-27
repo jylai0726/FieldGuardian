@@ -1,0 +1,52 @@
+name: FieldGuardian Enterprise CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  quality-gate:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout unified monorepo
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Setup Node.js for frontend syntax checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-desktop.txt -r requirements-dev.txt pytest-cov ruff
+
+      - name: Static Python lint (ruff)
+        run: ruff check farmguard desktop_app.py app.py phone_gateway.py --select E9,F63,F7,F82
+
+      - name: Frontend JS syntax verification
+        run: |
+          node --check static/app.js
+          node --check static/v2.js
+          node --check static/governance.js
+          node --check static/desktop.js
+          node --check static/api-docs.js
+          node --check static/workflow.js
+          node --check static/workflow-scene.js
+          node --check static/legacy-scene.js
+
+      - name: Run full Pytest suite with coverage
+        run: pytest -q --cov=farmguard --cov-report=term-missing
+
+      - name: Run Desktop & Delivery preflight checks
+        run: |
+          python desktop_app.py --check
+          python scripts/delivery_check.py
