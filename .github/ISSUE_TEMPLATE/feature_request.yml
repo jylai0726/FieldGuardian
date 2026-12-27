@@ -1,0 +1,19 @@
+name: Feature Request（功能建议 / 模型插件）
+description: 提议新功能、新农作物模型插件或界面体验改进
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与需求背景
+      description: 你希望解决什么农田监测、推理或交互问题？
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望实现方案
+      description: 如有参考交互、模型格式（ONNX / YOLO）或接口设想，请一并说明
+    validations:
+      required: true

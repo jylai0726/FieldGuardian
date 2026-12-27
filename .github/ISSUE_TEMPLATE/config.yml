@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 下载最新桌面安装包（GitHub Releases）
+    url: https://github.com/jylai0726/FieldGuardian/releases/latest
+    about: 直接获取免 Python/PyTorch 的 Windows 安装包与绿色压缩包
+  - name: 查看文档与复现指南
+    url: https://github.com/jylai0726/FieldGuardian/tree/main/docs
+    about: 查阅本地运行、模型契约、论文架构图与基准评测报告

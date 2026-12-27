@@ -1,0 +1,42 @@
+name: Bug Report（缺陷反馈）
+description: 反馈桌面端、网页端、模型推理或打包启动中遇到的问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈问题！请尽量提供运行方式与关键日志，便于快速定位修复。
+  - type: dropdown
+    id: runtime-mode
+    attributes:
+      label: 运行方式
+      options:
+        - Windows 轻量安装包（FieldGuardian-Desktop-Setup-4.0.0.exe）
+        - 绿色免安装压缩包（FieldGuardian.exe）
+        - 源码启动桌面端（python desktop_app.py）
+        - 源码启动 Web 服务（python app.py）
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述与复现步骤
+      description: 请描述期望行为、实际表现以及触发步骤
+      placeholder: |
+        1. 打开 ...
+        2. 点击 ...
+        3. 出现报错 ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或自检输出
+      description: 可附上 `FieldGuardian.exe --check` 输出或 `desktop_app.log` 片段
+      render: text
+  - type: input
+    id: env
+    attributes:
+      label: 系统环境
+      placeholder: 例如：Windows 11 23H2 / Python 3.12 / Edge WebView2 159
