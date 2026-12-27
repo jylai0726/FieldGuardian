@@ -127,13 +127,17 @@ def route_batch(db, task, photos, adapter=None, upload_dir=None, strategy='local
         hist_score = min(1.0, hist_hits * 0.4) if hist_hits else 0.2
 
         # Weights: crop prior 0.40, climate/season 0.25, visual probe 0.25, zone history 0.10
-        total = round(0.40 * crop_score + 0.25 * climate_score + 0.25 * visual_score + 0.10 * hist_score, 4)
+        metrics_meta = json.loads(m['metrics_json'] or '{}')
+        proto_penalty = 0.12 if metrics_meta.get('weakly_supervised') else 0.0
+        total = round(max(0.0, 0.40 * crop_score + 0.25 * climate_score + 0.25 * visual_score + 0.10 * hist_score - proto_penalty), 4)
         reasons = []
         if crop_score == 1.0:
             reasons.append(f'作物先验匹配({registered_crop})')
         elif registered_crop:
             reasons.append(f'非登记作物({registered_crop})')
         reasons.append(climate_note)
+        if proto_penalty > 0:
+            reasons.append('弱监督检测原型（备选插件）')
         if visual_avg:
             reasons.append(f'视觉初判 {visual_score*100:.0f}%')
         if hist_hits:

@@ -100,8 +100,14 @@ def sync_registry(db, release_dir, reg_dir=None):
             if not spec:
                 continue
             weight_file = (release_path / spec['weights']).resolve()
+            runtime_name = 'ultralytics_yolo'
             if not weight_file.is_file():
-                continue
+                onnx_alt = (release_path.parent / 'onnx' / f'{rk}.onnx').resolve()
+                if onnx_alt.is_file():
+                    weight_file = onnx_alt
+                    runtime_name = 'onnx_runtime'
+                else:
+                    continue
             sha = _sha256(weight_file)
             metrics = {
                 'val_top1': round(float(spec.get('val', {}).get('top1', 0.0)), 4),
@@ -117,17 +123,17 @@ def sync_registry(db, release_dir, reg_dir=None):
                 (model_id, name, version, task_type, target_type, runtime, weights_path, weights_sha256,
                  image_size, applicable_crops, applicable_months, climate_profile, labels_json,
                  severity_mode, review_threshold, metrics_json, enabled, is_builtin, created_at)
-                VALUES (?, ?, ?, ?, ?, 'ultralytics_yolo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
                 ON CONFLICT(model_id) DO UPDATE SET
-                  name=excluded.name, version=excluded.version, weights_path=excluded.weights_path,
-                  weights_sha256=excluded.weights_sha256, image_size=excluded.image_size,
-                  applicable_crops=excluded.applicable_crops, applicable_months=excluded.applicable_months,
-                  climate_profile=excluded.climate_profile, labels_json=excluded.labels_json,
-                  severity_mode=excluded.severity_mode, metrics_json=excluded.metrics_json,
-                  enabled=?""",
+                  name=excluded.name, version=excluded.version, runtime=excluded.runtime,
+                  weights_path=excluded.weights_path, weights_sha256=excluded.weights_sha256,
+                  image_size=excluded.image_size, applicable_crops=excluded.applicable_crops,
+                  applicable_months=excluded.applicable_months, climate_profile=excluded.climate_profile,
+                  labels_json=excluded.labels_json, severity_mode=excluded.severity_mode,
+                  metrics_json=excluded.metrics_json, enabled=?""",
                 (
                     model_id, cfg['name'], cfg['version'], cfg['task_type'], cfg['target_type'],
-                    str(weight_file), sha, int(spec.get('image_size', manifest.get('image_size', 128))),
+                    runtime_name, str(weight_file), sha, int(spec.get('image_size', manifest.get('image_size', 128))),
                     json.dumps(cfg['applicable_crops'], ensure_ascii=False),
                     json.dumps(cfg['applicable_months']),
                     json.dumps(cfg['climate_profile'], ensure_ascii=False),
@@ -137,8 +143,13 @@ def sync_registry(db, release_dir, reg_dir=None):
                 ),
             )
 
-    # Scan custom plugin folders under models/registry/<model_id>/plugin.json
-    scanned = scan_plugin_directory(db, reg_dir or registry_root())
+    # Scan bundled plugins in frozen ONNX-lite bundles and then writable user registry dir
+    scanned = 0
+    bundled_reg = (release_path.parent / 'registry').resolve()
+    target_reg = Path(reg_dir or registry_root()).resolve()
+    if getattr(sys, 'frozen', False) and bundled_reg.is_dir() and bundled_reg != target_reg:
+        scanned += scan_plugin_directory(db, bundled_reg)
+    scanned += scan_plugin_directory(db, target_reg)
     db.commit()
     return scanned
 
@@ -248,14 +259,17 @@ def _resolve_onnx_for_row(model_row):
     if not wpath_str:
         return None
     wpath = Path(wpath_str)
-    # Case A: Custom plugin uploaded directly as .onnx
+    # Case A: Built-in or custom plugin pointing directly to .onnx
     if wpath.suffix.lower() == '.onnx' and wpath.is_file():
+        onnx_dir = wpath.parent
+        manifest = load_onnx_manifest(onnx_dir)
+        spec = (manifest or {}).get('models', {}).get(wpath.stem)
         return {
             'path': wpath,
-            'sha256': model_row['weights_sha256'] or None,
-            'image_size': int(model_row['image_size'] or 224),
-            'idx_names': None,
-            'temperature': 1.0,
+            'sha256': (spec or {}).get('sha256') or model_row['weights_sha256'] or None,
+            'image_size': int((spec or {}).get('image_size', model_row['image_size'] or 224)),
+            'idx_names': {int(i): n for i, n in (spec or {}).get('idx_names', {}).items()} or None,
+            'temperature': float((manifest or {}).get('temperature') or 1.0) if model_row['is_builtin'] else 1.0,
         }
     # Case B: Built-in release model with sibling models/onnx/<stem>.onnx
     onnx_dir = wpath.parent.parent / 'onnx'

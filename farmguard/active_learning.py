@@ -20,8 +20,8 @@ _SAFE_ZIP = re.compile(r"^[A-Za-z0-9._-]+\.zip$")
 
 
 def _exports_dir(app) -> Path:
-    root = Path(app.root_path).parent
-    d = root / "runtime" / "exports"
+    rt = Path(app.config["RUNTIME_DIR"]) if app.config.get("RUNTIME_DIR") else (Path(app.root_path).parent / "runtime")
+    d = rt / "exports"
     d.mkdir(parents=True, exist_ok=True)
     return d
 

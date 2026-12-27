@@ -34,9 +34,12 @@ from farmguard.desktop_runtime import (  # noqa: E402
     DesktopServerManager,
     detect_webview2_runtime,
     preflight_check,
+    writable_base_dir,
 )
 from farmguard.desktop_single_instance import SingleInstanceGuard  # noqa: E402
 from farmguard.desktop_tray import DesktopTrayController  # noqa: E402
+
+WORK_ROOT = writable_base_dir()
 
 SPLASH_HTML = """<!doctype html>
 <html lang="zh-CN">
@@ -112,7 +115,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _configure_stdio_and_logging() -> Path:
     """Ensure pythonw.exe (where stdout/stderr are None) never crashes on writes and logs cleanly."""
-    log_path = ROOT / "runtime" / "desktop_app.log"
+    log_path = WORK_ROOT / "runtime" / "desktop_app.log"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None or sys.stderr is None:
         stream = open(log_path, "a", encoding="utf-8", buffering=1)
@@ -127,7 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     _configure_stdio_and_logging()
     args = parse_args(argv)
     if args.check:
-        report = preflight_check(ROOT)
+        report = preflight_check(None if getattr(sys, "frozen", False) else ROOT)
         print(json.dumps(report, ensure_ascii=False, indent=2))
         return 0 if report["passed"] else 1
 
@@ -141,7 +144,7 @@ def main(argv: list[str] | None = None) -> int:
             SingleInstanceGuard.focus_existing_window(APP_TITLE)
             return 0
 
-    user_cfg = load_desktop_settings(ROOT)
+    user_cfg = load_desktop_settings(WORK_ROOT)
     resolved_port = args.port if args.port > 0 else int(user_cfg.get("preferred_port") or 0)
     enable_phone_gw = (not args.no_phone_gateway) and bool(user_cfg.get("enable_phone_gateway", True))
     start_maximized = bool(args.maximized or user_cfg.get("start_maximized", False))
@@ -199,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
         port=resolved_port,
         enable_phone_gateway=enable_phone_gw,
     )
-    bridge = DesktopBridge(server, root=ROOT)
+    bridge = DesktopBridge(server, root=WORK_ROOT)
     force_quit = {"flag": False}
     tray: DesktopTrayController | None = None
 
@@ -278,7 +281,7 @@ def main(argv: list[str] | None = None) -> int:
             x_val = getattr(window, "x", None)
             y_val = getattr(window, "y", None)
             if w_val >= 1024 and h_val >= 660:
-                save_desktop_settings(ROOT, {
+                save_desktop_settings(WORK_ROOT, {
                     "window_width": w_val,
                     "window_height": h_val,
                     "window_x": int(x_val) if x_val is not None else None,
@@ -289,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def _on_closing():
         _persist_window_geometry()
-        live_cfg = load_desktop_settings(ROOT)
+        live_cfg = load_desktop_settings(WORK_ROOT)
         if (not force_quit["flag"]) and (not args.smoke_test) and tray is not None and live_cfg.get("minimize_to_tray"):
             try:
                 window.hide()
@@ -314,7 +317,7 @@ def main(argv: list[str] | None = None) -> int:
             url = server.start()
             if tray is not None:
                 def _alert_hook(title: str, msg: str):
-                    if load_desktop_settings(ROOT).get("notify_on_alerts", True):
+                    if load_desktop_settings(WORK_ROOT).get("notify_on_alerts", True):
                         tray.notify(title, msg)
                 server.bind_alert_notifier(_alert_hook)
             if not server.wait_until_ready(timeout=25.0):
@@ -342,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
                 except Exception:
                     pass
 
-    storage_dir = ROOT / "runtime" / "webview2_profile"
+    storage_dir = WORK_ROOT / "runtime" / "webview2_profile"
     storage_dir.mkdir(parents=True, exist_ok=True)
     gui_backend = "edgechromium" if os.name == "nt" else None
 

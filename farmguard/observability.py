@@ -33,11 +33,11 @@ class _JsonLogFormatter(logging.Formatter):
         return json.dumps(payload, ensure_ascii=False)
 
 
-def configure_logging(root_dir: Path, *, testing: bool = False) -> Path | None:
+def configure_logging(root_dir: Path, *, testing: bool = False, runtime_dir: Path | None = None) -> Path | None:
     """Attach rotating JSON log file under runtime/farmguard.log (idempotent across calls)."""
     if testing:
         return None
-    log_dir = root_dir / "runtime"
+    log_dir = Path(runtime_dir) if runtime_dir else (root_dir / "runtime")
     log_dir.mkdir(parents=True, exist_ok=True)
     log_path = log_dir / "farmguard.log"
 
@@ -62,7 +62,8 @@ def configure_logging(root_dir: Path, *, testing: bool = False) -> Path | None:
 def setup_observability(app, root_dir: Path) -> None:
     started_monotonic = time.monotonic()
     app.extensions["started_monotonic"] = started_monotonic
-    configure_logging(root_dir, testing=bool(app.testing))
+    rt_dir = Path(app.config["RUNTIME_DIR"]) if app.config.get("RUNTIME_DIR") else None
+    configure_logging(root_dir, testing=bool(app.testing), runtime_dir=rt_dir)
     access_logger = logging.getLogger("farmguard.access")
 
     @app.before_request

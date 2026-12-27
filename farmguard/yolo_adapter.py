@@ -36,6 +36,9 @@ def load_report(directory):
     result = json.loads(path.read_text(encoding='utf-8'))
     if result.get('schema_version') != 1 or set(result.get('models', {})) != {'router', *CROPS}:
         raise ValueError('模型发布清单不完整')
+    onnx_dir = Path(directory).resolve().parent / 'onnx'
+    onnx_manifest = load_onnx_manifest(onnx_dir) or {}
+    onnx_models = onnx_manifest.get('models') or {}
     for key, model in result['models'].items():
         expected = set(CROPS) if key == 'router' else set(CROPS[key]['labels'])
         actual = set(model.get('names', {})) if key == 'router' else set(model.get('names', {}).values())
@@ -44,7 +47,10 @@ def load_report(directory):
         name = model.get('weights', '')
         if Path(name).name != name or not name.endswith('.pt'):
             raise ValueError('无效权重路径')
-        if not (Path(directory) / name).is_file():
+        has_pt = (Path(directory) / name).is_file()
+        onnx_file = onnx_models.get(key, {}).get('file', f'{key}.onnx')
+        has_onnx = (onnx_dir / onnx_file).is_file() and onnx_runtime_available()
+        if not has_pt and not has_onnx:
             raise ValueError('缺少模型权重')
     return result
 

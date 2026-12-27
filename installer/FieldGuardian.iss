@@ -14,6 +14,8 @@ AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\FieldGuardian
 DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
+SetupIconFile=..\build\fieldguardian.ico
+UninstallDisplayIcon={app}\{#MyAppExeName}
 OutputDir=..\dist\installer
 OutputBaseFilename=FieldGuardian-Desktop-Setup-{#MyAppVersion}
 Compression=lzma2/max
@@ -24,21 +26,17 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
-Name: "chinesesimplified"; MessagesFile: "compiler:Default.isl"
+Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务:"
+Name: "desktopicon"; Description: "Create a desktop shortcut (创建桌面快捷方式)"; GroupDescription: "Additional tasks:"
 
 [Files]
 Source: "..\dist\FieldGuardian\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Parameters: ""; WorkingDir: "{app}"
+Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon; WorkingDir: "{app}"
 
-[Registry]
-; Set user-writable local data directory (%LOCALAPPDATA%\FieldGuardian) to avoid Program Files permission errors
-Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "FARMGUARD_DATA_DIR"; ValueData: "{localappdata}\FieldGuardian\data"; Flags: preservestringtype uninsdeletevalue
-
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "安装完成后立即启动 {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent

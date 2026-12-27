@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import platform
+import shutil
 import socket
 import sqlite3
 import sys
@@ -46,6 +47,56 @@ def bundle_root() -> Path:
     if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
         return Path(getattr(sys, "_MEIPASS")).resolve()
     return project_root()
+
+
+def _dir_is_writable(directory: Path) -> bool:
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / f".fg_write_probe_{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def writable_base_dir() -> Path:
+    """Resolve user-writable root for data/ & runtime/.
+
+    - Respects FARMGUARD_DATA_DIR parent when explicitly set (e.g. Inno Setup Program Files install).
+    - In portable frozen mode, prefers exe_dir if writable; otherwise falls back to %LOCALAPPDATA%\\FieldGuardian.
+    - In source dev mode, returns project_root().
+    """
+    env_data = (os.environ.get("FARMGUARD_DATA_DIR") or "").strip()
+    if env_data:
+        p = Path(env_data).expanduser().resolve()
+        return p.parent if p.name.lower() == "data" else p
+    root = project_root()
+    if not getattr(sys, "frozen", False):
+        return root
+    if _dir_is_writable(root / "runtime"):
+        return root
+    local_app = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+    return (local_app / "FieldGuardian").resolve()
+
+
+def ensure_seeded_data(data_dir: Path, assets_dir: Path) -> None:
+    """On first frozen launch, copy bundled seed demo database and uploads into writable data_dir."""
+    data_dir.mkdir(parents=True, exist_ok=True)
+    db_file = data_dir / "farmguard.sqlite3"
+    seed_root = assets_dir / "seed_data"
+    if not db_file.is_file() and (seed_root / "farmguard.sqlite3").is_file():
+        shutil.copy2(seed_root / "farmguard.sqlite3", db_file)
+    uploads_dir = data_dir / "uploads"
+    uploads_dir.mkdir(parents=True, exist_ok=True)
+    seed_uploads = seed_root / "uploads"
+    if seed_uploads.is_dir() and not any(uploads_dir.iterdir()):
+        for item in seed_uploads.rglob("*"):
+            if item.is_file():
+                rel = item.relative_to(seed_uploads)
+                dst = uploads_dir / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(item, dst)
 
 
 def is_port_available(host: str, port: int) -> bool:
@@ -101,7 +152,7 @@ def detect_webview2_runtime() -> dict[str, Any]:
 
 def preflight_check(root: Path | None = None) -> dict[str, Any]:
     """Non-mutating preflight check for desktop runtime dependencies, models, and camera module."""
-    base = Path(root) if root is not None else project_root()
+    base = Path(root) if root is not None else writable_base_dir()
     assets = bundle_root() if root is None else base
     vendor_ml = assets / ".vendor" / "ml"
     for p in (str(assets), str(base), str(vendor_ml)):
@@ -137,10 +188,16 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
     try:
         manifest_path = assets / "models" / "release" / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        onnx_dir = assets / "models" / "onnx"
+        onnx_manifest_path = onnx_dir / "manifest.onnx.json"
+        onnx_models = json.loads(onnx_manifest_path.read_text(encoding="utf-8")).get("models", {}) if onnx_manifest_path.is_file() else {}
         for key, spec in manifest["models"].items():
-            weight_path = assets / "models" / "release" / spec["weights"]
-            ok = weight_path.is_file() and hashlib.sha256(weight_path.read_bytes()).hexdigest() == spec["sha256"]
-            checks.append({"item": f"weights {key}", "ok": ok})
+            pt_path = assets / "models" / "release" / spec["weights"]
+            pt_ok = pt_path.is_file() and hashlib.sha256(pt_path.read_bytes()).hexdigest() == spec["sha256"]
+            ospec = onnx_models.get(key) or {}
+            onnx_path = onnx_dir / ospec.get("file", f"{key}.onnx")
+            onnx_ok = onnx_path.is_file() and (not ospec.get("sha256") or hashlib.sha256(onnx_path.read_bytes()).hexdigest() == ospec["sha256"])
+            checks.append({"item": f"weights {key}", "ok": pt_ok or onnx_ok, "backend": "onnx" if onnx_ok else ("pt" if pt_ok else "missing")})
     except Exception as exc:
         checks.append({"item": "model release manifest", "ok": False, "error": str(exc)})
 
@@ -152,9 +209,11 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
         "item": "flight ml model",
         "ok": (assets / "models" / "flight" / "flight_suitability.joblib").is_file(),
     })
+    has_live_data = (base / "data" / "farmguard.sqlite3").is_file() and (base / "data" / "uploads").is_dir()
+    has_seed_data = (assets / "seed_data" / "farmguard.sqlite3").is_file()
     checks.append({
         "item": "demo database and uploads",
-        "ok": (base / "data" / "farmguard.sqlite3").is_file() and (base / "data" / "uploads").is_dir(),
+        "ok": has_live_data or has_seed_data,
     })
 
     catalog_path = assets / "datasets" / "metadata" / "catalog.sqlite3"
@@ -222,17 +281,22 @@ class DesktopServerManager:
 
             cfg = dict(self.app_config)
             if getattr(sys, "frozen", False):
-                exe_dir = project_root()
+                work_dir = writable_base_dir()
                 assets_dir = bundle_root()
-                cfg.setdefault("DATABASE", str(exe_dir / "data" / "farmguard.sqlite3"))
-                cfg.setdefault("UPLOAD_DIR", str(exe_dir / "data" / "uploads"))
-                cfg.setdefault("DRONE_RETURN_DIR", str(exe_dir / "data" / "drone_return"))
-                cfg.setdefault("MODEL_REGISTRY_DIR", str(exe_dir / "models" / "registry"))
+                data_dir = work_dir / "data"
+                ensure_seeded_data(data_dir, assets_dir)
+                cfg.setdefault("DATABASE", str(data_dir / "farmguard.sqlite3"))
+                cfg.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
+                cfg.setdefault("DRONE_RETURN_DIR", str(data_dir / "drone_return"))
+                cfg.setdefault("RUNTIME_DIR", str(work_dir / "runtime"))
+                cfg.setdefault("REGISTRY_DIR", str(work_dir / "models" / "registry"))
+                cfg.setdefault("MODEL_REGISTRY_DIR", str(work_dir / "models" / "registry"))
                 cfg.setdefault("MODEL_RELEASE_DIR", str(assets_dir / "models" / "release"))
+                cfg.setdefault("MODEL_ONNX_DIR", str(assets_dir / "models" / "onnx"))
                 cfg.setdefault("FLIGHT_MODEL_DIR", str(assets_dir / "models" / "flight"))
                 cfg.setdefault("DATASET_SOURCE", str(assets_dir / "datasets" / "original"))
                 cfg.setdefault("DATASET_CATALOG", str(assets_dir / "datasets" / "metadata" / "catalog.sqlite3"))
-                cfg.setdefault("PHONE_PUBLIC_STATE", str(exe_dir / "runtime" / "public-phone.json"))
+                cfg.setdefault("PHONE_PUBLIC_STATE", str(work_dir / "runtime" / "public-phone.json"))
             cfg.setdefault("MODEL_AUTOLOAD", True)
             cfg.setdefault("ANALYSIS_BACKGROUND", True)
             self.app = create_app(cfg)
