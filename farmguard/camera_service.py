@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import atexit
 import io
+import logging
 import os
 import threading
 import time
@@ -27,6 +28,7 @@ from .db import get_db
 from .frame_source import CameraConfig, ImageFolderConfig, SourceOpenError, create_frame_source
 from .registry import predict_with_registered_model
 
+logger = logging.getLogger('farmguard.camera')
 TZ = timezone(timedelta(hours=8))
 
 SEVERITY_BGR = {
@@ -75,6 +77,9 @@ class LiveCameraManager:
         self._frame_size = (0, 0)
         self._latest_result: dict | None = None
         self._started_at: str | None = None
+        self.max_streams = max(1, int(app.config.get('MAX_MJPEG_CLIENTS', 6)))
+        self._active_streams = 0
+        self._infer_error_count = 0
 
         atexit.register(self.stop)
 
@@ -111,8 +116,8 @@ class LiveCameraManager:
                             'kind': 'camera',
                             'in_use': False,
                         })
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug('Camera probe index %s failed: %s', idx, exc)
             finally:
                 if cap is not None:
                     cap.release()
@@ -224,8 +229,8 @@ class LiveCameraManager:
             if self._source is not None:
                 try:
                     self._source.close()
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning('Closing camera source failed: %s', exc)
                 self._source = None
             self._stream_fps = 0.0
 
@@ -345,33 +350,51 @@ class LiveCameraManager:
                     with self._lock:
                         self._latest_result = res
             except Exception as exc:
+                logger.warning('Live camera async inference failed [model=%s]: %s', model_id, exc)
                 with self._lock:
+                    self._infer_error_count += 1
                     self._latest_result = {
                         'error': str(exc),
                         'analyzed_at': _now_iso(),
                         'model_id': model_id,
                     }
 
-    def mjpeg_frames(self):
+    def acquire_stream_slot(self) -> bool:
+        with self._lock:
+            if self._active_streams >= self.max_streams:
+                return False
+            self._active_streams += 1
+            return True
+
+    def release_stream_slot(self) -> None:
+        with self._lock:
+            self._active_streams = max(0, self._active_streams - 1)
+
+    def mjpeg_frames(self, already_acquired: bool = False):
+        if not already_acquired and not self.acquire_stream_slot():
+            return
         last_seq = -1
-        while True:
-            with self._cond:
-                if not self.running:
-                    break
-                if self._frame_seq == last_seq or self._latest_jpeg is None:
-                    self._cond.wait(timeout=1.5)
-                if not self.running or self._latest_jpeg is None:
-                    break
-                if self._frame_seq == last_seq:
-                    continue
-                last_seq = self._frame_seq
-                chunk = self._latest_jpeg
-            yield (
-                b'--frame\r\n'
-                b'Content-Type: image/jpeg\r\n'
-                b'Content-Length: ' + str(len(chunk)).encode() + b'\r\n\r\n'
-                + chunk + b'\r\n'
-            )
+        try:
+            while True:
+                with self._cond:
+                    if not self.running:
+                        break
+                    if self._frame_seq == last_seq or self._latest_jpeg is None:
+                        self._cond.wait(timeout=1.5)
+                    if not self.running or self._latest_jpeg is None:
+                        break
+                    if self._frame_seq == last_seq:
+                        continue
+                    last_seq = self._frame_seq
+                    chunk = self._latest_jpeg
+                yield (
+                    b'--frame\r\n'
+                    b'Content-Type: image/jpeg\r\n'
+                    b'Content-Length: ' + str(len(chunk)).encode() + b'\r\n\r\n'
+                    + chunk + b'\r\n'
+                )
+        finally:
+            self.release_stream_slot()
 
     def capture_snapshot(self, zone_id=None, note=None):
         with self._lock:
@@ -453,6 +476,9 @@ class LiveCameraManager:
                 'started_at': self._started_at,
                 'error': self.error,
                 'latest_result': self._latest_result,
+                'active_streams': self._active_streams,
+                'max_streams': self.max_streams,
+                'infer_error_count': self._infer_error_count,
             }
 
 
@@ -509,8 +535,10 @@ def setup_camera(app, save_photo, new_task):
     def camera_stream():
         if not manager.running:
             abort(409, description='摄像头尚未启动')
+        if not manager.acquire_stream_slot():
+            abort(429, description=f'实时图传并发连接已达上限 ({manager.max_streams})，请关闭多余页面后重试')
         return Response(
-            manager.mjpeg_frames(),
+            manager.mjpeg_frames(already_acquired=True),
             mimetype='multipart/x-mixed-replace; boundary=frame',
             headers={'Cache-Control': 'no-store, no-cache, must-revalidate', 'Pragma': 'no-cache'},
         )

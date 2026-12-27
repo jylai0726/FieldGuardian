@@ -261,8 +261,8 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
     w_img, h_img = image.size
     low_quality = min(w_img, h_img) < 96 or sum(ImageStat.Stat(image.resize((64, 64))).stddev) < 12
 
-    # Case 1: Custom plugin without .pt weights yet -> run visual color/lesion heuristic plugin cleanly
-    if not row['weights_path'] or row['runtime'] != 'ultralytics_yolo':
+    # Case 1: Custom plugin without weights yet -> run visual color/lesion heuristic plugin cleanly
+    if not row['weights_path'] or row['runtime'] not in ('ultralytics_yolo', 'onnx_runtime'):
         all_labels = list(labels_map.values()) if isinstance(labels_map, dict) else list(labels_map)
         target_lbl = next((l for l in all_labels if l != '健康'), '未知异常')
         sev = analyze_lesions_from_image(image_path, target_lbl, 0.72)

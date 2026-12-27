@@ -4,8 +4,9 @@ import hashlib,importlib.util,json,sqlite3,sys
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT));sys.path.insert(0,str(ROOT/'.vendor/ml'))
 checks=[]
-for module in ['flask','PIL','torch','torchvision','ultralytics','sklearn','scipy','joblib']:
+for module in ['flask','waitress','PIL','torch','torchvision','ultralytics','sklearn','scipy','joblib','cv2','webview']:
     checks.append({'item':'dependency '+module,'ok':importlib.util.find_spec(module) is not None})
+checks.append({'item':'desktop entry and frame_source','ok':(ROOT/'desktop_app.py').is_file() and (ROOT/'farmguard/frame_source/__init__.py').is_file()})
 try:
     manifest=json.loads((ROOT/'models/release/manifest.json').read_text(encoding='utf-8'))
     for key,spec in manifest['models'].items():

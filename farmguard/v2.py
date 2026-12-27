@@ -194,6 +194,7 @@ class _AutoScheduler:
     def __init__(self, app):
         self.app = app
         self.stop_event = threading.Event()
+        self.thread = None
 
     def run(self):
         while not self.stop_event.wait(60):
@@ -212,10 +213,11 @@ class _AutoScheduler:
                                 model_dir=self.app.config.get('FLIGHT_MODEL_DIR'),
                             )
                             db.commit()
-                        except Exception:
+                        except Exception as exc:
+                            self.app.logger.warning('Followup #%s auto-recheck skipped: %s', r['id'], exc)
                             db.rollback()
-            except Exception:
-                pass
+            except Exception as exc:
+                self.app.logger.warning('AutoScheduler tick failed: %s', exc)
 
 
 def setup_v2(app):
@@ -237,7 +239,8 @@ def setup_v2(app):
     if not app.testing and not app.config.get('PHONE_GATEWAY_ONLY') and app.config.get('AUTO_SCHEDULER_WORKER', True):
         sched = _AutoScheduler(app)
         app.extensions['flight_scheduler'] = sched
-        threading.Thread(target=sched.run, daemon=True, name='farmguard-flight-scheduler').start()
+        sched.thread = threading.Thread(target=sched.run, daemon=True, name='farmguard-flight-scheduler')
+        sched.thread.start()
 
     bp = Blueprint('v2', __name__)
 
@@ -622,7 +625,9 @@ def setup_v2(app):
             _reject(f'模型 ID {mid} 已存在，请更换标识', 409)
 
         reg_base = Path(app.config['REGISTRY_DIR']).resolve()
-        plugin_dir = reg_base / mid
+        plugin_dir = (reg_base / mid).resolve()
+        if plugin_dir.parent != reg_base:
+            _reject('非法的模型插件路径标识', 400)
         plugin_dir.mkdir(parents=True, exist_ok=True)
 
         weights_path = ''
@@ -630,17 +635,25 @@ def setup_v2(app):
         runtime = 'color_heuristic_plugin'
         weights_filename = ''
         if weight_file and weight_file.filename:
-            if not weight_file.filename.lower().endswith('.pt'):
-                _reject('权重文件当前仅支持 .pt (Ultralytics YOLO) 格式')
+            ext = Path(weight_file.filename).suffix.lower()
+            if ext not in ('.onnx', '.pt'):
+                _reject('权重文件仅支持安全的 .onnx 格式或可信来源的 .pt (Ultralytics YOLO) 格式')
+            trust_pt = str(request.form.get('trust_pt', '')).lower() in ('1', 'true', 'yes', 'on')
+            if ext == '.pt' and not (trust_pt or app.config.get('ALLOW_UNTRUSTED_PT_UPLOAD')):
+                _reject('安全策略拦截：.pt 使用 Pickle 序列化，存在反序列化代码执行风险；请优先上传 .onnx 权重，或在确认来源可信后勾选信任项 (trust_pt=true)', 400)
             blob = weight_file.stream.read(100 * 1024 * 1024 + 1)
             if not blob or len(blob) > 100 * 1024 * 1024:
-                _reject('权重文件需小于 100MB')
-            weights_filename = 'weights.pt'
+                _reject('权重文件需大于 0 且小于 100MB')
+            if ext == '.pt' and not blob.startswith(b'PK\x03\x04'):
+                _reject('无效的 .pt 权重文件头（仅接受标准 PyTorch ZIP 归档权重）', 400)
+            if ext == '.onnx' and (blob.lstrip().startswith((b'<', b'{', b'#!', b'import '))):
+                _reject('无效的 .onnx 二进制模型文件', 400)
+            weights_filename = f'weights{ext}'
             dest = plugin_dir / weights_filename
             dest.write_bytes(blob)
             weights_path = str(dest.resolve())
             sha = hashlib.sha256(blob).hexdigest()
-            runtime = 'ultralytics_yolo'
+            runtime = 'onnx_runtime' if ext == '.onnx' else 'ultralytics_yolo'
 
         labels_dict = labels_raw if isinstance(labels_raw, dict) else {str(i): lbl for i, lbl in enumerate(labels_raw or ['异常目标', '健康'])}
         sev_mode = (

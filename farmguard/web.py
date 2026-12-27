@@ -38,8 +38,18 @@ def now():
     return datetime.now(SHANGHAI).isoformat(timespec="seconds")
 
 
+class _MappedHTTPException(HTTPException):
+    """Fallback HTTPException for valid HTTP codes not mapped in Werkzeug (e.g. 507)."""
+    def __init__(self, code: int, description: str):
+        self.code = code
+        super().__init__(description=description)
+
+
 def fail(message, status=400):
-    abort(status, description=message)
+    try:
+        abort(status, description=message)
+    except LookupError:
+        raise _MappedHTTPException(status, message) from None
 
 
 def body():
@@ -227,7 +237,8 @@ def create_app(test_config=None):
     app = Flask(__name__, template_folder=str(root / "templates"), static_folder=str(root / "static"))
     data_dir = Path(os.environ.get("FARMGUARD_DATA_DIR", root / "data"))
     app.config.update(DATABASE=str(data_dir / "farmguard.sqlite3"), UPLOAD_DIR=str(data_dir / "uploads"),
-                      MAX_CONTENT_LENGTH=MAX_FILE + 1024 * 1024, MODEL_ADAPTER=None,
+                      MAX_CONTENT_LENGTH=105 * 1024 * 1024, MODEL_ADAPTER=None,
+                      ALLOW_UNTRUSTED_PT_UPLOAD=False, MAX_MJPEG_CLIENTS=6,
                       JSON_AS_ASCII=False, PERMANENT_SESSION_LIFETIME=SESSION_DURATION,
                       SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_NAME="farmguard_session", SESSION_REFRESH_EACH_REQUEST=False,
@@ -275,6 +286,8 @@ def create_app(test_config=None):
             db.execute("UPDATE photos SET analysis_status='failed',error='上次分析中断，请重试' WHERE analysis_status='analyzing'")
         db.commit()
 
+    from .observability import setup_observability
+    setup_observability(app, root)
     from .insights import setup
     setup(app)
     from .v2 import setup_v2
@@ -298,7 +311,7 @@ def create_app(test_config=None):
             except ValueError:
                 fail('无法验证入口地址',400)
         load_user()
-        if phone_route or phone_asset:
+        if phone_route or phone_asset or request.endpoint in ("observability.health_live", "observability.health_ready"):
             return
         if request.endpoint not in ("login", "static") and not g.user:
             if request.path.startswith("/api/"):
@@ -326,12 +339,20 @@ def create_app(test_config=None):
     def http_error(exc):
         if request.path.startswith('/phone/'):
             return render_template('phone_error.html',message=exc.description),exc.code
-        return jsonify(error="单张图片不得超过20MB" if exc.code == 413 else exc.description), exc.code
+        msg = "请求体超过系统允许上限（单张图片 ≤20MB，模型权重 ≤100MB）" if exc.code == 413 else exc.description
+        payload = {"error": msg, "code": exc.code}
+        if getattr(g, "request_id", None):
+            payload["request_id"] = g.request_id
+        return jsonify(payload), exc.code
 
     @app.errorhandler(500)
-    def server_error(_exc):
+    def server_error(exc):
+        app.logger.exception("Unhandled 500 error [request_id=%s]: %s", getattr(g, "request_id", "-"), exc)
         get_db().rollback()
-        return jsonify(error="本地服务处理失败，请查看日志并重试"), 500
+        payload = {"error": "本地服务处理失败，请查看日志并重试", "code": 500}
+        if getattr(g, "request_id", None):
+            payload["request_id"] = g.request_id
+        return jsonify(payload), 500
 
     @app.get("/")
     def index():
@@ -924,6 +945,8 @@ def create_app(test_config=None):
     setup_ml_insights(app)
     from .analysis_queue import setup as setup_analysis_queue
     setup_analysis_queue(app, run_prediction)
+    from .openapi import setup_openapi
+    setup_openapi(app)
     return app
 
 

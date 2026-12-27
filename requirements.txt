@@ -1,4 +1,5 @@
 Flask>=3.0.3,<4
 Pillow>=11,<14
 qrcode==8.2
+waitress>=3.0,<4
 

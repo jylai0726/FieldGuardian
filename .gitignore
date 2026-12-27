@@ -9,7 +9,9 @@ runtime/
 datasets/original/
 datasets/metadata/
 backups/
+build/
 dist/
+*.spec
 tools/*.exe
 *.pyc
 

@@ -168,7 +168,7 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 @media(max-width:1100px){#left{width:220px}#right{width:245px}#clock{display:none}.scene-facts{display:none}.scope-panel h2{font-size:19px}.chip .t{font-size:11px}.chip .o{display:none}}
 @media(max-width:760px){#left{display:none}#right{top:58px;left:10px;right:10px;width:auto;bottom:auto;max-height:180px}#right .grow{display:none}#right .panel{padding:10px 13px}#sNo{font-size:24px}#sName{font-size:17px;margin-bottom:4px}#sDesc{font-size:11px;line-height:1.65;margin-bottom:0}#right .io,#right .tech{display:none}.sh{position:absolute;right:18px;top:12px}.sh #sNo{display:none}.legend{display:none}.ctrl{width:100%;justify-content:center;flex-wrap:wrap}#bHud{display:none}#top{top:8px;left:5px;right:5px;height:35px}#timeline{left:8px;right:8px;bottom:32px;height:124px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(2,1fr);gap:5px}.chip{padding:6px}.chip .n{font-size:15px}.chip .t{font-size:10px;margin-top:4px}.loop{display:none}.scene-caption{font-size:9px;line-height:1.5}#toast{top:auto;bottom:166px;font-size:12px;max-width:90vw}#timejump{top:52%}}
 
-/* 版本切换与旧版语义补充 */
+/* 版本切换与旧版语义补充（沿用动效演示界面样式） */
 .btn.switch-ver{display:inline-flex;align-items:center;gap:5px;text-decoration:none;border-color:rgba(240,197,129,.45);color:#f0c581;font-weight:600}
 .btn.switch-ver:hover{background:rgba(240,197,129,.16);border-color:#f0c581}
 .btn.switch-ver.to-new{border-color:rgba(34,211,238,.5);color:#67e8f9}

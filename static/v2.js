@@ -41,25 +41,33 @@
     const hardReasons = Array.isArray(assess.hard_gate_reasons) ? assess.hard_gate_reasons : [];
     const probs = assess.feature_contributions?.probabilities || {};
 
+    const pct = Math.max(4, Math.min(100, score));
+    const dashTotal = 263.89;
+    const dashOffset = (dashTotal * (1 - pct / 100)).toFixed(1);
+
     return `
       <div class="wx-banner">
         <span><strong>实时气象：</strong>${e(fc.weather || '晴')} · 温度 <strong>${e(reading?.air_temp_c ?? '-')}℃</strong>${fmtDelta(delta?.air_temp_c)} · 湿度 <strong>${e(reading?.air_humidity_pct ?? '-')}%</strong>${fmtDelta(delta?.air_humidity_pct)} · 风速 <strong>${e(reading?.wind_speed_ms ?? '-')} m/s</strong>${fmtDelta(delta?.wind_speed_ms)}（阵风 ${e(reading?.wind_gust_ms ?? '-')}）</span>
         <span class="v2-muted">未来2h降雨 ${e(fc.next2h_total_rain ?? 0)} mm · 来源：${e(fc.provider || reading?.source || '本地')} · ${e(when(reading?.recorded_at))}</span>
       </div>
       <div class="flight-gauge-box ${cls}">
-        <div class="flight-ring" style="--pct:${Math.max(4, Math.min(100, score))}">
+        <div class="flight-ring">
+          <svg class="flight-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
+            <circle class="flight-ring-bg" cx="50" cy="50" r="42" />
+            <circle class="flight-ring-fg" cx="50" cy="50" r="42" stroke-dasharray="${dashTotal}" stroke-dashoffset="${dashOffset}" />
+          </svg>
           <div class="flight-ring-inner">
             <span class="grade">${e(assess.grade)}级</span>
             <span class="score">${score.toFixed(1)}分</span>
           </div>
         </div>
         <div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px">
+          <div class="v2-gauge-meta">
             <span class="v2-grade-pill ${cls}">${e(assess.grade)} · ${e(assess.grade_label || gradeTitle(assess.grade))}</span>${fmtDelta(delta?.score, '分')}
             <span class="v2-muted">ML 适飞概率 ${(Number(assess.ml_probability || 0) * 100).toFixed(1)}% · 模型 ${e(assess.model_version)}</span>
           </div>
-          <p style="margin:4px 0;font-size:13px">${e(assess.summary || '')}</p>
-          <div class="v2-muted" style="font-size:11.5px">等级分布：A ${(Number(probs.A||0)*100).toFixed(0)}% · B ${(Number(probs.B||0)*100).toFixed(0)}% · C ${(Number(probs.C||0)*100).toFixed(0)}% · D ${(Number(probs.D||0)*100).toFixed(0)}%</div>
+          <p class="v2-summary">${e(assess.summary || '')}</p>
+          <div class="v2-muted v2-sub-note">等级分布：A ${(Number(probs.A||0)*100).toFixed(0)}% · B ${(Number(probs.B||0)*100).toFixed(0)}% · C ${(Number(probs.C||0)*100).toFixed(0)}% · D ${(Number(probs.D||0)*100).toFixed(0)}%</div>
         </div>
       </div>
       ${hardReasons.length ? `<div class="v2-danger"><strong>硬安全护栏拦截：</strong>${hardReasons.map(e).join('；')}</div>` : ''}
@@ -119,10 +127,10 @@
             <div class="v2-card-head">
               <div>
                 <h3>${e(z.name)}</h3>
-                <p class="v2-muted" style="margin:2px 0 0">${e(z.region || '自定义地区')} · 作物 ${e(cropName(z.crop))}（${e(z.growth_stage || '生长期')}）· ${e(z.area_mu)} 亩 · 土壤 <strong>${e(z.soil_type || '潮土')}</strong> (pH ${e(z.soil_ph ?? 7.1)})</p>
-                <p class="v2-muted" style="margin:2px 0 0">坐标 ${e(z.latitude)}, ${e(z.longitude)} · 常规间隔 ${e(z.scout_interval_hours)}h · ${z.hours_since_last_flight != null ? `距上次飞行 ${z.hours_since_last_flight}h` : '尚无历史飞行记录（可立即首飞）'}</p>
+                <p class="v2-muted v2-meta-line">${e(z.region || '自定义地区')} · 作物 ${e(cropName(z.crop))}（${e(z.growth_stage || '生长期')}）· ${e(z.area_mu)} 亩 · 土壤 <strong>${e(z.soil_type || '潮土')}</strong> (pH ${e(z.soil_ph ?? 7.1)})</p>
+                <p class="v2-muted v2-meta-line">坐标 ${e(z.latitude)}, ${e(z.longitude)} · 常规间隔 ${e(z.scout_interval_hours)}h · ${z.hours_since_last_flight != null ? `距上次飞行 ${z.hours_since_last_flight}h` : '尚无历史飞行记录（可立即首飞）'}</p>
               </div>
-              <div style="display:flex;gap:6px;align-items:center">
+              <div class="v2-row-tight">
                 <button class="btn primary" data-v2="sync-zone" data-zone="${e(z.id)}">同步实时天气</button>
                 ${!['zone_1','zone_2'].includes(z.id) ? `<button class="btn danger" data-v2="del-zone" data-zone="${e(z.id)}">移除</button>` : ''}
               </div>
@@ -131,12 +139,12 @@
             <div data-zone-gauge="${e(z.id)}">${renderFlightGauge(a, r)}</div>
 
             <div class="v2-presets">
-              <span class="v2-muted" style="align-self:center;margin-right:4px">快捷工况演练：</span>
+              <span class="v2-muted v2-preset-label">快捷工况演练：</span>
               ${Object.entries(scenarios).map(([k, s]) => `<button class="btn" type="button" data-v2="scenario" data-zone="${e(z.id)}" data-scenario="${e(k)}" title="${e(s.description)}">${e(s.label.split('（')[0])}</button>`).join('')}
             </div>
 
-            <details style="margin-top:12px">
-              <summary class="v2-muted" style="cursor:pointer">展开 / 手动微调 8 项田间气象传感器指标</summary>
+            <details class="v2-details">
+              <summary class="v2-muted v2-summary-toggle">展开 / 手动微调 8 项田间气象传感器指标</summary>
               <form class="v2-form sensor-form" data-zone="${e(z.id)}">
                 <label>冠层温度℃<input name="air_temp_c" type="number" step="0.1" value="${e(r.air_temp_c ?? 22)}"></label>
                 <label>相对湿度%<input name="air_humidity_pct" type="number" step="0.1" value="${e(r.air_humidity_pct ?? 60)}"></label>
@@ -150,8 +158,8 @@
               </form>
             </details>
 
-            <details style="margin-top:8px">
-              <summary class="v2-muted" style="cursor:pointer">展开 / 配置土壤种类与微量元素（pH / N / Zn / B / Fe）</summary>
+            <details class="v2-details-sm">
+              <summary class="v2-muted v2-summary-toggle">展开 / 配置土壤种类与微量元素（pH / N / Zn / B / Fe）</summary>
               <form class="v2-form soil-form" data-zone="${e(z.id)}">
                 <label>土壤种类<select name="soil_type">${window.v2SoilTypes.map(st => `<option value="${e(st)}" ${st===(z.soil_type||'潮土')?'selected':''}>${e(st)}</option>`).join('')}</select></label>
                 <label>土壤 pH<input name="soil_ph" type="number" step="0.1" min="3.5" max="10" value="${e(z.soil_ph ?? 7.1)}"></label>
@@ -177,7 +185,7 @@
           <h3>最近无人机派发与间隔校验记录</h3>
           <a href="#upload" class="btn">前往航拍采集与回传 →</a>
         </div>
-        <div style="overflow-x:auto">
+        <div class="v2-scroll-x">
           <table class="v2-table">
             <thead><tr><th>时间</th><th>监测区域</th><th>任务类型</th><th>触发方式</th><th>距上次飞行</th><th>状态</th><th>说明 / 关联任务</th></tr></thead>
             <tbody>
@@ -201,7 +209,7 @@
     const presets = window.v2CityPresets || [];
     openDialog(dialogHead('新增监测地区（支持任意城市实时天气 API）') + `
       <div class="dialog-body compact">
-        <div class="v2-form" style="margin-top:0;grid-template-columns:1fr auto">
+        <div class="v2-form v2-form-search">
           <label>搜索城市或地区名称<input id="geocode-query" placeholder="例如：洛阳、开封、武汉、成都、哈尔滨"></label>
           <button class="btn" type="button" id="geocode-btn">查询经纬度</button>
         </div>
@@ -209,7 +217,7 @@
           ${presets.slice(0, 8).map(c => `<button type="button" class="btn" data-pick-city data-name="${e(c.name)}" data-region="${e(c.region)}" data-lat="${c.latitude}" data-lon="${c.longitude}" data-soil="${e(c.soil_type||'潮土')}" data-ph="${c.soil_ph??7.1}" data-n="${c.soil_n_mgkg??92}" data-zn="${c.soil_zn_mgkg??1.35}" data-b="${c.soil_b_mgkg??0.65}" data-fe="${c.soil_fe_mgkg??14.5}">${e(c.name)}</button>`).join('')}
         </div>
         <form id="new-zone-form" class="v2-form">
-          <label style="grid-column:1/-1">监测区域名称<input name="name" required placeholder="例如：区域3·洛阳小麦监测点"></label>
+          <label class="v2-full">监测区域名称<input name="name" required placeholder="例如：区域3·洛阳小麦监测点"></label>
           <label>所属地区<input name="region" placeholder="例如：河南洛阳"></label>
           <label>种植作物<select name="crop">${cropOptions('wheat','选择作物',true)}</select></label>
           <label>生育期<input name="growth_stage" value="拔节期"></label>
@@ -223,7 +231,7 @@
           <label>有效硼 B (mg/kg)<input name="soil_b_mgkg" type="number" step="0.05" value="0.65"></label>
           <label>有效铁 Fe (mg/kg)<input name="soil_fe_mgkg" type="number" step="0.5" value="14.5"></label>
           <label>常规巡检间隔 (h)<input name="scout_interval_hours" type="number" value="48"></label>
-          <div class="form-actions" style="grid-column:1/-1">
+          <div class="form-actions v2-full">
             <button type="button" class="btn" data-action="close-dialog">取消</button>
             <button type="submit" class="btn primary">创建并立即同步实时天气</button>
           </div>
@@ -397,7 +405,7 @@
     <div class="v2-page">
       ${routableTasks.length ? `<section class="v2-card">
         <div class="v2-card-head"><h3>对已有航拍批次发起 / 重算 Agent 路由</h3><span class="v2-muted">选择任务后按最新气候与注册表重新评估</span></div>
-        <form id="trigger-route-form" class="v2-form" style="grid-template-columns:2fr 1fr auto">
+        <form id="trigger-route-form" class="v2-form v2-form-route">
           <label>选择含照片的任务<select name="task_id">${routableTasks.map(t => `<option value="${t.id}">#${t.id} ${e(t.name)} (${t.saved}张 · ${e(t.field_name || '未绑区域')})</option>`).join('')}</select></label>
           <label>审核策略<select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">高置信自动放行 / 冲突转人工</option></select></label>
           <button class="btn primary" type="submit">执行 Agent 选模推理</button>
@@ -423,21 +431,24 @@
 
           <div class="v2-grid">
             <div>
-              <div class="v2-kicker" style="margin-bottom:6px">本地模拟 AGENT 5 步工具调用轨迹</div>
+              <div class="v2-kicker v2-kicker-gap">本地模拟 AGENT 5 步工具调用轨迹</div>
               <div class="agent-trace">
                 ${trace.map(st => `<div class="agent-step"><div class="agent-step-num">${e(st.step)}</div><div><strong>${e(st.title || st.tool)}</strong><span>${e(st.result)}</span></div></div>`).join('')}
               </div>
             </div>
             <div>
-              <div class="v2-kicker" style="margin-bottom:6px">候选模型综合评分对比</div>
-              ${cands.map(c => `<div style="margin-bottom:10px;padding:10px 12px;border-radius:10px;background:rgba(12,11,43,.32);border:1px solid rgba(255,255,255,.1)">
-                <div style="display:flex;justify-content:space-between;gap:8px;font-size:13px"><strong>${e(c.name || c.model_id)}</strong><strong>${(Number(c.score||0)*100).toFixed(1)}分</strong></div>
-                <div class="v2-bar-track"><div class="v2-bar-fill ${c.model_id===r.recommended_model_id?'good':''}" style="width:${Math.min(100, Math.round(Number(c.score||0)*100))}%"></div></div>
-                <div class="v2-muted" style="font-size:11.5px">${e(c.reason || '')}</div>
-              </div>`).join('')}
+              <div class="v2-kicker v2-kicker-gap">候选模型综合评分对比</div>
+              ${cands.map(c => {
+                const scorePct = Math.min(100, Math.max(0, Math.round(Number(c.score || 0) * 100)));
+                return `<div class="v2-cand-card">
+                <div class="v2-row-score"><strong>${e(c.name || c.model_id)}</strong><strong>${(Number(c.score||0)*100).toFixed(1)}分</strong></div>
+                <progress class="v2-meter ${c.model_id===r.recommended_model_id?'good':''}" value="${scorePct}" max="100"></progress>
+                <div class="v2-muted v2-sub-note">${e(c.reason || '')}</div>
+              </div>`;
+              }).join('')}
 
-              <div class="v2-actions" style="align-items:center">
-                <select class="route-model-select" data-route-select="${r.id}" style="min-height:38px;border-radius:9px;padding:6px 10px;background:rgba(12,11,43,.5);color:#fff;border:1px solid rgba(255,255,255,.22)">
+              <div class="v2-actions v2-actions-center">
+                <select class="route-model-select v2-route-select" data-route-select="${r.id}">
                   ${activeModels.map(m => `<option value="${e(m.model_id)}" ${m.model_id===(r.selected_model_id||r.recommended_model_id)?'selected':''}>${e(m.name)} (${e(m.model_id)})</option>`).join('')}
                 </select>
                 <button class="btn primary" data-v2="approve-route" data-route="${r.id}">${isPending ? '确认并执行推理' : '改选并重新推理'}</button>
@@ -490,7 +501,7 @@
             <p class="v2-muted">适用作物：<strong>${e(crops.map(cropName).join('、') || '通用')}</strong> · 高发月份：${e(months.join(',') || '全年')}</p>
             <p class="v2-muted">气候先验：${e(climate.desc || (climate.temp_range ? `${climate.temp_range[0]}–${climate.temp_range[1]}℃` : '全气候'))} · 严重度方式：<code>${e(m.severity_mode)}</code></p>
             ${metrics.test_top1 ? `<p class="v2-muted">历史独立测试 Top-1：<strong>${(metrics.test_top1*100).toFixed(1)}%</strong> · 宏F1：<strong>${(metrics.test_macro_f1*100).toFixed(1)}%</strong> · 耗时 ${metrics.mean_inference_ms} ms</p>` : `<p class="v2-muted">运行时：<code>${e(m.runtime)}</code> · 版本 ${e(m.version)}</p>`}
-            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">${labels.map(l => `<span class="badge">${e(l)}</span>`).join('')}</div>
+            <div class="v2-badges-wrap">${labels.map(l => `<span class="badge">${e(l)}</span>`).join('')}</div>
             <div class="v2-actions">
               <button class="btn ${m.enabled ? '' : 'primary'}" data-v2="toggle-model" data-model="${e(m.model_id)}" data-enabled="${!m.enabled}">${m.enabled ? '停用模型' : '启用模型'}</button>
               ${m.enabled ? `<button class="btn" data-v2="test-model" data-model="${e(m.model_id)}" data-name="${e(m.name)}">传图试跑</button>` : ''}
@@ -516,9 +527,10 @@
           <label>监测对象<select name="target_type"><option value="pest">虫害 (pest)</option><option value="disease">病害 (disease)</option><option value="weed">杂草 (weed)</option></select></label>
           <label>适用作物 (逗号分隔)<input name="applicable_crops" value="wheat" placeholder="wheat,corn,rice"></label>
           <label>高发月份 (逗号分隔)<input name="applicable_months" value="4,5,6,7,8" placeholder="4,5,6"></label>
-          <label style="grid-column:1/-1">识别标签 (逗号分隔)<input name="labels" required value="蚜虫,玉米螟,健康" placeholder="蚜虫,健康"></label>
-          <label style="grid-column:1/-1">可选上传 YOLO 权重 (.pt)<input name="weights" type="file" accept=".pt"><small class="v2-muted">留空则以启发式病斑/目标插件模式立即可用，后续可随时替换 .pt 权重。</small></label>
-          <div class="form-actions" style="grid-column:1/-1">
+          <label class="v2-full">识别标签 (逗号分隔)<input name="labels" required value="蚜虫,玉米螟,健康" placeholder="蚜虫,健康"></label>
+          <label class="v2-full">可选上传模型权重 (.onnx 推荐 / .pt)<input name="weights" type="file" accept=".onnx,.pt"><small class="v2-muted">留空则以启发式病斑/目标插件模式立即可用；支持最大 100MB 的安全 .onnx 或可信 .pt 权重。</small></label>
+          <label class="v2-full v2-check-row"><input name="trust_pt" type="checkbox" value="true"> 上传 .pt 时确认来源完全可信（.pt 含 Pickle 序列化，生产环境推荐优先使用 .onnx）</label>
+          <div class="form-actions v2-full">
             <button type="button" class="btn" data-action="close-dialog">取消</button>
             <button type="submit" class="btn primary">立即注册并启用</button>
           </div>
@@ -540,10 +552,10 @@
     openDialog(dialogHead(`在线试跑：${modelName}`) + `
       <div class="dialog-body compact">
         <form id="test-model-form" class="v2-form">
-          <label style="grid-column:1/-1">选择田间测试图片<input name="file" type="file" required accept=".jpg,.jpeg,.png,.webp"></label>
+          <label class="v2-full">选择田间测试图片<input name="file" type="file" required accept=".jpg,.jpeg,.png,.webp"></label>
           <button type="submit" class="btn primary">运行推理与严重度评估</button>
         </form>
-        <div id="test-model-out" style="margin-top:14px"></div>
+        <div id="test-model-out" class="v2-mt-md"></div>
       </div>`);
     $('#test-model-form')?.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -583,7 +595,7 @@
           <div><div class="v2-kicker">STEP 1 · SEVERITY GRADING (DI)</div><h3>区域病虫害严重度分级报告（批次综合 DI）</h3></div>
           <span class="v2-muted">公式：DI = Σ(各级样本数 × 级值) / (总样本 × 4) × 100</span>
         </div>
-        <div style="overflow-x:auto">
+        <div class="v2-scroll-x">
           <table class="v2-table">
             <thead><tr><th>报告 / 任务</th><th>监测区域</th><th>主导病虫害</th><th>病斑面积比 / 检出数</th><th>病情指数 DI</th><th>综合等级</th><th>操作</th></tr></thead>
             <tbody>
@@ -615,14 +627,14 @@
             const basis = pr.decision_basis || {};
             const notes = basis.notes || [];
             const hasDisp = dispenses.some(d => d.prescription_id === pr.id);
-            return `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
-              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+            return `<div class="v2-subcard">
+              <div class="v2-row-between">
                 <strong>处方 #${pr.id} · ${e(pr.pesticide_name)}</strong>
                 <span class="v2-grade-pill ${pr.approval_status==='approved'?'excellent':'warn'}">${pr.approval_status==='approved'?'已签发':'待人工审核'}</span>
               </div>
-              <p class="v2-muted" style="margin:6px 0">${e(pr.zone_name)} · ${e(pr.primary_target)} (${pr.severity_level}级) · 机理 ${e(pr.moa_group)}</p>
-              <p style="font-size:13px"><strong>配比方案：</strong>母液 <strong>${pr.concentrate_ml} mL</strong> + 兑水 <strong>${pr.water_liters} L</strong>（稀释 ${e(pr.dilution_ratio)}，总药液 ${pr.total_liquid_liters} L / ${pr.area_mu} 亩）</p>
-              <ul class="v2-muted" style="margin:6px 0 0 18px;font-size:12px">${notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
+              <p class="v2-muted v2-rx-line">${e(pr.zone_name)} · ${e(pr.primary_target)} (${pr.severity_level}级) · 机理 ${e(pr.moa_group)}</p>
+              <p class="v2-rx-formula"><strong>配比方案：</strong>母液 <strong>${pr.concentrate_ml} mL</strong> + 兑水 <strong>${pr.water_liters} L</strong>（稀释 ${e(pr.dilution_ratio)}，总药液 ${pr.total_liquid_liters} L / ${pr.area_mu} 亩）</p>
+              <ul class="v2-muted v2-notes-list">${notes.map(n => `<li>${e(n)}</li>`).join('')}</ul>
               <div class="v2-actions">
                 ${pr.approval_status!=='approved' ? `<button class="btn primary" data-v2="approve-rx" data-rx="${pr.id}">农技审核签发处方</button>` : !hasDisp ? `<button class="btn primary" data-v2="start-dispense" data-rx="${pr.id}">下发自动配药机器人</button>` : '<span class="v2-muted">已下发至自动配药平台</span>'}
               </div>
@@ -637,12 +649,12 @@
           </div>
           ${dispenses.length ? dispenses.map(o => {
             const hasSpray = sprays.some(sp => sp.dispense_order_id === o.id);
-            return `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
-              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+            return `<div class="v2-subcard">
+              <div class="v2-row-between">
                 <strong>配药单 #${o.id} · ${e(o.pesticide_name)}</strong>
                 <span class="v2-grade-pill ${o.state==='ready'?'excellent':'good'}">${e(dispenseLabels[o.state] || o.state)} (${o.progress_pct}%)</span>
               </div>
-              <div class="v2-bar-track"><div class="v2-bar-fill ${o.state==='ready'?'good':''}" style="width:${o.progress_pct}%"></div></div>
+              <progress class="v2-meter ${o.state==='ready'?'good':''}" value="${Number(o.progress_pct)||0}" max="100"></progress>
               <p class="v2-muted">${e(o.zone_name)} · 目标母液 ${o.actual_concentrate_ml} mL · 兑水 ${o.actual_water_liters} L · 适配器 <code>${e(o.adapter_type)}</code></p>
               <div class="v2-actions">
                 ${o.state!=='ready' ? `<button class="btn primary" data-v2="advance-dispense" data-order="${o.id}" data-complete="true">一键完成混匀就绪</button><button class="btn" data-v2="advance-dispense" data-order="${o.id}" data-complete="false">推进下一步</button>` : !hasSpray ? `<button class="btn primary" data-v2="dispatch-spray" data-order="${o.id}">执行适喷校验并起飞喷洒</button>` : '<span class="v2-muted">已装药并转入无人喷洒平台</span>'}
@@ -659,12 +671,12 @@
             <div><div class="v2-kicker">STEP 4 · AUTONOMOUS SPRAYING</div><h3>自动值守无人机喷洒作业</h3></div>
             <span class="v2-muted">${sprays.length} 条</span>
           </div>
-          ${sprays.length ? sprays.map(sp => `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          ${sprays.length ? sprays.map(sp => `<div class="v2-subcard">
+            <div class="v2-row-between">
               <strong>喷洒单 #${sp.id} · ${e(sp.zone_name)}</strong>
               <span class="v2-grade-pill ${sp.state==='completed'?'excellent':'good'}">${e(sprayLabels[sp.state] || sp.state)} (${sp.progress_pct}%)</span>
             </div>
-            <div class="v2-bar-track"><div class="v2-bar-fill ${sp.state==='completed'?'good':''}" style="width:${sp.progress_pct}%"></div></div>
+            <progress class="v2-meter ${sp.state==='completed'?'good':''}" value="${Number(sp.progress_pct)||0}" max="100"></progress>
             <p class="v2-muted">药剂：${e(sp.pesticide_name)} · 起飞适喷校验：<strong>${e(sp.preflight_grade || '-')}级 (${sp.preflight_score || '-'}分)</strong> · 已喷 ${sp.sprayed_area_mu}/${sp.area_mu} 亩</p>
             <div class="v2-actions">
               ${sp.state!=='completed' ? `<button class="btn primary" data-v2="advance-spray" data-spray="${sp.id}" data-complete="true">完成喷洒并自动建 24h 复检</button><button class="btn" data-v2="advance-spray" data-spray="${sp.id}" data-complete="false">推进进度</button>` : '<span class="v2-muted">作业完成 · 已自动生成 T+24h 药效复检计划</span>'}
@@ -677,8 +689,8 @@
             <div><div class="v2-kicker">STEP 5 · 24H RECHECK CLOSED LOOP</div><h3>24 小时后药效复检调度</h3></div>
             <span class="v2-muted">${followups.length} 条</span>
           </div>
-          ${followups.length ? followups.map(f => `<div style="padding:14px;border-radius:12px;background:rgba(12,11,43,.34);border:1px solid rgba(255,255,255,.1);margin-bottom:12px">
-            <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          ${followups.length ? followups.map(f => `<div class="v2-subcard">
+            <div class="v2-row-between">
               <strong>复检 #${f.id} · ${e(f.zone_name)}</strong>
               <span class="v2-grade-pill ${f.status==='evaluated'?'excellent':f.status==='dispatched'?'good':'warn'}">${e({scheduled:'等待 24h 窗口',waiting_weather:'待适飞气象',dispatched:'复飞任务已派发',evaluated:'闭环评估完成'}[f.status] || f.status)}</span>
             </div>
@@ -698,7 +710,7 @@
         <div class="v2-card-head">
           <div><div class="v2-kicker">STEP 6 · DATA FEEDBACK LEDGER</div><h3>药效评估结果与药剂库历史防效反哺</h3></div>
         </div>
-        <div style="overflow-x:auto;margin-bottom:16px">
+        <div class="v2-scroll-x-gap">
           <table class="v2-table">
             <thead><tr><th>评估时间</th><th>区域 / 病害</th><th>使用药剂</th><th>施药前 DI</th><th>24h 复检 DI</th><th>病情减退率</th><th>防治评级</th><th>闭环动作</th></tr></thead>
             <tbody>
@@ -716,8 +728,8 @@
           </table>
         </div>
         <details>
-          <summary class="v2-muted" style="cursor:pointer">查看农药知识库与实时闭环实测防效权重（${pesticides.length} 种药剂）</summary>
-          <table class="v2-table" style="margin-top:10px">
+          <summary class="v2-muted v2-summary-toggle">查看农药知识库与实时闭环实测防效权重（${pesticides.length} 种药剂）</summary>
+          <table class="v2-table v2-table-mt">
             <thead><tr><th>药剂名称</th><th>作用机理 (MOA)</th><th>适用病虫害</th><th>基准防效</th><th>闭环实测防效</th><th>样本数</th></tr></thead>
             <tbody>
               ${pesticides.map(p => `<tr>
@@ -764,20 +776,24 @@
     const sevCls = sevColors[lv] || 'good';
     const cands = Array.isArray(res.disease_candidates) ? res.disease_candidates.slice(0, 3) : [];
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <div class="cam-res-head">
         <div>
           <div class="v2-kicker">REAL-TIME INFERENCE</div>
-          <strong style="font-size:19px;color:#fff">${e(res.primary_label || '未知')}</strong>
+          <strong class="cam-res-title">${e(res.primary_label || '未知')}</strong>
         </div>
         <span class="v2-grade-pill ${sevCls}">${lv}级 · ${e(res.grade_label || '健康')}</span>
       </div>
-      <div class="v2-muted" style="font-size:12px">
+      <div class="v2-muted cam-res-meta">
         病斑占比 <strong>${(Number(res.lesion_area_ratio || 0) * 100).toFixed(1)}%</strong> · 检出区域 <strong>${res.detection_count || 0}</strong> 处 · 推理耗时 <strong>${res.inference_ms || '-'} ms</strong>
       </div>
-      <div>
-        ${cands.map(c => `<div style="margin-top:6px"><div style="display:flex;justify-content:space-between;font-size:12px"><span>${e(c.label)}</span><span>${(Number(c.confidence || 0) * 100).toFixed(1)}%</span></div><div class="v2-bar-track"><div class="v2-bar-fill ${c.label===res.primary_label?'good':''}" style="width:${Math.min(100, Math.round(Number(c.confidence||0)*100))}%"></div></div></div>`).join('')}
+      <div class="cam-cand-list">
+        ${cands.map(c => {
+          const pct = Math.min(100, Math.max(0, Math.round(Number(c.confidence || 0) * 100)));
+          const isTop = c.label === res.primary_label;
+          return `<div class="cam-cand-item"><div class="cam-cand-row"><span>${e(c.label)}</span><span>${(Number(c.confidence || 0) * 100).toFixed(1)}%</span></div><progress class="cam-cand-meter ${isTop ? 'is-primary' : ''}" value="${pct}" max="100"></progress></div>`;
+        }).join('')}
       </div>
-      <div class="v2-muted" style="font-size:11.5px">模型：<code>${e(res.model_id || st.model_id)}</code> · 更新于 ${e(when(res.analyzed_at))}</div>
+      <div class="v2-muted cam-res-foot">模型：<code>${e(res.model_id || st.model_id)}</code> · 更新于 ${e(when(res.analyzed_at))}</div>
     `;
   }
 
@@ -791,10 +807,10 @@
       const r = st.latest_result;
       if (st.running && r && !r.error) {
         const lv = Number(r.severity_level ?? 0);
-        hud.style.display = 'grid';
+        hud.classList.remove('is-hidden');
         hud.innerHTML = `<span class="v2-kicker">实时识别 HUD</span><strong>${e(r.primary_label)} · ${(Number(r.disease_confidence||0)*100).toFixed(0)}%</strong><span class="v2-grade-pill ${sevColors[lv]||'good'}">${lv}级 ${e(r.grade_label)} · 占比 ${(Number(r.lesion_area_ratio||0)*100).toFixed(1)}%</span>`;
       } else {
-        hud.style.display = 'none';
+        hud.classList.add('is-hidden');
       }
     }
     if (box) box.innerHTML = renderCamResultHtml(st);
@@ -818,11 +834,11 @@
               <h3>外接摄像头待接入</h3>
               <p>选择右侧识别到的 USB 外接摄像头（或内置演示源），点击下方「启动实时图传」即可流畅观看 25–30 FPS 画面并同步叠加 AI 病害识别。</p>
             </div>
-            <div id="live-cam-hud" class="cam-hud-badge" style="display:none"></div>
+            <div id="live-cam-hud" class="cam-hud-badge is-hidden"></div>
             <span id="live-cam-fps" class="cam-hud-fps">未连接视频源</span>
           </div>
           <div class="cam-toolbar">
-            <div style="display:flex;flex-wrap:wrap;gap:8px">
+            <div class="cam-btn-group">
               <button class="btn primary" type="button" id="cam-start-btn">启动实时图传</button>
               <button class="btn danger" type="button" id="cam-stop-btn" disabled>停止图传</button>
               <button class="btn blue" type="button" id="cam-snap-btn" disabled>抓拍入库并进入闭环</button>
@@ -833,20 +849,20 @@
               <label><input type="checkbox" id="cam-overlay-toggle" checked> 画面叠加病斑框</label>
             </div>
           </div>
-          <p id="live-cam-task-info" class="v2-muted" style="margin-top:10px">点击「抓拍入库并进入闭环」自动创建航拍任务并触发 Agent 路由与 DI 分级。</p>
+          <p id="live-cam-task-info" class="v2-muted cam-task-info">点击「抓拍入库并进入闭环」自动创建航拍任务并触发 Agent 路由与 DI 分级。</p>
         </section>
 
-        <div class="v2-page" style="gap:14px">
+        <div class="cam-side-col">
           <section class="v2-card">
             <div class="v2-card-head">
               <h3>摄像头与图传参数</h3>
               <button class="btn" type="button" id="cam-probe-btn">重新扫描设备</button>
             </div>
-            <form id="cam-config-form" class="v2-form" style="margin-top:0">
-              <label style="grid-column:1/-1">选择摄像头 / 视频源
+            <form id="cam-config-form" class="v2-form cam-config-form">
+              <label class="cam-field-full">选择摄像头 / 视频源
                 <select name="source" id="cam-source-select"><option value="0">正在扫描摄像头…</option></select>
               </label>
-              <label style="grid-column:1/-1">或手动输入 RTSP / 本地视频路径（可选）
+              <label class="cam-field-full">或手动输入 RTSP / 本地视频路径（可选）
                 <input name="custom_source" placeholder="留空则使用上方下拉选择，如 rtsp://192.168.1.10/live">
               </label>
               <label>Windows 采集后端
@@ -855,13 +871,13 @@
               <label>画面分辨率
                 <select name="resolution"><option value="960x540">960×540 (流畅推荐)</option><option value="1280x720">1280×720 (高清)</option><option value="640x480">640×480 (极速)</option></select>
               </label>
-              <label style="grid-column:1/-1">关联监测区域（抓拍自动归属）
+              <label class="cam-field-full">关联监测区域（抓拍自动归属）
                 <select name="zone_id" id="cam-zone-select">${zoneOptions(zones[0]?.id || 'zone_1')}</select>
               </label>
-              <label>实时识别模型（热切换）
+              <label class="cam-field-full">实时识别模型（热切换）
                 <select name="model_id" id="cam-model-select"><option value="wheat_disease_v2">正在读取注册表…</option></select>
               </label>
-              <label>识别频率
+              <label class="cam-field-full">识别频率
                 <select name="infer_interval"><option value="0.4">极快 (0.4s)</option><option value="0.6" selected>均衡 (0.6s)</option><option value="1.0">节能 (1.0s)</option><option value="2.0">低频 (2.0s)</option></select>
               </label>
             </form>
