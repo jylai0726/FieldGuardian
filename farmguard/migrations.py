@@ -146,12 +146,62 @@ def _m005_backup_records(db) -> None:
     db.execute("CREATE INDEX IF NOT EXISTS idx_backups_created ON backup_records(created_at DESC)")
 
 
+def _m006_agent_sessions_and_actions(db) -> None:
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_sessions (
+             id TEXT PRIMARY KEY,
+             username TEXT NOT NULL,
+             title TEXT NOT NULL,
+             context_json TEXT NOT NULL DEFAULT '{}',
+             created_at TEXT NOT NULL,
+             updated_at TEXT NOT NULL
+           )"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_agent_sessions_user ON agent_sessions(username, updated_at DESC)")
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_messages (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             session_id TEXT NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+             role TEXT NOT NULL,
+             content TEXT NOT NULL,
+             engine_mode TEXT NOT NULL DEFAULT 'deterministic_offline',
+             trace_json TEXT NOT NULL DEFAULT '[]',
+             action_ids_json TEXT NOT NULL DEFAULT '[]',
+             attachment_name TEXT,
+             latency_ms REAL NOT NULL DEFAULT 0.0,
+             created_at TEXT NOT NULL
+           )"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_agent_messages_session ON agent_messages(session_id, id ASC)")
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_pending_actions (
+             id TEXT PRIMARY KEY,
+             session_id TEXT NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+             tool_name TEXT NOT NULL,
+             title TEXT NOT NULL,
+             summary TEXT NOT NULL,
+             args_json TEXT NOT NULL DEFAULT '{}',
+             preview_json TEXT NOT NULL DEFAULT '{}',
+             safety_notes_json TEXT NOT NULL DEFAULT '[]',
+             blocked_by_safety INTEGER NOT NULL DEFAULT 0,
+             status TEXT NOT NULL DEFAULT 'pending',
+             created_by TEXT NOT NULL,
+             decided_by TEXT,
+             result_json TEXT,
+             created_at TEXT NOT NULL,
+             decided_at TEXT
+           )"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_agent_actions_session ON agent_pending_actions(session_id, created_at DESC)")
+
+
 MIGRATIONS: list[tuple[int, str, Callable]] = [
     (1, "V001_legacy_core_columns", _m001_legacy_core_columns),
     (2, "V002_v2_closed_loop_columns", _m002_v2_closed_loop_columns),
     (3, "V003_rbac_users_and_lockout", _m003_rbac_users_and_lockout),
     (4, "V004_immutable_audit_logs", _m004_audit_logs),
     (5, "V005_sqlite_backup_records", _m005_backup_records),
+    (6, "V006_agent_sessions_and_actions", _m006_agent_sessions_and_actions),
 ]
 
 

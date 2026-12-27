@@ -28,6 +28,7 @@ _ADMIN_ONLY_WRITE_PATTERNS = (
     re.compile(r"^/api/crops$"),
     re.compile(r"^/api/registry/models(?:/scan)?$"),
     re.compile(r"^/api/registry/models/[^/]+$"),
+    re.compile(r"^/api/agent/llm-config(?:/test)?$"),
 )
 
 _AGRONOMIST_WRITE_PATTERNS = (
@@ -72,6 +73,10 @@ def check_rbac_access(role: str, method: str, path: str) -> tuple[bool, str | No
 
     # Self-service auth actions allowed for every authenticated user
     if path in ("/api/auth/logout", "/api/auth/password", "/api/auth/me"):
+        return True, None
+
+    # Agent chat & session management allowed for all roles (actual DB writes are strictly checked at HITL confirm time)
+    if path in ("/api/agent/chat", "/api/agent/sessions") or re.match(r"^/api/agent/actions/[^/]+/(?:confirm|reject)$", path):
         return True, None
 
     # Read-level restrictions for sensitive governance routes

@@ -20,9 +20,13 @@
   <script defer src="/static/drone-return.js?v=20261208-v2"></script>
   <link rel="stylesheet" href="/static/model-insights.css?v=20261127-readability-v1">
   <link rel="stylesheet" href="/static/desktop.css?v=20261208-v2.3.1">
+  <link rel="stylesheet" href="/static/linear-theme.css?v=20261227-linear-v1">
+  <link rel="stylesheet" href="/static/agent.css?v=20261227-agent-v1">
+  <script defer src="/static/theme-toggle.js?v=20261227-linear-v1"></script>
   <script defer src="/static/vendor/echarts.min.js?v=5.6.0"></script>
   <script defer src="/static/model-insights.js?v=20261127-readability-v1"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
+  <script defer src="/static/agent.js?v=20261227-agent-v1"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -30,6 +34,8 @@
     <button id="menu-toggle" class="icon-button mobile-menu" aria-label="展开导航" aria-expanded="false"></button>
     <a href="#showcase" class="brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><span class="brand-icon" id="brand-icon"></span><strong>农田卫士</strong><span class="brand-divider"></span><span class="brand-sub">河南农田监测工作台</span></a>
     <form id="global-search" class="global-search"><span id="search-icon"></span><input aria-label="搜索照片或任务" placeholder="搜索照片、任务名称…"><kbd>↵</kbd></form>
+    <button id="agent-toggle" class="topbar-agent-btn" type="button" title="打开 AI 农艺副驾驶 (Ctrl+J)"><span class="topbar-agent-dot"></span><span class="topbar-agent-label">AI 副驾驶</span></button>
+    <button id="theme-toggle" class="icon-button" type="button" aria-label="切换深浅主题" aria-pressed="false" title="切换为强光投影浅色主题"></button>
     <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏"></button>
     <button id="header-notifications" class="icon-button" aria-label="查看站内通知"></button>
     <span class="topbar-divider"></span><span class="avatar">{{ username[0] }}</span><span class="account-name">账号 {{ username }}</span><span class="role-badge">{{ role_label }}</span>
@@ -44,7 +50,7 @@
     <div class="content-shell">
       <div class="contextbar"><div class="breadcrumb"><span>工作空间</span><span>/</span><strong id="breadcrumb-current">监测总览</strong></div><span id="system-date"></span></div>
       <main id="main" tabindex="-1"><div class="loading">正在读取本地工作台…</div></main>
-      <footer class="footer"><span>农田卫士 <span class="muted">/ v2.4 统一双端企业版</span></span><span>多区天气感知 · ML适飞 · 插件路由 · 智能配药与24h闭环 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
+      <footer class="footer"><span>农田卫士 <span class="muted">/ v4.1 AI 副驾驶与双端企业版</span></span><span>Linear 双主题 · AI 农艺副驾驶 · ONNX 轻量推理 · ML适飞与全闭环 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
     </div>
   </div>
   <dialog id="dialog"><div id="dialog-content"></div></dialog>

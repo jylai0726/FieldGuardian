@@ -42,6 +42,8 @@ jobs:
           node --check static/workflow.js
           node --check static/workflow-scene.js
           node --check static/legacy-scene.js
+          node --check static/theme-toggle.js
+          node --check static/agent.js
 
       - name: Run full Pytest suite with coverage
         run: pytest -q --cov=farmguard --cov-report=term-missing

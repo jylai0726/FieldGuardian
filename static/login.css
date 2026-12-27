@@ -4,4 +4,43 @@
 @media(max-width:720px){body{background-position:37% center}body:before{background:linear-gradient(0deg,#06180eaa,rgba(7,24,15,.12) 85%)}.login-header{padding:24px}.login-brand strong{font-size:19px}.login-brand img{width:30px;height:30px}.local-mode{font-size:9px;padding:4px 9px}.login-layout{min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:108px 22px 75px;gap:25px}.landscape-copy{align-self:center;text-align:center;margin:0}.eyebrow{font-size:8px;margin-bottom:9px;letter-spacing:2.5px}.landscape-copy h1{font-size:25px;line-height:1.5;margin:0;letter-spacing:2px}.landscape-copy h1 br{display:none}.landscape-description,.landscape-rule,.landscape-caption{display:none}.login-card{width:100%;max-width:385px;padding:29px 27px 24px;border-radius:10px}.login-card h2{font-size:26px}.card-eyebrow{margin-bottom:9px}.login-intro{margin-bottom:24px;font-size:11px}.login-footer{font-size:9px;left:24px;right:24px;bottom:20px}.login-footer>span:last-child{display:none}}
 @media(max-height:680px){.login-header{padding-top:20px}.login-layout{padding-top:95px;padding-bottom:70px}.login-footer{position:static;padding:0 24px 20px}.landscape-copy{margin-bottom:0}}
 
-:root{color-scheme:dark;color:#f8fafc}body{background:#1e1b4b;background-image:radial-gradient(ellipse at 18% 25%,rgba(139,92,246,.32),transparent 55%),radial-gradient(ellipse at 85% 75%,rgba(236,72,153,.18),transparent 45%)}body:before{background:linear-gradient(115deg,rgba(6,182,212,.05),transparent 60%)}.login-card{background:rgba(255,255,255,.10);border-color:rgba(255,255,255,.22);box-shadow:0 28px 90px rgba(6,5,31,.4);border-radius:24px;backdrop-filter:blur(20px)}.card-eyebrow,.eyebrow{color:#c4b5fd}.card-eyebrow>span{background:#22d3ee}.login-card h2{color:#f8fafc}.login-intro,.session-note{color:#b8b8d5}.login-card label{color:#dedcf0}.input-shell{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#b8b8d5;border-radius:12px}.input-shell input{color:#f8fafc}.input-shell input::placeholder{color:#aaa9ca}.input-shell:focus-within{border-color:#a78bfa;outline-color:rgba(167,139,250,.24)}.password-shell button{border-color:rgba(255,255,255,.2);color:#c4b5fd}.login-submit{background:linear-gradient(90deg,#8b5cf6,#ec4899,#8b5cf6);background-size:200% auto;border-color:transparent;color:#fff;box-shadow:0 8px 25px rgba(139,92,246,.3);border-radius:12px;transition:background-position .5s ease-out,box-shadow .5s ease-out}.login-submit:hover{background-position:right center;box-shadow:0 14px 30px rgba(236,72,153,.3)}.card-footer{border-color:rgba(255,255,255,.15);color:#aaa9ca}.landscape-copy h1{color:#f8fafc}.landscape-rule{background:linear-gradient(90deg,#8b5cf6,#ec4899)}.landscape-description{color:#d3d0e9}.landscape-caption{color:#aaa9ca}.login-brand img{filter:none}.local-mode{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08)}.local-mode>span{background:#22d3ee}.login-error{background:rgba(244,114,182,.16);border-color:rgba(244,114,182,.5);color:#fda4af}button:focus-visible,a:focus-visible{outline-color:#c4b5fd}.input-shell input:-webkit-autofill{-webkit-text-fill-color:#f8fafc;-webkit-box-shadow:0 0 0 1000px #302a5a inset}@media(prefers-reduced-motion:reduce){.login-submit{transition:none}}
+:root,:root[data-theme="dark"]{color-scheme:dark;color:#f1f5f3}
+:root[data-theme="dark"] body,body{background:#0a0c0e url("assets/login-farmland.webp") center center/cover no-repeat;background-attachment:fixed}
+:root[data-theme="dark"] body:before,body:before{background:linear-gradient(110deg,rgba(8,12,11,.84) 0%,rgba(10,14,13,.70) 52%,rgba(10,12,14,.92) 100%)}
+:root[data-theme="dark"] .login-card,.login-card{background:rgba(15,18,21,.90);border:1px solid rgba(255,255,255,.12);box-shadow:0 24px 80px rgba(0,0,0,.55);border-radius:14px;backdrop-filter:blur(16px)}
+:root[data-theme="dark"] .card-eyebrow,.card-eyebrow,.eyebrow{color:#34d399}
+:root[data-theme="dark"] .card-eyebrow>span,.card-eyebrow>span{background:#10b981}
+:root[data-theme="dark"] .login-card h2,.login-card h2{color:#f1f5f3}
+:root[data-theme="dark"] .login-intro,:root[data-theme="dark"] .session-note,.login-intro,.session-note{color:#9aa3a0}
+:root[data-theme="dark"] .login-card label,.login-card label{color:#d1dbd6}
+:root[data-theme="dark"] .input-shell,.input-shell{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);color:#9aa3a0;border-radius:8px}
+:root[data-theme="dark"] .input-shell input,.input-shell input{color:#f1f5f3}
+:root[data-theme="dark"] .input-shell input::placeholder,.input-shell input::placeholder{color:#7c8883}
+:root[data-theme="dark"] .input-shell:focus-within,.input-shell:focus-within{border-color:#10b981;outline-color:rgba(16,185,129,.20)}
+:root[data-theme="dark"] .password-shell button,.password-shell button{border-color:rgba(255,255,255,.12);color:#34d399}
+:root[data-theme="dark"] .login-submit,.login-submit{background:linear-gradient(135deg,#10b981,#059669);border-color:transparent;color:#fff;box-shadow:0 6px 20px rgba(16,185,129,.25);border-radius:8px;transition:opacity .15s ease}
+:root[data-theme="dark"] .login-submit:hover,.login-submit:hover{opacity:.92;background:linear-gradient(135deg,#10b981,#059669)}
+:root[data-theme="dark"] .card-footer,.card-footer{border-color:rgba(255,255,255,.08);color:#8b9892}
+:root[data-theme="dark"] .landscape-copy h1,.landscape-copy h1{color:#f1f5f3}
+:root[data-theme="dark"] .landscape-rule,.landscape-rule{background:linear-gradient(90deg,#10b981,#34d399)}
+:root[data-theme="dark"] .landscape-description,.landscape-description{color:#cbd5d0}
+:root[data-theme="dark"] .landscape-caption,.landscape-caption{color:#9aa3a0}
+:root[data-theme="dark"] .local-mode,.local-mode{border-color:rgba(16,185,129,.35);background:rgba(16,185,129,.12);color:#a7f3d0}
+:root[data-theme="dark"] .local-mode>span,.local-mode>span{background:#22c55e}
+:root[data-theme="dark"] .login-error,.login-error{background:rgba(239,68,68,.12);border-color:rgba(239,68,68,.4);color:#fca5a5}
+:root[data-theme="dark"] button:focus-visible,:root[data-theme="dark"] a:focus-visible{outline-color:#10b981}
+:root[data-theme="dark"] .input-shell input:-webkit-autofill{-webkit-text-fill-color:#f1f5f3;-webkit-box-shadow:0 0 0 1000px #15191d inset}
+:root[data-theme="light"]{color-scheme:light;color:#11181c}
+:root[data-theme="light"] body:before{background:linear-gradient(90deg,rgba(9,24,14,.18) 20%,rgba(7,25,14,.20) 48%,rgba(7,24,15,.48) 100%),linear-gradient(0deg,rgba(5,21,12,.72),transparent 66%)}
+:root[data-theme="light"] .login-card{background:rgba(255,255,255,.97);border:1px solid #dce3df;box-shadow:0 16px 56px rgba(7,25,13,.22);color:#11181c}
+:root[data-theme="light"] .login-card h2{color:#11181c}
+:root[data-theme="light"] .login-card label{color:#33413c}
+:root[data-theme="light"] .login-intro,:root[data-theme="light"] .session-note{color:#5d6b65}
+:root[data-theme="light"] .input-shell{background:#f8faf9;border-color:#d2dcd6;color:#5d6b65}
+:root[data-theme="light"] .input-shell input{color:#11181c}
+:root[data-theme="light"] .password-shell button{border-color:#dce3df;color:#15803d}
+:root[data-theme="light"] .card-eyebrow{color:#15803d}
+:root[data-theme="light"] .card-footer{border-color:#e5ece8;color:#5d6b65}
+:root[data-theme="light"] .login-submit{background:#15803d;box-shadow:none}
+:root[data-theme="light"] .login-error{background:#fef2f2;border-color:#fecaca;color:#b91c1c}
+@media(prefers-reduced-motion:reduce){.login-submit{transition:none}}

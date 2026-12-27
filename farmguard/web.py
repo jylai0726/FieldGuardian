@@ -290,6 +290,8 @@ def create_app(test_config=None):
     setup(app)
     from .v2 import setup_v2
     setup_v2(app)
+    from .agent_api import setup_agent
+    setup_agent(app)
 
     @app.before_request
     def protect_writes():

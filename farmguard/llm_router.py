@@ -1,24 +1,251 @@
-"""Pluggable OpenAI-compatible / Ollama LLM Router Adapter with deterministic fallback."""
+"""Pluggable OpenAI-compatible / Ollama LLM Adapter with persistent config & deterministic fallback."""
 from __future__ import annotations
 
 import json
 import logging
 import os
+import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 logger = logging.getLogger("farmguard.llm_router")
 
+LLM_PROVIDER_PRESETS: list[dict[str, str]] = [
+    {"id": "ollama", "label": "本地 Ollama（离线局域网推荐）", "base_url": "http://127.0.0.1:11434/v1", "model": "qwen2.5:7b"},
+    {"id": "deepseek", "label": "DeepSeek API", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"},
+    {"id": "qwen", "label": "通义千问 DashScope（兼容模式）", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "model": "qwen-plus"},
+    {"id": "siliconflow", "label": "硅基流动 SiliconFlow", "base_url": "https://api.siliconflow.cn/v1", "model": "Qwen/Qwen2.5-72B-Instruct"},
+    {"id": "openai", "label": "OpenAI 兼容接口", "base_url": "https://api.openai.com/v1", "model": "gpt-4o-mini"},
+]
 
-def llm_router_status() -> dict[str, Any]:
-    base_url = (os.environ.get("FARMGUARD_LLM_BASE_URL") or "").strip().rstrip("/")
-    model = (os.environ.get("FARMGUARD_LLM_MODEL") or "qwen2.5:7b").strip()
-    return {
-        "configured": bool(base_url),
-        "base_url": base_url or None,
-        "model": model if base_url else None,
+
+def _default_runtime_dir() -> Path:
+    return Path(__file__).resolve().parents[1] / "runtime"
+
+
+def llm_config_path(runtime_dir: str | Path | None = None) -> Path:
+    base = Path(runtime_dir) if runtime_dir else _default_runtime_dir()
+    base.mkdir(parents=True, exist_ok=True)
+    return base / "llm_config.json"
+
+
+def _mask_key(key: str) -> str:
+    if not key:
+        return ""
+    if len(key) <= 8:
+        return "****"
+    return f"{key[:4]}****{key[-4:]}"
+
+
+def load_llm_config(runtime_dir: str | Path | None = None, *, include_secret: bool = False) -> dict[str, Any]:
+    """Load effective LLM configuration: persisted llm_config.json overridden by explicit env vars."""
+    file_cfg: dict[str, Any] = {}
+    path = llm_config_path(runtime_dir)
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(raw, dict):
+                file_cfg = raw
+        except Exception:
+            file_cfg = {}
+
+    env_base = (os.environ.get("FARMGUARD_LLM_BASE_URL") or "").strip().rstrip("/")
+    env_key = (os.environ.get("FARMGUARD_LLM_API_KEY") or "").strip()
+    env_model = (os.environ.get("FARMGUARD_LLM_MODEL") or "").strip()
+
+    enabled = bool(file_cfg.get("enabled", True))
+    if env_base:
+        base_url = env_base
+        api_key = env_key or str(file_cfg.get("api_key") or "ollama")
+        model = env_model or str(file_cfg.get("model") or "qwen2.5:7b")
+        source = "env"
+        enabled = True
+    else:
+        base_url = str(file_cfg.get("base_url") or "").strip().rstrip("/")
+        api_key = str(file_cfg.get("api_key") or "").strip()
+        model = str(file_cfg.get("model") or "qwen2.5:7b").strip()
+        source = "file" if base_url else "offline"
+
+    timeout_sec = max(3.0, min(60.0, float(file_cfg.get("timeout_sec", 20.0) or 20.0)))
+    temperature = max(0.0, min(1.0, float(file_cfg.get("temperature", 0.2) or 0.2)))
+    configured = bool(enabled and base_url)
+
+    out: dict[str, Any] = {
+        "enabled": enabled,
+        "configured": configured,
+        "source": source,
+        "base_url": base_url,
+        "model": model if configured else (model or "qwen2.5:7b"),
+        "timeout_sec": timeout_sec,
+        "temperature": temperature,
+        "has_api_key": bool(api_key),
+        "api_key_masked": _mask_key(api_key),
+        "presets": LLM_PROVIDER_PRESETS,
     }
+    if include_secret:
+        out["api_key"] = api_key or "ollama"
+    return out
+
+
+def save_llm_config(runtime_dir: str | Path | None, payload: dict[str, Any]) -> dict[str, Any]:
+    """Validate and save LLM configuration to runtime/llm_config.json."""
+    existing = load_llm_config(runtime_dir, include_secret=True)
+    base_url = str(payload.get("base_url", existing.get("base_url") or "")).strip().rstrip("/")
+    if base_url:
+        parsed = urlparse(base_url)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise ValueError("LLM Base URL 必须为合法的 http:// 或 https:// 地址")
+
+    model = str(payload.get("model", existing.get("model") or "qwen2.5:7b")).strip()
+    if not model:
+        model = "qwen2.5:7b"
+    if len(model) > 120:
+        raise ValueError("模型名称长度不能超过 120 字符")
+
+    enabled = bool(payload.get("enabled", True))
+    timeout_sec = max(3.0, min(60.0, float(payload.get("timeout_sec", existing.get("timeout_sec", 20.0)))))
+    temperature = max(0.0, min(1.0, float(payload.get("temperature", existing.get("temperature", 0.2)))))
+
+    raw_key = payload.get("api_key")
+    if raw_key is None:
+        api_key = existing.get("api_key", "")
+    else:
+        key_str = str(raw_key).strip()
+        if "****" in key_str and existing.get("api_key"):
+            api_key = existing["api_key"]
+        else:
+            api_key = key_str
+
+    saved = {
+        "enabled": enabled,
+        "base_url": base_url,
+        "model": model,
+        "api_key": api_key,
+        "timeout_sec": timeout_sec,
+        "temperature": temperature,
+    }
+    path = llm_config_path(runtime_dir)
+    path.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+    return load_llm_config(runtime_dir, include_secret=False)
+
+
+def llm_router_status(runtime_dir: str | Path | None = None) -> dict[str, Any]:
+    cfg = load_llm_config(runtime_dir, include_secret=False)
+    return {
+        "configured": bool(cfg["configured"]),
+        "base_url": cfg["base_url"] or None,
+        "model": cfg["model"] if cfg["configured"] else None,
+        "source": cfg["source"],
+    }
+
+
+def _chat_endpoint(base_url: str) -> str:
+    b = base_url.rstrip("/")
+    return b if b.endswith("/chat/completions") else f"{b}/chat/completions"
+
+
+def call_openai_tool_chat(
+    *,
+    messages: list[dict[str, Any]],
+    tools: list[dict[str, Any]] | None = None,
+    runtime_dir: str | Path | None = None,
+    timeout: float | None = None,
+    temperature: float | None = None,
+) -> dict[str, Any] | None:
+    """Invoke OpenAI-compatible /chat/completions with optional Function Calling tools.
+
+    Returns the parsed assistant message dict (`content`, `tool_calls`, `model`) or None on failure.
+    """
+    cfg = load_llm_config(runtime_dir, include_secret=True)
+    if not cfg["configured"]:
+        return None
+    req_body: dict[str, Any] = {
+        "model": cfg["model"],
+        "temperature": cfg["temperature"] if temperature is None else temperature,
+        "messages": messages,
+    }
+    if tools:
+        req_body["tools"] = tools
+        req_body["tool_choice"] = "auto"
+
+    data = json.dumps(req_body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        _chat_endpoint(cfg["base_url"]),
+        data=data,
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {cfg['api_key']}",
+        },
+        method="POST",
+    )
+    eff_timeout = float(timeout or cfg["timeout_sec"])
+    try:
+        with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        choice = (raw.get("choices") or [{}])[0]
+        msg = choice.get("message") or {}
+        return {
+            "content": msg.get("content") or "",
+            "tool_calls": msg.get("tool_calls") or [],
+            "model": raw.get("model") or cfg["model"],
+            "usage": raw.get("usage") or {},
+        }
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, OSError) as exc:
+        logger.warning("OpenAI-compatible chat call failed (%s); falling back to offline deterministic Agent", exc)
+        return None
+
+
+def test_llm_connection(runtime_dir: str | Path | None = None, override: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Quickly test LLM connectivity with a tiny ping prompt."""
+    cfg = load_llm_config(runtime_dir, include_secret=True)
+    if override:
+        base_url = str(override.get("base_url") or cfg.get("base_url") or "").strip().rstrip("/")
+        model = str(override.get("model") or cfg.get("model") or "qwen2.5:7b").strip()
+        raw_key = override.get("api_key")
+        api_key = cfg.get("api_key", "ollama") if (raw_key is None or "****" in str(raw_key)) else str(raw_key).strip()
+    else:
+        base_url = cfg.get("base_url", "")
+        model = cfg.get("model", "qwen2.5:7b")
+        api_key = cfg.get("api_key", "ollama")
+
+    if not base_url:
+        return {"ok": False, "error": "尚未填写 LLM Base URL（当前使用零依赖离线确定性引擎）"}
+
+    start = time.perf_counter()
+    body = json.dumps(
+        {
+            "model": model,
+            "temperature": 0.0,
+            "max_tokens": 16,
+            "messages": [{"role": "user", "content": "请回复 OK"}],
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    req = urllib.request.Request(
+        _chat_endpoint(base_url),
+        data=body,
+        headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key or 'ollama'}"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=10.0) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        reply = ((raw.get("choices") or [{}])[0].get("message") or {}).get("content", "")
+        return {
+            "ok": True,
+            "model": raw.get("model") or model,
+            "latency_ms": round((time.perf_counter() - start) * 1000.0, 1),
+            "reply_preview": str(reply).strip()[:60],
+        }
+    except Exception as exc:
+        return {
+            "ok": False,
+            "latency_ms": round((time.perf_counter() - start) * 1000.0, 1),
+            "error": f"连接失败：{exc}",
+        }
 
 
 def query_llm_model_selection(
@@ -26,16 +253,18 @@ def query_llm_model_selection(
     context_summary: dict[str, Any],
     candidates: list[dict[str, Any]],
     timeout: float = 8.0,
+    runtime_dir: str | Path | None = None,
 ) -> dict[str, Any] | None:
     """Ask an OpenAI-compatible / Ollama endpoint to rank/confirm a registered model ID.
 
     Returns None gracefully if unconfigured, unreachable, or invalid so deterministic routing takes over.
     """
-    base_url = (os.environ.get("FARMGUARD_LLM_BASE_URL") or "").strip().rstrip("/")
-    if not base_url:
+    cfg = load_llm_config(runtime_dir, include_secret=True)
+    if not cfg["configured"]:
         return None
-    api_key = (os.environ.get("FARMGUARD_LLM_API_KEY") or "ollama").strip()
-    model_name = (os.environ.get("FARMGUARD_LLM_MODEL") or "qwen2.5:7b").strip()
+    base_url = cfg["base_url"]
+    api_key = cfg["api_key"] or "ollama"
+    model_name = cfg["model"]
     valid_ids = {c["model_id"] for c in candidates}
 
     system_prompt = (
@@ -72,9 +301,8 @@ def query_llm_model_selection(
         ensure_ascii=False,
     ).encode("utf-8")
 
-    endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
     req = urllib.request.Request(
-        endpoint,
+        _chat_endpoint(base_url),
         data=body,
         headers={
             "Content-Type": "application/json",
