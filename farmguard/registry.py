@@ -11,6 +11,17 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps, ImageStat
 
+from .onnx_engine import (
+    apply_temperature_scaling,
+    coerce_rgb_pil,
+    compute_ood_metrics,
+    load_onnx_manifest,
+    onnx_runtime_available,
+    predict_classify_onnx,
+    predict_detect_onnx,
+    preferred_inference_backend,
+    resolve_release_temperature,
+)
 from .severity import analyze_lesions_from_image, level_from_metrics
 
 TZ = timezone(timedelta(hours=8))
@@ -228,8 +239,70 @@ def _load_yolo_plugin(model_row):
         return yolo
 
 
-def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fallback_adapter=None):
-    """Run unified inference for any enabled registered model (classify / detect / segment / heuristic plugin)."""
+def _resolve_onnx_for_row(model_row):
+    """Resolve matching .onnx file + optional expected sha256 + idx_names for a registered model."""
+    pref = preferred_inference_backend()
+    if pref == 'pytorch' or not onnx_runtime_available():
+        return None
+    wpath_str = model_row['weights_path'] or ''
+    if not wpath_str:
+        return None
+    wpath = Path(wpath_str)
+    # Case A: Custom plugin uploaded directly as .onnx
+    if wpath.suffix.lower() == '.onnx' and wpath.is_file():
+        return {
+            'path': wpath,
+            'sha256': model_row['weights_sha256'] or None,
+            'image_size': int(model_row['image_size'] or 224),
+            'idx_names': None,
+            'temperature': 1.0,
+        }
+    # Case B: Built-in release model with sibling models/onnx/<stem>.onnx
+    onnx_dir = wpath.parent.parent / 'onnx'
+    manifest = load_onnx_manifest(onnx_dir)
+    if manifest:
+        key = wpath.stem
+        spec = manifest.get('models', {}).get(key)
+        if spec and (onnx_dir / spec['file']).is_file():
+            return {
+                'path': onnx_dir / spec['file'],
+                'sha256': spec.get('sha256'),
+                'image_size': int(spec.get('image_size', manifest.get('image_size', model_row['image_size'] or 128))),
+                'idx_names': {int(i): n for i, n in spec.get('idx_names', {}).items()},
+                'temperature': float(manifest.get('temperature') or resolve_release_temperature(wpath.parent)),
+            }
+    return None
+
+
+def warmup_registry_models(db, adapter=None) -> dict:
+    """Warm up active built-in ONNX/PyTorch vision models in the background."""
+    begin = time.perf_counter()
+    warmed = []
+    if adapter is not None and hasattr(adapter, 'warmup'):
+        w_info = adapter.warmup()
+        warmed.extend(w_info.get('models', []))
+    blank = Image.new('RGB', (128, 128), (60, 120, 60))
+    rows = db.execute("SELECT * FROM registered_models WHERE enabled=1 AND is_builtin=1").fetchall()
+    for row in rows:
+        onnx_info = _resolve_onnx_for_row(row)
+        if onnx_info is not None:
+            predict_classify_onnx(
+                onnx_info['path'], blank, onnx_info['image_size'],
+                expected_sha256=onnx_info['sha256'], temperature=onnx_info['temperature'],
+            )
+            warmed.append(row['model_id'])
+    return {
+        'done': True,
+        'models': sorted(set(warmed)),
+        'elapsed_ms': round((time.perf_counter() - begin) * 1000.0, 2),
+    }
+
+
+def predict_with_registered_model(db, model_id, image_source, crop_hint=None, fallback_adapter=None):
+    """Run unified inference for any enabled registered model (classify / detect / segment / heuristic plugin).
+
+    Accepts file path, PIL.Image, or OpenCV BGR ndarray (zero disk I/O for live streams).
+    """
     row = db.execute('SELECT * FROM registered_models WHERE model_id=? AND enabled=1', (model_id,)).fetchone()
     if not row:
         raise ValueError(f'模型 {model_id} 不存在或已停用')
@@ -243,9 +316,9 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
 
     # Fast path: if a test injected a mock MODEL_ADAPTER and this is a builtin wheat/corn/soybean model
     if fallback_adapter is not None and not hasattr(fallback_adapter, 'report') and row['is_builtin']:
-        base = fallback_adapter.predict(image_path, crop_hint)
+        base = fallback_adapter.predict(image_source, crop_hint)
         top = max(base.get('disease_candidates', []), key=lambda c: c['confidence'], default={'label': '健康', 'confidence': 0.5})
-        sev = analyze_lesions_from_image(image_path, top['label'], top['confidence'])
+        sev = analyze_lesions_from_image(image_source, top['label'], top['confidence'])
         return {
             **base,
             'model_id': model_id,
@@ -255,9 +328,7 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
             **sev,
         }
 
-    with Image.open(image_path) as original:
-        image = ImageOps.exif_transpose(original).convert('RGB')
-        image.load()
+    image = coerce_rgb_pil(image_source)
     w_img, h_img = image.size
     low_quality = min(w_img, h_img) < 96 or sum(ImageStat.Stat(image.resize((64, 64))).stddev) < 12
 
@@ -265,7 +336,7 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
     if not row['weights_path'] or row['runtime'] not in ('ultralytics_yolo', 'onnx_runtime'):
         all_labels = list(labels_map.values()) if isinstance(labels_map, dict) else list(labels_map)
         target_lbl = next((l for l in all_labels if l != '健康'), '未知异常')
-        sev = analyze_lesions_from_image(image_path, target_lbl, 0.72)
+        sev = analyze_lesions_from_image(image, target_lbl, 0.72)
         candidates = [{'label': target_lbl, 'confidence': 0.72}]
         if '健康' in all_labels:
             candidates.append({'label': '健康', 'confidence': 0.28})
@@ -280,19 +351,14 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
             'model_id': model_id,
             'model_version': f"{model_id}:{row['version']}",
             'model_family': f"Plugin-{task_type}",
+            'inference_backend': 'color_heuristic',
             'task_type': task_type,
             'target_type': row['target_type'],
             'inference_ms': round((time.perf_counter() - begin) * 1000, 2),
-            'review_reasons': ['扩展插件当前使用启发式病斑分割演示模式，建议上传训练权重 .pt 替换'],
+            'review_reasons': ['扩展插件当前使用启发式病斑分割演示模式，建议上传训练权重 .onnx/.pt 替换'],
             'image_quality': 'needs_review' if low_quality else 'unchecked',
             **sev,
         }
-
-    # Case 2: Real Ultralytics YOLO weights (classify / detect / segment)
-    with _LOCK:
-        yolo = _load_yolo_plugin(row)
-        imgsz = int(row['image_size'] or 640)
-        res = yolo.predict(image, imgsz=imgsz, device='cpu', verbose=False)[0]
 
     reasons = []
     if low_quality:
@@ -300,26 +366,168 @@ def predict_with_registered_model(db, model_id, image_path, crop_hint=None, fall
     if crop_hint and crops and crop_hint not in crops:
         reasons.append(f'所选模型适用作物({",".join(crops)})与登记作物({crop_hint})不同')
 
-    if task_type == 'classify':
-        scores = res.probs.data.cpu().tolist()
-        top_idxs = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)[:3]
+    onnx_info = _resolve_onnx_for_row(row)
+
+    # Case 2A: Native ONNX Runtime classification (zero PyTorch overhead)
+    if task_type == 'classify' and onnx_info is not None:
+        raw_arr, cal_arr = predict_classify_onnx(
+            onnx_info['path'],
+            image,
+            onnx_info['image_size'],
+            expected_sha256=onnx_info['sha256'],
+            temperature=onnx_info['temperature'],
+        )
+        idx_names = onnx_info['idx_names'] or {}
+        cal_scores = cal_arr.tolist()
+        raw_scores = raw_arr.tolist()
+        top_idxs = sorted(range(len(cal_scores)), key=lambda i: cal_scores[i], reverse=True)[:3]
         candidates = []
         for idx in top_idxs:
-            raw_name = yolo.names[idx]
+            raw_name = idx_names.get(idx, f'c{idx:02d}')
             mapped = labels_map.get(raw_name, labels_map.get(str(idx), raw_name)) if isinstance(labels_map, dict) else raw_name
-            candidates.append({'label': mapped, 'confidence': round(float(scores[idx]), 4)})
-        primary = candidates[0] if candidates else {'label': '健康', 'confidence': 0.0}
+            candidates.append({
+                'label': mapped,
+                'confidence': round(float(cal_scores[idx]), 4),
+                'raw_confidence': round(float(raw_scores[idx]), 4),
+            })
+        primary = candidates[0] if candidates else {'label': '健康', 'confidence': 0.0, 'raw_confidence': 0.0}
+        ood = compute_ood_metrics(cal_scores, review_threshold=review_threshold, is_router=False)
+        if ood['ood_reason']:
+            reasons.append(ood['ood_reason'])
         if primary['confidence'] < review_threshold:
             reasons.append('主病害分类分数低于复核阈值')
         if len(candidates) > 1 and (candidates[0]['confidence'] - candidates[1]['confidence']) < 0.10:
             reasons.append('前两类候选病害分数接近')
-        sev = analyze_lesions_from_image(image_path, primary['label'], primary['confidence'])
+        sev = analyze_lesions_from_image(image, primary['label'], primary['confidence'])
         return {
             'analysis_status': 'needs_review' if reasons else 'completed',
             'crop': primary_crop,
             'confidence': round(float(primary['confidence']), 4),
             'crop_confidence': 0.92,
             'disease_confidence': primary['confidence'],
+            'raw_confidence': primary['raw_confidence'],
+            'calibrated_confidence': primary['confidence'],
+            'temperature': onnx_info['temperature'],
+            'inference_backend': 'onnx_runtime',
+            'normalized_entropy': ood['normalized_entropy'],
+            'ood_suspected': ood['ood_suspected'],
+            'disease_candidates': candidates,
+            'primary_label': primary['label'],
+            'model_id': model_id,
+            'model_version': f"{model_id}:{row['version']}",
+            'model_family': 'YOLOv8-cls (ONNX) + 病斑分割分级',
+            'task_type': task_type,
+            'target_type': row['target_type'],
+            'inference_ms': round((time.perf_counter() - begin) * 1000, 2),
+            'review_reasons': reasons,
+            'image_quality': 'needs_review' if low_quality else 'unchecked',
+            **sev,
+        }
+
+    # Case 2B: Native ONNX Runtime detection plugin (zero PyTorch overhead)
+    if task_type == 'detect' and onnx_info is not None:
+        raw_dets = predict_detect_onnx(
+            onnx_info['path'],
+            image,
+            imgsz=onnx_info['image_size'],
+            expected_sha256=onnx_info['sha256'],
+        )
+        detections = []
+        label_scores = {}
+        union_grid = np.zeros((100, 100), dtype=bool)
+        for item in raw_dets:
+            cls_id = item['cls_id']
+            lbl = labels_map.get(str(cls_id), f'target_{cls_id}') if isinstance(labels_map, dict) else str(cls_id)
+            x1, y1, x2, y2 = item['bbox']
+            detections.append({
+                'label': lbl,
+                'confidence': item['confidence'],
+                'bbox': item['bbox'],
+                'area_ratio': item['area_ratio'],
+            })
+            label_scores[lbl] = max(label_scores.get(lbl, 0.0), item['confidence'])
+            gx1, gy1 = max(0, int(x1 * 100)), max(0, int(y1 * 100))
+            gx2, gy2 = min(100, max(gx1 + 1, int(x2 * 100))), min(100, max(gy1 + 1, int(y2 * 100)))
+            union_grid[gy1:gy2, gx1:gx2] = True
+        lesion_area_ratio = round(float(np.mean(union_grid)), 4)
+        if label_scores:
+            candidates = [{'label': k, 'confidence': round(v, 4)} for k, v in sorted(label_scores.items(), key=lambda kv: kv[1], reverse=True)]
+            primary = candidates[0]
+            is_healthy = primary['label'] == '健康'
+        else:
+            candidates = [{'label': '健康', 'confidence': 0.90}]
+            primary = candidates[0]
+            is_healthy = True
+        level, grade_label = level_from_metrics(lesion_area_ratio, len(detections), is_healthy=is_healthy)
+        if primary['confidence'] < review_threshold:
+            reasons.append('检测置信度低于复核阈值')
+        return {
+            'analysis_status': 'needs_review' if reasons else 'completed',
+            'crop': primary_crop,
+            'confidence': primary['confidence'],
+            'crop_confidence': 0.95,
+            'disease_confidence': primary['confidence'],
+            'inference_backend': 'onnx_runtime',
+            'disease_candidates': candidates,
+            'primary_label': primary['label'],
+            'model_id': model_id,
+            'model_version': f"{model_id}:{row['version']}",
+            'model_family': 'YOLOv8-detect (ONNX)',
+            'task_type': task_type,
+            'target_type': row['target_type'],
+            'inference_ms': round((time.perf_counter() - begin) * 1000, 2),
+            'review_reasons': reasons,
+            'image_quality': 'needs_review' if low_quality else 'unchecked',
+            'lesion_area_ratio': lesion_area_ratio,
+            'detection_count': len(detections),
+            'detections': detections[:20],
+            'severity_level': level,
+            'grade_label': grade_label,
+            'severity_method': 'yolo_detect_onnx',
+        }
+
+    # Case 2C: PyTorch Ultralytics fallback (classify / detect / segment)
+    with _LOCK:
+        yolo = _load_yolo_plugin(row)
+        imgsz = int(row['image_size'] or 640)
+        res = yolo.predict(image, imgsz=imgsz, device='cpu', verbose=False)[0]
+
+    if task_type == 'classify':
+        temperature = resolve_release_temperature(Path(row['weights_path']).parent) if row['is_builtin'] else 1.0
+        raw_scores = res.probs.data.cpu().numpy()
+        cal_scores = apply_temperature_scaling(raw_scores, temperature=temperature).tolist()
+        raw_list = raw_scores.tolist()
+        top_idxs = sorted(range(len(cal_scores)), key=lambda i: cal_scores[i], reverse=True)[:3]
+        candidates = []
+        for idx in top_idxs:
+            raw_name = yolo.names[idx]
+            mapped = labels_map.get(raw_name, labels_map.get(str(idx), raw_name)) if isinstance(labels_map, dict) else raw_name
+            candidates.append({
+                'label': mapped,
+                'confidence': round(float(cal_scores[idx]), 4),
+                'raw_confidence': round(float(raw_list[idx]), 4),
+            })
+        primary = candidates[0] if candidates else {'label': '健康', 'confidence': 0.0, 'raw_confidence': 0.0}
+        ood = compute_ood_metrics(cal_scores, review_threshold=review_threshold, is_router=False)
+        if ood['ood_reason']:
+            reasons.append(ood['ood_reason'])
+        if primary['confidence'] < review_threshold:
+            reasons.append('主病害分类分数低于复核阈值')
+        if len(candidates) > 1 and (candidates[0]['confidence'] - candidates[1]['confidence']) < 0.10:
+            reasons.append('前两类候选病害分数接近')
+        sev = analyze_lesions_from_image(image, primary['label'], primary['confidence'])
+        return {
+            'analysis_status': 'needs_review' if reasons else 'completed',
+            'crop': primary_crop,
+            'confidence': round(float(primary['confidence']), 4),
+            'crop_confidence': 0.92,
+            'disease_confidence': primary['confidence'],
+            'raw_confidence': primary['raw_confidence'],
+            'calibrated_confidence': primary['confidence'],
+            'temperature': temperature,
+            'inference_backend': 'pytorch_ultralytics',
+            'normalized_entropy': ood['normalized_entropy'],
+            'ood_suspected': ood['ood_suspected'],
             'disease_candidates': candidates,
             'primary_label': primary['label'],
             'model_id': model_id,

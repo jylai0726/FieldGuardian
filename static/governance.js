@@ -11,9 +11,11 @@
   }
 
   window.governancePage = async () => {
-    const [me, mig] = await Promise.all([
+    const [me, mig, mlRuntime, alStats] = await Promise.all([
       api('/api/auth/me'),
       api('/api/system/migrations'),
+      api('/api/ml/runtime/status').catch(() => null),
+      api('/api/ml/active-learning/stats').catch(() => null),
     ]);
     const isAdmin = me.role === 'admin';
     const canAudit = me.role === 'admin' || me.role === 'agronomist';
@@ -138,6 +140,37 @@
         </div>
       </section>` : ''}
 
+      ${mlRuntime || alStats ? `<section class="v2-card">
+        <div class="v2-card-head">
+          <div><div class="v2-kicker">AI RUNTIME &amp; ACTIVE LEARNING FLYWHEEL</div><h3>AI 推理运行时状态与人机复核数据飞轮</h3></div>
+          <span class="v2-grade-pill ${mlRuntime?.adapter?.active_backend === 'onnx_runtime' ? 'excellent' : 'good'}">${e(mlRuntime?.adapter?.active_backend === 'onnx_runtime' ? 'ONNX Runtime 加速' : (mlRuntime?.adapter?.active_backend || '待加载'))}</span>
+        </div>
+        <div class="v2-badges-wrap">
+          <span class="badge">温度校准 T=${e(mlRuntime?.adapter?.temperature ?? 1.0)}</span>
+          <span class="badge">ONNX 模型数：${(mlRuntime?.onnx_models || []).length}</span>
+          <span class="badge">预热状态：${mlRuntime?.warmup?.done ? `已就绪 (${mlRuntime.warmup.elapsed_ms} ms)` : '按需懒加载'}</span>
+          <span class="badge">已复核可导出样本：${alStats?.exportable_samples ?? 0}</span>
+          <span class="badge">人工纠偏难例：${alStats?.human_corrections ?? 0}</span>
+          <span class="badge">待复核队列：${alStats?.pending_review_queue ?? 0}</span>
+        </div>
+        ${canAudit ? `<div class="v2-actions v2-mt-md">
+          <button type="button" class="btn primary" id="gov-al-export-all">导出全部已复核增量训练集 (.zip)</button>
+          <button type="button" class="btn" id="gov-al-export-corr">仅导出人工纠偏难例 (.zip)</button>
+        </div>` : '<p class="v2-muted v2-mt-md">增量训练集导出需植保专家或管理员权限。</p>'}
+        ${(alStats?.recent_exports || []).length ? `<div class="v2-scroll-x v2-mt-md">
+          <table class="v2-table">
+            <thead><tr><th>已导出增量数据包</th><th>大小</th><th>操作</th></tr></thead>
+            <tbody>
+              ${alStats.recent_exports.slice(0, 5).map(x => `<tr>
+                <td><code>${e(x.filename)}</code></td>
+                <td>${fmtBytes(x.size_bytes)}</td>
+                <td><a class="btn link-btn" href="${e(x.download_url)}">下载数据集包</a></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>` : ''}
+      </section>` : ''}
+
       ${deskCfg ? `<section class="v2-card">
         <div class="v2-card-head">
           <div><div class="v2-kicker">DESKTOP CLIENT SETTINGS &amp; DIAGNOSTICS</div><h3>桌面客户端运行配置与诊断中心</h3></div>
@@ -155,6 +188,7 @@
           <label class="v2-check-row"><input name="minimize_to_tray" type="checkbox" ${deskCfg.minimize_to_tray ? 'checked' : ''}> 关闭主窗口时最小化到系统托盘后台驻留</label>
           <label class="v2-check-row"><input name="enable_phone_gateway" type="checkbox" ${deskCfg.enable_phone_gateway !== false ? 'checked' : ''}> 启动时伴随开启局域网手机扫码网关 (5001)</label>
           <label class="v2-check-row"><input name="start_maximized" type="checkbox" ${deskCfg.start_maximized ? 'checked' : ''}> 下次启动时自动最大化窗口</label>
+          <label class="v2-check-row"><input name="notify_on_alerts" type="checkbox" ${deskCfg.notify_on_alerts !== false ? 'checked' : ''}> 高危病害自动抓拍与后台驻留时发送系统桌面通知</label>
           <button type="submit" class="btn primary v2-full">保存桌面客户端配置</button>
         </form>
       </section>` : ''}
@@ -233,6 +267,16 @@
       } catch (err) { toast(err.message, true); }
     }));
 
+    const triggerAlExport = async (onlyCorrections) => {
+      try {
+        const res = await api('/api/ml/active-learning/export', { method: 'POST', body: { only_corrections: onlyCorrections } });
+        toast(`已导出 ${res.sample_count} 条已复核样本：${res.filename}`);
+        await render();
+      } catch (err) { toast(err.message, true); }
+    };
+    $('#gov-al-export-all')?.addEventListener('click', () => triggerAlExport(false));
+    $('#gov-al-export-corr')?.addEventListener('click', () => triggerAlExport(true));
+
     const deskApi = window.pywebview && window.pywebview.api;
     $('#gov-desktop-cfg-form')?.addEventListener('submit', async ev => {
       ev.preventDefault();
@@ -244,6 +288,7 @@
         minimize_to_tray: f.elements.minimize_to_tray.checked,
         enable_phone_gateway: f.elements.enable_phone_gateway.checked,
         start_maximized: f.elements.start_maximized.checked,
+        notify_on_alerts: f.elements.notify_on_alerts ? f.elements.notify_on_alerts.checked : true,
       };
       const res = await deskApi.save_desktop_settings(payload);
       toast(res && res.ok ? '桌面端配置已保存（端口与最大化设置将于下次启动生效）' : (res?.error || '保存失败'), !(res && res.ok));

@@ -39,8 +39,9 @@ def level_from_di(di):
     return 4, GRADE_LABELS[4]
 
 
-def analyze_lesions_from_image(image_path, primary_label, confidence=0.8):
+def analyze_lesions_from_image(image_source, primary_label, confidence=0.8):
     """Pure numpy+scipy leaf-lesion color/texture segmentation fallback when using classification weights.
+    Accepts file path, PIL.Image, or OpenCV BGR ndarray (zero disk I/O for live streams).
     Returns normalized bounding boxes, lesion area ratio relative to leaf foreground, and cluster count.
     """
     if not primary_label or primary_label == '健康':
@@ -53,11 +54,23 @@ def analyze_lesions_from_image(image_path, primary_label, confidence=0.8):
             'severity_method': 'color_texture_seg',
         }
 
-    with Image.open(image_path) as raw:
-        img = ImageOps.exif_transpose(raw).convert('RGB')
-        img.thumbnail((256, 256))
-        rgb = np.asarray(img, dtype=np.float32) / 255.0
-        hsv = np.asarray(img.convert('HSV'), dtype=np.float32)
+    if isinstance(image_source, Image.Image):
+        img = image_source.convert('RGB').copy()
+    elif isinstance(image_source, np.ndarray):
+        arr = image_source
+        if arr.ndim == 3 and arr.shape[2] >= 3:
+            # OpenCV BGR -> RGB
+            img = Image.fromarray(arr[:, :, 2::-1].copy(), mode='RGB')
+        else:
+            img = Image.fromarray(arr).convert('RGB')
+    else:
+        with Image.open(image_source) as raw:
+            img = ImageOps.exif_transpose(raw).convert('RGB')
+            img.load()
+
+    img.thumbnail((256, 256))
+    rgb = np.asarray(img, dtype=np.float32) / 255.0
+    hsv = np.asarray(img.convert('HSV'), dtype=np.float32)
 
     h_img, w_img = rgb.shape[:2]
     r, g, b = rgb[:, :, 0], rgb[:, :, 1], rgb[:, :, 2]

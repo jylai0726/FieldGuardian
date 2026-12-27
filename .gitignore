@@ -1,9 +1,11 @@
 __pycache__/
 .pytest_cache/
+.ruff_cache/
 .coverage
 .venv/
 data/
 artifacts/
+project_materials/
 *.log
 .env
 runtime/

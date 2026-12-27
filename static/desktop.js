@@ -134,10 +134,62 @@
       if (event.key === 'F11' && typeof api.toggle_fullscreen === 'function') {
         event.preventDefault();
         await api.toggle_fullscreen();
+      } else if (event.ctrlKey && event.shiftKey && event.key.toLowerCase() === 'c') {
+        const snap = document.getElementById('cam-snap-btn');
+        if (snap && !snap.disabled) {
+          event.preventDefault();
+          snap.click();
+        }
+      } else if (event.ctrlKey && event.key === ',') {
+        event.preventDefault();
+        window.location.hash = '#governance';
       }
     });
 
-    // 4. Observe #main so native video/folder picker attaches whenever Live Camera tab mounts
+    // 4. Native drag-and-drop overlay for local photos onto the workspace
+    let dropMask = document.getElementById('desktop-drop-mask');
+    if (!dropMask) {
+      dropMask = document.createElement('div');
+      dropMask.id = 'desktop-drop-mask';
+      dropMask.className = 'desktop-drop-mask';
+      dropMask.innerHTML = '<div class="desktop-drop-card"><strong>松开鼠标即可导入农田照片</strong><span>自动填入当前上传队列或切换至「上传与图传」工作台</span></div>';
+      document.body.appendChild(dropMask);
+    }
+    let dragDepth = 0;
+    window.addEventListener('dragenter', (ev) => {
+      if (!ev.dataTransfer || !Array.from(ev.dataTransfer.types || []).includes('Files')) return;
+      ev.preventDefault();
+      dragDepth += 1;
+      dropMask.classList.add('is-active');
+    });
+    window.addEventListener('dragover', (ev) => {
+      if (!ev.dataTransfer || !Array.from(ev.dataTransfer.types || []).includes('Files')) return;
+      ev.preventDefault();
+    });
+    window.addEventListener('dragleave', () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) dropMask.classList.remove('is-active');
+    });
+    window.addEventListener('drop', (ev) => {
+      dragDepth = 0;
+      dropMask.classList.remove('is-active');
+      const files = ev.dataTransfer && ev.dataTransfer.files;
+      if (!files || !files.length) return;
+      ev.preventDefault();
+      const targetInput = document.querySelector('#main input[type="file"]');
+      if (targetInput && typeof DataTransfer !== 'undefined') {
+        const dt = new DataTransfer();
+        Array.from(files).forEach(f => dt.items.add(f));
+        targetInput.files = dt.files;
+        targetInput.dispatchEvent(new Event('change', { bubbles: true }));
+        notify(`已拖入 ${files.length} 个文件到当前上传表单`);
+      } else {
+        window.location.hash = '#upload';
+        notify('已切换至「上传与实时图传」页，请再次松开文件或选择上传');
+      }
+    });
+
+    // 5. Observe #main so native video/folder picker attaches whenever Live Camera tab mounts
     const mainEl = document.getElementById('main');
     if (mainEl) {
       enhanceCameraPicker(api);

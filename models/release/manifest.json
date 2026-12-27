@@ -7726,5 +7726,14 @@
       }
     ],
     "scope": "Full router+specialist cascade, independent held-out existing dataset images"
+  },
+  "calibration": {
+    "method": "temperature_scaling",
+    "temperature": 1.325,
+    "ece_before": 0.0386,
+    "ece_after": 0.0278,
+    "brier_before": 0.1287,
+    "brier_after": 0.127,
+    "samples": 460
   }
 }

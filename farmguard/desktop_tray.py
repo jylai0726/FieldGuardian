@@ -80,6 +80,19 @@ class DesktopTrayController:
             logger.warning("System tray initialization skipped: %s", exc)
             return False
 
+    def notify(self, title: str, message: str) -> bool:
+        """Send a native OS desktop notification through the active system tray icon."""
+        with self._lock:
+            icon = self._icon
+        if icon is None:
+            return False
+        try:
+            icon.notify(str(message)[:240], str(title)[:80])
+            return True
+        except Exception as exc:
+            logger.debug("Tray notification skipped: %s", exc)
+            return False
+
     def stop(self) -> None:
         with self._lock:
             icon = self._icon

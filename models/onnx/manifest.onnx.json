@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "release": "henan-yolov8-cls-20261127-v1",
+  "exported_at": "2026-12-27T11:25:38.863867+00:00",
+  "image_size": 128,
+  "temperature": 1.325,
+  "models": {
+    "router": {
+      "file": "router.onnx",
+      "sha256": "780e1ffac8ea150a89a9a1f22632a57162747a87f109d0a4f0d75aee0dc242a6",
+      "size_bytes": 5777346,
+      "image_size": 128,
+      "idx_names": {
+        "0": "corn",
+        "1": "soybean",
+        "2": "wheat"
+      },
+      "names": {
+        "wheat": "小麦",
+        "corn": "玉米",
+        "soybean": "大豆"
+      },
+      "max_prob_diff": 7.457856554538012e-11,
+      "pt_mean_ms": 3.32,
+      "ort_mean_ms": 1.63,
+      "speedup": 2.04
+    },
+    "wheat": {
+      "file": "wheat.onnx",
+      "sha256": "2d06ea04cef6c65e2dfe78795c4ba62dc356895cc84d24d1ac8d5956522831d2",
+      "size_bytes": 5808092,
+      "image_size": 128,
+      "idx_names": {
+        "0": "c00",
+        "1": "c01",
+        "2": "c02",
+        "3": "c03",
+        "4": "c04",
+        "5": "c05",
+        "6": "c06",
+        "7": "c07",
+        "8": "c08"
+      },
+      "names": {
+        "c00": "白粉病",
+        "c01": "秆锈病",
+        "c02": "黑穗病",
+        "c03": "黄斑叶枯病",
+        "c04": "壳针孢叶枯病",
+        "c05": "条锈病",
+        "c06": "叶枯病",
+        "c07": "叶锈病",
+        "c08": "健康"
+      },
+      "max_prob_diff": 5.960464477539062e-07,
+      "pt_mean_ms": 3.86,
+      "ort_mean_ms": 1.65,
+      "speedup": 2.34
+    },
+    "corn": {
+      "file": "corn.onnx",
+      "sha256": "faae99e1a263181abd308b0050576463849e970bad6d934df3b2ba684089be64",
+      "size_bytes": 5782472,
+      "image_size": 128,
+      "idx_names": {
+        "0": "c00",
+        "1": "c01",
+        "2": "c02",
+        "3": "c03"
+      },
+      "names": {
+        "c00": "北方叶枯病",
+        "c01": "普通锈病",
+        "c02": "尾孢叶斑病",
+        "c03": "健康"
+      },
+      "max_prob_diff": 1.0132789611816406e-06,
+      "pt_mean_ms": 4.25,
+      "ort_mean_ms": 1.83,
+      "speedup": 2.32
+    },
+    "soybean": {
+      "file": "soybean.onnx",
+      "sha256": "403cd4a3105dd81543291ab4c6d8f0d6e191bc1867b41fa51412c3d444aac024",
+      "size_bytes": 5797844,
+      "image_size": 128,
+      "idx_names": {
+        "0": "c00",
+        "1": "c01",
+        "2": "c02",
+        "3": "c03",
+        "4": "c04",
+        "5": "c05",
+        "6": "c06"
+      },
+      "names": {
+        "c00": "耙点病",
+        "c01": "猝死综合征",
+        "c02": "黄化花叶病",
+        "c03": "蛙眼病",
+        "c04": "细菌性斑点病",
+        "c05": "锈病",
+        "c06": "健康"
+      },
+      "max_prob_diff": 5.900859832763672e-06,
+      "pt_mean_ms": 3.93,
+      "ort_mean_ms": 1.86,
+      "speedup": 2.11
+    }
+  }
+}

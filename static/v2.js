@@ -787,6 +787,12 @@
       <div class="v2-muted cam-res-meta">
         病斑占比 <strong>${(Number(res.lesion_area_ratio || 0) * 100).toFixed(1)}%</strong> · 检出区域 <strong>${res.detection_count || 0}</strong> 处 · 推理耗时 <strong>${res.inference_ms || '-'} ms</strong>
       </div>
+      <div class="v2-badges-wrap">
+        ${res.inference_backend ? `<span class="badge">${e(res.inference_backend === 'onnx_runtime' ? 'ONNX Runtime' : res.inference_backend)}</span>` : ''}
+        ${res.smoothed ? `<span class="badge">防抖平滑 (${res.smooth_window || 5}帧)</span>` : ''}
+        ${res.temperature && Math.abs(Number(res.temperature) - 1.0) > 0.001 ? `<span class="badge">温度校准 T=${e(res.temperature)}</span>` : ''}
+        ${res.ood_suspected ? `<span class="v2-grade-pill stop">OOD 分布外告警</span>` : ''}
+      </div>
       <div class="cam-cand-list">
         ${cands.map(c => {
           const pct = Math.min(100, Math.max(0, Math.round(Number(c.confidence || 0) * 100)));
@@ -803,7 +809,15 @@
     const fpsEl = $('#live-cam-fps');
     const box = $('#live-cam-result');
     const taskInfo = $('#live-cam-task-info');
-    if (fpsEl) fpsEl.textContent = st.running ? `LIVE · ${st.width}×${st.height} · ${st.fps} FPS` : '未连接视频源';
+    if (fpsEl) {
+      if (st.reconnecting) {
+        fpsEl.textContent = `RECONNECTING · 第 ${st.reconnect_attempt || 1} 次自动重连中…`;
+      } else if (st.running) {
+        fpsEl.textContent = `LIVE · ${st.width}×${st.height} · ${st.fps} FPS${st.recording ? ` · REC (${st.recording_frames || 0}帧)` : ''}`;
+      } else {
+        fpsEl.textContent = '未连接视频源';
+      }
+    }
     if (hud) {
       const r = st.latest_result;
       if (st.running && r && !r.error) {
@@ -844,6 +858,7 @@
               <button class="btn danger" type="button" id="cam-stop-btn" disabled>停止图传</button>
               <button class="btn blue" type="button" id="cam-snap-btn" disabled>抓拍入库并进入闭环</button>
               <button class="btn" type="button" id="cam-autosnap-btn" disabled>开启每5秒自动巡拍</button>
+              <button class="btn" type="button" id="cam-record-btn" disabled>开始本地录像</button>
             </div>
             <div class="cam-toggles">
               <label><input type="checkbox" id="cam-infer-toggle" checked> 异步 AI 识别</label>
@@ -878,8 +893,11 @@
               <label class="cam-field-full">实时识别模型（热切换）
                 <select name="model_id" id="cam-model-select"><option value="wheat_disease_v2">正在读取注册表…</option></select>
               </label>
-              <label class="cam-field-full">识别频率
+              <label>识别频率
                 <select name="infer_interval"><option value="0.4">极快 (0.4s)</option><option value="0.6" selected>均衡 (0.6s)</option><option value="1.0">节能 (1.0s)</option><option value="2.0">低频 (2.0s)</option></select>
+              </label>
+              <label>高危自动抓拍
+                <select name="auto_capture_severity"><option value="0" selected>关闭</option><option value="3">≥3级重度自动抓拍</option><option value="4">4级极重度自动抓拍</option></select>
               </label>
             </form>
           </section>
@@ -904,18 +922,26 @@
     const stopBtn = $('#cam-stop-btn');
     const snapBtn = $('#cam-snap-btn');
     const autoSnapBtn = $('#cam-autosnap-btn');
+    const recordBtn = $('#cam-record-btn');
     const inferToggle = $('#cam-infer-toggle');
     const overlayToggle = $('#cam-overlay-toggle');
     const connPill = $('#cam-conn-pill');
+    let isRecording = false;
 
     const applyRunningUI = (st) => {
       const on = !!st.running;
+      isRecording = !!st.recording;
       startBtn.disabled = on;
       stopBtn.disabled = !on;
       snapBtn.disabled = !on;
       autoSnapBtn.disabled = !on;
-      connPill.className = `v2-grade-pill ${on ? 'excellent' : (st.error ? 'stop' : 'warn')}`;
-      connPill.textContent = on ? '实时图传中' : (st.error ? '采集异常' : '待启动');
+      if (recordBtn) {
+        recordBtn.disabled = !on;
+        recordBtn.textContent = isRecording ? `停止录像 (${st.recording_frames || 0}帧)` : '开始本地录像';
+        recordBtn.className = isRecording ? 'btn danger' : 'btn';
+      }
+      connPill.className = `v2-grade-pill ${st.reconnecting ? 'warn' : (on ? 'excellent' : (st.error ? 'stop' : 'warn'))}`;
+      connPill.textContent = st.reconnecting ? `重连中 (${st.reconnect_attempt || 1})` : (on ? (isRecording ? '图传+录像中' : '实时图传中') : (st.error ? '采集异常' : '待启动'));
       const vp = $('#cam-viewport');
       if (vp) {
         const existingImg = $('#live-cam-feed', vp);
@@ -975,6 +1001,7 @@
             zone_id: fd.zone_id || 'zone_1', model_id: fd.model_id || 'wheat_disease_v2',
             infer_enabled: inferToggle.checked, overlay_enabled: overlayToggle.checked,
             infer_interval: Number(fd.infer_interval || 0.6),
+            auto_capture_severity: Number(fd.auto_capture_severity || 0),
           },
         });
         applyRunningUI(st);
@@ -1028,6 +1055,24 @@
       }
     });
 
+    recordBtn?.addEventListener('click', async () => {
+      recordBtn.disabled = true;
+      try {
+        if (isRecording) {
+          const rec = await api('/api/camera/record/stop', { method: 'POST' });
+          toast(rec.saved_file ? `巡检录像已保存：${rec.saved_file}（${rec.frames || 0} 帧）` : '已停止录像');
+        } else {
+          const rec = await api('/api/camera/record/start', { method: 'POST', body: { with_overlay: overlayToggle.checked } });
+          toast(`开始本地 MP4 巡检录像：${rec.filename || ''}`);
+        }
+        const st = await api('/api/camera/status');
+        applyRunningUI(st);
+      } catch (err) {
+        toast(err.message, true);
+        recordBtn.disabled = false;
+      }
+    });
+
     const pushLiveOptions = async () => {
       try {
         const st = await api('/api/camera/options', {
@@ -1038,12 +1083,13 @@
             infer_enabled: inferToggle.checked,
             overlay_enabled: overlayToggle.checked,
             infer_interval: Number(form.elements.infer_interval.value || 0.6),
+            auto_capture_severity: Number(form.elements.auto_capture_severity?.value || 0),
           },
         });
         syncCamHud(st);
       } catch (_) {}
     };
-    [form.elements.zone_id, modelSel, form.elements.infer_interval, inferToggle, overlayToggle].forEach(el => {
+    [form.elements.zone_id, modelSel, form.elements.infer_interval, form.elements.auto_capture_severity, inferToggle, overlayToggle].forEach(el => {
       el?.addEventListener('change', pushLiveOptions);
     });
 

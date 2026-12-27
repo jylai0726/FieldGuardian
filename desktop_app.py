@@ -26,12 +26,13 @@ VENDOR_ML = ROOT / ".vendor" / "ml"
 if VENDOR_ML.is_dir() and str(VENDOR_ML) not in sys.path:
     sys.path.insert(0, str(VENDOR_ML))
 
-from farmguard.desktop_config import load_desktop_settings  # noqa: E402
+from farmguard.desktop_config import load_desktop_settings, save_desktop_settings  # noqa: E402
 from farmguard.desktop_runtime import (  # noqa: E402
     APP_TITLE,
     APP_VERSION,
     DesktopBridge,
     DesktopServerManager,
+    detect_webview2_runtime,
     preflight_check,
 )
 from farmguard.desktop_single_instance import SingleInstanceGuard  # noqa: E402
@@ -104,6 +105,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--debug", action="store_true", help="启用 WebView2 开发者工具")
     parser.add_argument("--allow-multi", action="store_true", help="允许启动多个桌面端实例（跳过单实例互斥锁）")
     parser.add_argument("--no-tray", action="store_true", help="禁用系统托盘图标")
+    parser.add_argument("--browser-fallback", action="store_true", help="缺失 WebView2 时自动降级用系统浏览器打开")
     parser.add_argument("--smoke-test", action="store_true", help="自动启动窗口、校验页面与桥接后安全退出")
     return parser.parse_args(argv)
 
@@ -143,6 +145,51 @@ def main(argv: list[str] | None = None) -> int:
     resolved_port = args.port if args.port > 0 else int(user_cfg.get("preferred_port") or 0)
     enable_phone_gw = (not args.no_phone_gateway) and bool(user_cfg.get("enable_phone_gateway", True))
     start_maximized = bool(args.maximized or user_cfg.get("start_maximized", False))
+    init_width = args.width if args.width != 1440 else int(user_cfg.get("window_width") or 1440)
+    init_height = args.height if args.height != 900 else int(user_cfg.get("window_height") or 900)
+    init_x = user_cfg.get("window_x")
+    init_y = user_cfg.get("window_y")
+
+    # WebView2 runtime precheck on Windows with graceful system-browser fallback
+    if os.name == "nt" and not args.smoke_test:
+        wv2 = detect_webview2_runtime()
+        if not wv2.get("available"):
+            should_fallback = bool(args.browser_fallback)
+            if not should_fallback:
+                try:
+                    import ctypes
+
+                    ans = ctypes.windll.user32.MessageBoxW(
+                        0,
+                        "当前系统未检测到 Microsoft Edge WebView2 运行时。\n\n"
+                        "点击「是」将自动使用本机默认浏览器启动农田卫士本地工作台；\n"
+                        "点击「否」取消启动（您可先安装 Edge WebView2 Runtime 后重试）。",
+                        APP_TITLE,
+                        0x00000004 | 0x00000030,  # MB_YESNO | MB_ICONWARNING
+                    )
+                    should_fallback = (ans == 6)  # IDYES
+                except Exception:
+                    should_fallback = True
+            if not should_fallback:
+                if instance_guard is not None:
+                    instance_guard.release()
+                return 2
+            import webbrowser
+
+            server_fb = DesktopServerManager(host="127.0.0.1", port=resolved_port, enable_phone_gateway=enable_phone_gw)
+            url_fb = server_fb.start()
+            if server_fb.wait_until_ready(timeout=25.0):
+                webbrowser.open(url_fb)
+                print(f"WebView2 不可用，已降级到浏览器打开：{url_fb}（按 Ctrl+C 退出）", flush=True)
+                try:
+                    while True:
+                        time.sleep(1.0)
+                except KeyboardInterrupt:
+                    pass
+            server_fb.shutdown()
+            if instance_guard is not None:
+                instance_guard.release()
+            return 0
 
     os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
     webview.settings["ALLOW_DOWNLOADS"] = True
@@ -176,12 +223,12 @@ def main(argv: list[str] | None = None) -> int:
             except (OSError, ValueError):
                 pass
 
-    window = webview.create_window(
+    win_kwargs: dict = dict(
         title=APP_TITLE,
         html=SPLASH_HTML,
         js_api=bridge,
-        width=max(1100, args.width),
-        height=max(700, args.height),
+        width=max(1100, init_width),
+        height=max(700, init_height),
         min_size=(1024, 660),
         resizable=True,
         maximized=start_maximized,
@@ -189,6 +236,10 @@ def main(argv: list[str] | None = None) -> int:
         text_select=True,
         zoomable=True,
     )
+    if init_x is not None and init_y is not None and not start_maximized:
+        win_kwargs["x"] = int(init_x)
+        win_kwargs["y"] = int(init_y)
+    window = webview.create_window(**win_kwargs)
     bridge.attach_window(window)
 
     def _show_window():
@@ -216,12 +267,34 @@ def main(argv: list[str] | None = None) -> int:
             on_quit=_quit_from_tray,
         )
         tray.start()
+        bridge.attach_notifier(tray.notify)
+
+    def _persist_window_geometry():
+        if args.smoke_test:
+            return
+        try:
+            w_val = int(getattr(window, "width", 0) or 0)
+            h_val = int(getattr(window, "height", 0) or 0)
+            x_val = getattr(window, "x", None)
+            y_val = getattr(window, "y", None)
+            if w_val >= 1024 and h_val >= 660:
+                save_desktop_settings(ROOT, {
+                    "window_width": w_val,
+                    "window_height": h_val,
+                    "window_x": int(x_val) if x_val is not None else None,
+                    "window_y": int(y_val) if y_val is not None else None,
+                })
+        except Exception:
+            pass
 
     def _on_closing():
+        _persist_window_geometry()
         live_cfg = load_desktop_settings(ROOT)
         if (not force_quit["flag"]) and (not args.smoke_test) and tray is not None and live_cfg.get("minimize_to_tray"):
             try:
                 window.hide()
+                if live_cfg.get("notify_on_alerts", True):
+                    tray.notify("农田卫士已最小化到托盘", "后台仍在运行，右键托盘图标可恢复窗口或退出。")
                 return False
             except Exception:
                 pass
@@ -239,6 +312,11 @@ def main(argv: list[str] | None = None) -> int:
     def _bootstrap(win):
         try:
             url = server.start()
+            if tray is not None:
+                def _alert_hook(title: str, msg: str):
+                    if load_desktop_settings(ROOT).get("notify_on_alerts", True):
+                        tray.notify(title, msg)
+                server.bind_alert_notifier(_alert_hook)
             if not server.wait_until_ready(timeout=25.0):
                 raise RuntimeError("本地 Flask 服务启动超时，请检查依赖与端口权限")
             win.load_url(url)

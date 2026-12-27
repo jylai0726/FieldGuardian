@@ -14,7 +14,12 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "enable_phone_gateway": True,
     "minimize_to_tray": False,
     "start_maximized": False,
+    "notify_on_alerts": True,
     "camera_default_backend": "dshow",
+    "window_width": 1440,
+    "window_height": 900,
+    "window_x": None,
+    "window_y": None,
 }
 
 
@@ -44,9 +49,17 @@ def _validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
         if not (0 <= port <= 65535):
             raise ValueError("端口必须在 0 至 65535 之间")
         clean["preferred_port"] = port
-    for flag in ("enable_phone_gateway", "minimize_to_tray", "start_maximized"):
+    for flag in ("enable_phone_gateway", "minimize_to_tray", "start_maximized", "notify_on_alerts"):
         if flag in raw:
             clean[flag] = bool(raw[flag])
+    if "window_width" in raw and raw["window_width"] is not None:
+        clean["window_width"] = max(1024, min(3840, int(raw["window_width"])))
+    if "window_height" in raw and raw["window_height"] is not None:
+        clean["window_height"] = max(660, min(2160, int(raw["window_height"])))
+    for coord in ("window_x", "window_y"):
+        if coord in raw:
+            val = raw[coord]
+            clean[coord] = None if val is None else max(-100, min(3840, int(val)))
     if "camera_default_backend" in raw:
         be = str(raw["camera_default_backend"]).strip().lower()
         if be not in ("dshow", "msmf", "auto"):

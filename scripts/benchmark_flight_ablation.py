@@ -24,7 +24,13 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.train_flight_model import FEATURE_NAMES, GRADES, generate_dataset  # noqa: E402
+from scripts.train_flight_model import (  # noqa: E402
+    FEATURE_NAMES,
+    GRADES,
+    build_production_estimator,
+    fetch_or_load_henan_weather_archive,
+    generate_dataset,
+)
 
 
 def _eval_model(name: str, estimator, X_train, y_train, X_test, y_test, cv) -> dict:
@@ -56,7 +62,8 @@ def main() -> int:
     out_dir = ROOT / "docs" / "benchmarks"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    X, y = generate_dataset(n_samples=6000, seed=20261208)
+    archive = fetch_or_load_henan_weather_archive(ROOT / "models" / "flight")
+    X, y = generate_dataset(n_samples=8000, seed=20261208, weather_archive=archive)
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.20, random_state=42, stratify=y
     )
@@ -65,13 +72,14 @@ def main() -> int:
     candidates = [
         ("LogisticRegression (Linear)", make_pipeline(StandardScaler(), LogisticRegression(max_iter=600, random_state=42))),
         ("DecisionTree (Depth=12)", DecisionTreeClassifier(max_depth=12, min_samples_leaf=4, class_weight="balanced", random_state=42)),
-        ("RandomForest (Production 120T)", RandomForestClassifier(n_estimators=120, max_depth=14, min_samples_leaf=2, class_weight="balanced", random_state=42, n_jobs=1)),
-        ("HistGradientBoosting (GBDT)", HistGradientBoostingClassifier(max_depth=8, learning_rate=0.08, max_iter=180, random_state=42)),
-        ("MLPClassifier (64-32 Neural)", make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(64, 32), max_iter=200, random_state=42))),
+        ("RandomForest (v2.0 120T)", RandomForestClassifier(n_estimators=120, max_depth=14, min_samples_leaf=2, class_weight="balanced", random_state=42, n_jobs=1)),
+        ("HistGradientBoosting (GBDT)", HistGradientBoostingClassifier(max_depth=8, learning_rate=0.07, max_iter=220, l2_regularization=0.1, random_state=42)),
+        ("MLPClassifier (96-48 Neural)", make_pipeline(StandardScaler(), MLPClassifier(hidden_layer_sizes=(96, 48), max_iter=260, early_stopping=True, random_state=42))),
+        ("HGB+MLP Ensemble (v3.0 Prod)", build_production_estimator()),
     ]
     model_results = [_eval_model(name, est, X_train, y_train, X_test, y_test, cv) for name, est in candidates]
 
-    # Feature-group ablation on the production RandomForest
+    # Feature-group ablation on the production HistGradientBoosting backbone
     idx = {f: i for i, f in enumerate(FEATURE_NAMES)}
     ablation_groups = [
         ("Full 14 Features (Sensors + Forecast + Mission)", list(range(len(FEATURE_NAMES)))),
@@ -81,8 +89,8 @@ def main() -> int:
     ]
     ablation_results = []
     for label, cols in ablation_groups:
-        rf = RandomForestClassifier(n_estimators=120, max_depth=14, min_samples_leaf=2, class_weight="balanced", random_state=42, n_jobs=1)
-        res = _eval_model(label, rf, X_train[:, cols], y_train, X_test[:, cols], y_test, cv)
+        est = HistGradientBoostingClassifier(max_depth=8, learning_rate=0.07, max_iter=220, l2_regularization=0.1, random_state=42)
+        res = _eval_model(label, est, X_train[:, cols], y_train, X_test[:, cols], y_test, cv)
         res["feature_count"] = len(cols)
         ablation_results.append(res)
 
@@ -99,11 +107,11 @@ def main() -> int:
 
     # Write Markdown table ready for thesis Chapter 4/5
     lines = [
-        "# 适飞评估模型五算法横向对比与特征消融实验报告",
+        "# 适飞评估模型六算法横向对比与特征消融实验报告",
         "",
         f"- 样本总量：`{len(y)}`（训练 `{len(y_train)}` / 独立测试 `{len(y_test)}`，5 折分层交叉验证）",
         "",
-        "## 1. 五算法性能对比",
+        "## 1. 六算法性能对比",
         "",
         "| 算法模型 | 5折 CV Macro-F1 | 测试集准确率 | 测试集 Macro-F1 | 单次推理耗时 (ms) | 训练耗时 (s) |",
         "| :--- | :---: | :---: | :---: | :---: | :---: |",
@@ -115,7 +123,7 @@ def main() -> int:
         )
     lines += [
         "",
-        "## 2. 特征组消融实验（RandomForest 基线）",
+        "## 2. 特征组消融实验（HistGradientBoosting 基线）",
         "",
         "| 特征配置 | 特征数 | 5折 CV Macro-F1 | 测试集准确率 | 测试集 Macro-F1 |",
         "| :--- | :---: | :---: | :---: | :---: |",
@@ -143,7 +151,7 @@ def main() -> int:
     axes[0].set_xticklabels(names, rotation=20, ha="right", fontsize=9)
     axes[0].set_ylim(60, 100)
     axes[0].set_ylabel("Score (%)")
-    axes[0].set_title("5-Model Flight Suitability Comparison")
+    axes[0].set_title("6-Model Flight Suitability Comparison")
     axes[0].grid(axis="y", alpha=0.25)
     axes[0].legend(fontsize=8.5)
 
@@ -153,7 +161,7 @@ def main() -> int:
     axes[1].invert_yaxis()
     axes[1].set_xlim(60, 100)
     axes[1].set_xlabel("Test Macro-F1 (%)")
-    axes[1].set_title("Feature-Group Ablation Study (RandomForest)")
+    axes[1].set_title("Feature-Group Ablation Study (HistGradientBoosting)")
     axes[1].grid(axis="x", alpha=0.25)
     for b, val in zip(bars, ab_f1):
         axes[1].text(val + 0.5, b.get_y() + b.get_height() / 2, f"{val:.2f}%", va="center", fontsize=8.5)

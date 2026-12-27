@@ -73,6 +73,32 @@ def find_free_port(host: str = "127.0.0.1", preferred_start: int = 15000, span: 
         return int(sock.getsockname()[1])
 
 
+def detect_webview2_runtime() -> dict[str, Any]:
+    """Detect whether Microsoft Edge WebView2 Runtime is installed on Windows."""
+    if os.name != "nt":
+        return {"available": True, "version": "non-windows"}
+    try:
+        import winreg
+
+        guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+        candidates = [
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}"),
+            (winreg.HKEY_CURRENT_USER, rf"Software\Microsoft\EdgeUpdate\Clients\{guid}"),
+        ]
+        for hive, subkey in candidates:
+            try:
+                with winreg.OpenKey(hive, subkey) as key:
+                    ver, _ = winreg.QueryValueEx(key, "pv")
+                    if ver and str(ver).strip() not in ("", "0.0.0.0"):
+                        return {"available": True, "version": str(ver).strip()}
+            except OSError:
+                continue
+    except Exception as exc:
+        logger.debug("WebView2 registry detection error: %s", exc)
+    return {"available": False, "version": None}
+
+
 def preflight_check(root: Path | None = None) -> dict[str, Any]:
     """Non-mutating preflight check for desktop runtime dependencies, models, and camera module."""
     base = Path(root) if root is not None else project_root()
@@ -90,11 +116,18 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
         "detail": platform.python_version(),
     })
 
-    for mod in ("webview", "waitress", "pystray", "reportlab", "cv2", "flask", "PIL", "torch", "torchvision", "ultralytics", "sklearn", "scipy", "joblib"):
+    for mod in ("webview", "waitress", "pystray", "reportlab", "cv2", "flask", "PIL", "onnxruntime", "sklearn", "scipy", "joblib"):
         checks.append({
             "item": f"dependency {mod}",
             "ok": importlib.util.find_spec(mod) is not None,
         })
+
+    wv2 = detect_webview2_runtime()
+    checks.append({
+        "item": "edge webview2 runtime",
+        "ok": wv2["available"],
+        "detail": wv2.get("version"),
+    })
 
     checks.append({
         "item": "frame_source package",
@@ -111,6 +144,10 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
     except Exception as exc:
         checks.append({"item": "model release manifest", "ok": False, "error": str(exc)})
 
+    checks.append({
+        "item": "onnx runtime manifest",
+        "ok": (assets / "models" / "onnx" / "manifest.onnx.json").is_file(),
+    })
     checks.append({
         "item": "flight ml model",
         "ok": (assets / "models" / "flight" / "flight_suitability.joblib").is_file(),
@@ -239,7 +276,30 @@ class DesktopServerManager:
                     self.phone_gateway_running = False
 
             self._stopped = False
+            self._start_background_warmup()
             return self.url
+
+    def _start_background_warmup(self) -> None:
+        """Asynchronously warm up ONNX/PyTorch vision models so first-frame latency stays <30ms."""
+        app = self.app
+        if app is None or not app.config.get("MODEL_AUTOLOAD", False):
+            return
+        app.extensions["model_warmup_status"] = {"done": False, "running": True}
+
+        def _worker():
+            try:
+                from .db import get_db
+                from .registry import warmup_registry_models
+
+                with app.app_context():
+                    info = warmup_registry_models(get_db(), adapter=app.config.get("MODEL_ADAPTER"))
+                app.extensions["model_warmup_status"] = info
+                logger.info("Background model warmup finished in %.1f ms (%s)", info.get("elapsed_ms", 0.0), info.get("models"))
+            except Exception as exc:
+                app.extensions["model_warmup_status"] = {"done": False, "error": str(exc)}
+                logger.warning("Background model warmup skipped: %s", exc)
+
+        threading.Thread(target=_worker, name="fg-model-warmup", daemon=True).start()
 
     def wait_until_ready(self, timeout: float = 20.0) -> bool:
         deadline = time.monotonic() + timeout
@@ -252,6 +312,15 @@ class DesktopServerManager:
             except (urllib.error.URLError, TimeoutError, OSError):
                 time.sleep(0.12)
         return False
+
+    def bind_alert_notifier(self, callback) -> None:
+        """Bind a desktop toast notification callback to high-severity camera auto-captures."""
+        app = self.app
+        if app is None:
+            return
+        mgr = app.extensions.get("camera_manager")
+        if mgr is not None and hasattr(mgr, "set_alert_callback"):
+            mgr.set_alert_callback(callback)
 
     def stop_camera(self) -> bool:
         app = self.app
@@ -294,10 +363,23 @@ class DesktopBridge:
         self._server = server
         self._root = Path(root) if root is not None else project_root()
         self._window = None
+        self._notifier = None
         self._fullscreen = False
 
     def attach_window(self, window) -> None:
         self._window = window
+
+    def attach_notifier(self, notifier) -> None:
+        self._notifier = notifier
+
+    def notify_desktop(self, title: str, message: str) -> dict[str, Any]:
+        cfg = load_desktop_settings(self._root)
+        if not cfg.get("notify_on_alerts", True):
+            return {"ok": False, "skipped": "disabled_by_user"}
+        if callable(self._notifier):
+            sent = bool(self._notifier(str(title), str(message)))
+            return {"ok": sent}
+        return {"ok": False, "skipped": "no_tray"}
 
     def get_desktop_info(self) -> dict[str, Any]:
         cam_running = False

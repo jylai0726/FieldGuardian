@@ -37,6 +37,7 @@ _AGRONOMIST_WRITE_PATTERNS = (
     re.compile(r"^/api/efficacy(?:/.*)?$"),
     re.compile(r"^/api/photos/\d+/(?:reviews|notifications)$"),
     re.compile(r"^/api/notifications(?:/.*)?$"),
+    re.compile(r"^/api/ml/active-learning/export$"),
 )
 
 

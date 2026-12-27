@@ -1,49 +1,55 @@
-# 农田卫士 · 独立桌面端（方案 A：pywebview + frame_source）
+# 农田卫士 · 桌面端与统一工程指南（v4.0 企业与毕设答辩版）
 
-本目录为**完全独立的桌面端系统**，不修改原网页端源码目录，100% 复用 v2 全闭环业务能力（Three.js 3D 流程、ECharts 统计分析、多区传感器与气象感知、ML 适飞评估、插件模型注册表、Agent 路由、DI 病情分级、智能配药与 24h 复检闭环），并深度整合外接摄像头实时无人机图传。
+`D:\FieldGuardian` 为**网页端 + 桌面端统一单仓**，集成全部 v2/v3/v4 企业级功能：ONNX Runtime 加速推理、温度校准、OOD 分布外拒识、PyTorch Grad-CAM、主动学习导出、融合河南实测气象的适飞 v3.0 集成模型、RBAC 四角色权限与审计、PDF 处方报告、外接摄像头实时图传及原生 Windows 桌面客户端（Edge WebView2 + `frame_source`）。
 
-## 核心特性
+## 桌面端核心特性
 
-1. **原生桌面窗口（Edge WebView2）**
-   - 无浏览器地址栏，启动即显示深色玻璃启动页，后台异步就绪后无缝进入工作台。
-   - **自动分配空闲端口**（默认从 `15000` 起自动检测），即使网页端 `5000` 端口正在运行也不会冲突。
-   - **安全退出零残留**：关闭桌面窗口时自动停止摄像头采集并释放 USB 硬件、关闭后台分析队列与本地 HTTP 服务，不留孤儿进程。
-2. **外接摄像头实时无人机图传（`frame_source` 双线程解耦）**
-   - 基于 `farmguard/frame_source/`（`ThreadedSource(drop_old=True)`）采集线程（25–30 FPS）+ 异步 AI 推理线程解耦，画面流畅不卡顿。
-   - 支持 USB 外接摄像头（自动扫描 `#0/#1/#2`）、`rtsp://`/`rtmp://` 无人机图传流、本地 `.mp4` 视频文件及图像文件夹，并支持桌面端**原生系统文件/文件夹选择框**。
-   - 支持**一键抓拍入库**与**每 5 秒自动巡拍**，直接进入 Agent 选模 → DI 分级 → 智能配药 → 24h 闭环。
-3. **局域网手机扫码上传保留**
-   - 桌面端启动时若本机 `5001` 端口空闲，会自动随窗拉起局域网手机上传网关，退出桌面端时同步关闭。
-4. **桌面原生交互**
-   - 支持原生桌面全屏（点击顶栏全屏图标或按 `F11`）。
-   - 左侧栏底部新增「数据目录」「浏览器打开」快捷按钮，支持 CSV/PNG 导出直接下载。
+1. **原生桌面窗口（Edge WebView2 + 自动降级兜底）**
+   - 单实例互斥锁：重复双击自动唤醒已有主窗口；启动前检测 Edge WebView2 运行时，缺失时友好提示并支持一键降级为系统浏览器运行（`--browser-fallback`）。
+   - **窗口几何记忆与系统托盘**：自动记忆窗口尺寸与位置，支持最小化到系统托盘后台驻留及原生 Windows Toast 通知（高危病害自动抓拍告警）。
+   - **后台异步模型预热**：本地 Waitress 服务启动后在后台预热 ONNX 模型会话，消除首次推理冷启动卡顿。
+   - **安全退出零残留**：关闭窗口自动停止录像、释放 USB 摄像头、停止后台队列并回收全部本地端口。
+2. **外接摄像头与无人机 RTSP 实时图传（`frame_source` 双线程解耦）**
+   - **零落盘内存推理 + 滑动窗口防抖**：异步推理线程直接消费内存帧，不写临时文件；无客户端观看时自动跳过 JPEG 编码降低 CPU 占用。
+   - **真实设备名与断线自动重连**：自动读取 Windows 摄像头真实设备名；USB 松动或 RTSP 丢包自动执行指数退避重连（最多 5 次）。
+   - **本地 MP4 录像与高危自动抓拍**：支持带 AI 病斑叠加层的本地 MP4 巡检录像，以及检出 ≥3 级重度病害自动抓拍入库并触发桌面通知。
+3. **快捷原生交互**
+   - 快捷键：`F11` 全屏切换、`Ctrl+Shift+C` 一键抓拍、`Ctrl+,` 快速进入「企业治理与桌面设置」。
+   - 支持直接将本地农田照片拖入桌面窗口导入上传。
 
-## 快速启动
+## 项目目录总览
 
-### 1. 安装依赖（首次）
-```powershell
-pip install -r requirements-desktop.txt
+```text
+D:\FieldGuardian\
+├── desktop_app.py              # 原生桌面端入口（pywebview + 系统托盘）
+├── app.py / phone_gateway.py   # 网页端 / 局域网手机扫码上传入口（Waitress WSGI）
+├── 启动桌面端.bat / 一键启动.bat  # Windows 一键启动脚本
+├── farmguard/                  # 核心业务与 AI 引擎（ONNX、Grad-CAM、适飞 v3.0、RBAC、相机、PDF）
+├── models/                     # 已发布视觉权重 (.pt)、ONNX 加速权重 (.onnx) 与适飞集成模型 (.joblib)
+├── scripts/                    # 训练、ONNX 导出、基准压测、E2E 与轻量打包脚本
+├── installer/FieldGuardian.iss # Inno Setup 6 安装包脚本
+├── docs/                       # 毕业设计架构图、ER 图、实测评测报告与高清图表
+├── tests/                      # 14 个自动化单元测试与集成测试模块
+└── project_materials/          # 统一汇总的答辩 PPT、功能演示视频、设计方案、实拍图与动效原稿（不入 Git）
 ```
 
-### 2. 一键启动桌面端
-- **方式一（推荐）**：直接双击根目录 **`启动桌面端.bat`**（自动隐藏黑色控制台窗口，弹出原生桌面窗口）。
-- **方式二（命令行）**：
-  ```powershell
-  python desktop_app.py
-  ```
-- 默认本地演示账号：`404`，密码：`123456`。
+## 快速启动与常用命令
 
-### 3. 常用命令参数
 ```powershell
-python desktop_app.py --check             # 自检依赖、模型权重与 frame_source
-python desktop_app.py --port 15080        # 指定本地端口
-python desktop_app.py --maximized         # 启动时最大化窗口
-python desktop_app.py --no-phone-gateway  # 仅本机运行，不拉起 5001 手机网关
-python desktop_app.py --debug             # 开启 WebView2 DevTools 调试
+# 1. 启动桌面端（或直接双击根目录 启动桌面端.bat）
+python desktop_app.py
+
+# 2. 环境自检 / 自动化冒烟测试
+python desktop_app.py --check
+python desktop_app.py --smoke-test
+
+# 3. 常用参数
+python desktop_app.py --port 15080 --maximized
+python desktop_app.py --no-phone-gateway
+python desktop_app.py --browser-fallback
+
+# 4. 可选：构建 ONNX-Lite 轻量化桌面发行包（~180-250MB，不含 PyTorch）
+powershell -ExecutionPolicy Bypass -File scripts/build_desktop_lite.ps1 -CompileInstaller
 ```
 
-### 4. 可选：打包为绿色便携 `.exe`
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/build_desktop_exe.ps1
-```
-构建产物位于 `dist\农田卫士桌面端\农田卫士桌面端.exe`。
+默认本地管理员账号：`404`，密码：`123456`。

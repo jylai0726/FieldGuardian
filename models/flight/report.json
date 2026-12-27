@@ -1,21 +1,22 @@
 {
   "status": "trained",
-  "model_version": "flight-rf-v2.0",
-  "algorithm": "RandomForestClassifier (120 trees, balanced)",
-  "trained_at": "2026-12-08T02:46:51+00:00",
-  "dataset_samples": 6000,
-  "train_samples": 4800,
-  "test_samples": 1200,
+  "model_version": "flight-hgb-mlp-v3.0",
+  "algorithm": "Soft-Voting Ensemble (HistGradientBoosting + MLP 96-48)",
+  "trained_at": "2026-12-27T11:29:49+00:00",
+  "dataset_samples": 8000,
+  "train_samples": 6400,
+  "test_samples": 1600,
+  "real_weather_records": 5878,
   "class_distribution": {
-    "A": 1597,
-    "B": 877,
-    "C": 656,
-    "D": 2870
+    "A": 1537,
+    "B": 1022,
+    "C": 788,
+    "D": 4653
   },
-  "cv_5fold_macro_f1_mean": 0.8383,
-  "cv_5fold_macro_f1_std": 0.0063,
-  "test_accuracy": 0.9008,
-  "test_macro_f1": 0.8622,
+  "cv_5fold_macro_f1_mean": 0.8952,
+  "cv_5fold_macro_f1_std": 0.0031,
+  "test_accuracy": 0.9419,
+  "test_macro_f1": 0.8937,
   "labels": [
     "A",
     "B",
@@ -24,45 +25,45 @@
   ],
   "confusion_matrix": [
     [
-      297,
-      23,
+      299,
+      8,
       0,
       0
     ],
     [
-      14,
-      149,
+      24,
+      163,
+      17,
+      0
+    ],
+    [
+      0,
+      15,
+      126,
+      17
+    ],
+    [
+      0,
+      0,
       12,
-      0
-    ],
-    [
-      0,
-      19,
-      105,
-      7
-    ],
-    [
-      9,
-      16,
-      19,
-      530
+      919
     ]
   ],
   "feature_importances": {
-    "wind_speed_ms": 0.17,
-    "wind_gust_ms": 0.167,
-    "next2h_max_wind": 0.1032,
-    "next2h_max_gust": 0.0939,
-    "mission_is_spray": 0.0899,
-    "illuminance_lux": 0.0799,
-    "air_temp_c": 0.0685,
-    "visibility_m": 0.0588,
-    "leaf_wetness_pct": 0.0454,
-    "air_humidity_pct": 0.0365,
-    "next2h_total_rain": 0.0253,
-    "rainfall_mm": 0.0224,
-    "is_day": 0.0217,
-    "soil_moisture_pct": 0.0175
+    "wind_gust_ms": 0.1731,
+    "wind_speed_ms": 0.1542,
+    "mission_is_spray": 0.1468,
+    "illuminance_lux": 0.1192,
+    "air_temp_c": 0.094,
+    "is_day": 0.0754,
+    "next2h_total_rain": 0.0664,
+    "rainfall_mm": 0.0404,
+    "next2h_max_wind": 0.0398,
+    "air_humidity_pct": 0.031,
+    "leaf_wetness_pct": 0.0298,
+    "next2h_max_gust": 0.0193,
+    "visibility_m": 0.0083,
+    "soil_moisture_pct": 0.0023
   },
-  "note": "物理安全护栏与农田微气候边界联合生成的四级适飞分类模型，推理阶段始终由第一层硬安全护栏兜底。"
+  "note": "融合 Open-Meteo 河南主产区实测逐小时气象记录（5878 条，占比 45%）与极端边界场景样本（占比 55%）；推理阶段始终由第一层硬安全护栏兜底。"
 }

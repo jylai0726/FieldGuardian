@@ -1,0 +1,67 @@
+{
+  "generated_at": "2026-12-27T11:33:39+00:00",
+  "demo_sample_count": 99,
+  "cascade_runtime": {
+    "pytorch_cold_ms": 667.95,
+    "onnx_cold_ms": 356.66,
+    "onnx_warmup_ms": 82.46,
+    "pytorch_mean_ms": 38.84,
+    "pytorch_p95_ms": 70.89,
+    "onnx_mean_ms": 19.79,
+    "onnx_p95_ms": 31.33,
+    "speedup": 1.96,
+    "top1_agreement": 0.9798,
+    "max_conf_diff": 0.0601
+  },
+  "ood_evaluation": {
+    "ood_samples": 20,
+    "ood_needs_review_rate": 0.8,
+    "ood_entropy_alert_rate": 0.3,
+    "in_dist_samples": 99,
+    "in_dist_ood_false_positive_rate": 0.0404
+  },
+  "backbone_profile": [
+    {
+      "backbone": "YOLOv8n-cls (ONNX 128)",
+      "params_m": 1.44,
+      "cpu_mean_ms": 1.65,
+      "imgsz": 128
+    },
+    {
+      "backbone": "YOLOv8n-cls (PyTorch 128)",
+      "params_m": 1.44,
+      "cpu_mean_ms": 3.86,
+      "imgsz": 128
+    },
+    {
+      "backbone": "MobileNetV3-Small (224)",
+      "params_m": 2.54,
+      "cpu_mean_ms": 22.76,
+      "imgsz": 224
+    },
+    {
+      "backbone": "MobileNetV3-Large (224)",
+      "params_m": 5.48,
+      "cpu_mean_ms": 23.77,
+      "imgsz": 224
+    },
+    {
+      "backbone": "EfficientNet-B0 (224)",
+      "params_m": 5.29,
+      "cpu_mean_ms": 41.85,
+      "imgsz": 224
+    },
+    {
+      "backbone": "ResNet18 (224)",
+      "params_m": 11.69,
+      "cpu_mean_ms": 63.15,
+      "imgsz": 224
+    },
+    {
+      "backbone": "ConvNeXt-Tiny (224)",
+      "params_m": 28.59,
+      "cpu_mean_ms": 148.01,
+      "imgsz": 224
+    }
+  ]
+}

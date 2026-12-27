@@ -966,6 +966,8 @@ def create_app(test_config=None):
     setup_system_governance(app)
     setup_pdf_reports(app)
     setup_explainability(app)
+    from .active_learning import setup_active_learning
+    setup_active_learning(app)
     from .openapi import setup_openapi
     setup_openapi(app)
     return app
