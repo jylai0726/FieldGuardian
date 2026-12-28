@@ -22,8 +22,8 @@
   </a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
-  <img src="https://img.shields.io/badge/AI%20Agent-12%20Tools%20%C2%B7%2025%2F25%20Eval-10B981?style=flat-square" alt="AI Agent 12 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-146%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="146 Tests Passed" />
+  <img src="https://img.shields.io/badge/AI%20Agent-16%20Tools%20%C2%B7%2017%20MCP-10B981?style=flat-square" alt="AI Agent 16 Tools" />
+  <img src="https://img.shields.io/badge/Pytest-151%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="151 Tests Passed" />
   <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
   <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
 </p>
@@ -44,7 +44,7 @@
 
 > **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端 + 统一 `fg` 命令行平台）。
 >
-> 最新 **v4.4.0** 在完整保留 **Linear 双主题 UI + 电子农田热力图 + 16:9 指挥大屏 + 复检拉帘滑块 + 双引擎 SSE AI 农艺副驾驶（12 工具 + 主动预警 + MCP）** 全部业务能力的基础上，全面按 **ODPlatform 工程规范**完成三层包架构重构（`src/fieldguardian/{common,reset,data,app,cli}` + `uv`/`pyproject.toml`/`uv.lock` + 统一 `fg` CLI + 安全回收区 `reset`/`trash` + VOC/YOLO/COCO/LabelMe 统一转换引擎 + 自动化架构适应度测试）。
+> 最新版本在 **ODPlatform 三层包工程架构**（`src/fieldguardian/{common,reset,data,app,cli}` + `uv`/`pyproject.toml`/`uv.lock` + 统一 `fg` CLI + 安全回收区 `reset`/`trash` + VOC/YOLO/COCO/LabelMe 转换引擎 + 自动化架构适应度测试）基础上，全面升级了 **Linear 双主题全栈联动**（含新版/旧版 Three.js 3D 动效与 **3 秒级实时跳动 16:9 指挥大屏**），并将 **双引擎 SSE AI 农艺副驾驶** 拓展至 **16 个领域工具 / 17 个 MCP 工具**，新增 **1–5 图田间会诊 + 土壤缺素鉴别联合处方** 与 **48h 多田块协同联防排班规划**。
 
 ---
 
@@ -67,12 +67,12 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🤖 双引擎 AI 农艺副驾驶（SSE 流式 · 12 工具 · 主动预警 · MCP）</h3>
-      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>、拖图 ONNX 诊病、浏览器原生中文语音问诊、<strong>主动巡检预警扫描</strong>（气象红线/重度病害/摄像头/逾期复检）、<strong>PDF 嵌入 AI 研判摘要</strong>，并提供零依赖 <code>uv run fg agent mcp</code> 标准 MCP Server 桥接；所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
+      <h3>🤖 双引擎 AI 农艺副驾驶（SSE 流式 · 16 工具 · 17 MCP · 主动预警）</h3>
+      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>；新增 <strong>1–5 图批量田间会诊 + 土壤微素（N/Zn/B/Fe/pH）缺素鉴别与「杀菌剂+叶面微肥」联合处方</strong>，以及 <strong>48h 气象窗口多田块联防排班规划</strong>（含电池/药箱补给核算与冲突错峰）；同步支持中文语音问诊、主动巡检预警、PDF 嵌入 AI 摘要及 <code>uv run fg agent mcp</code> 桥接，所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
     </td>
     <td width="50%" valign="top">
-      <h3>🗺️ Linear 双主题 · 电子农田热力图 · 16:9 指挥大屏</h3>
-      <p>采用近黑精密仪器美学与翡翠农艺绿主色，顶部一键切换 <strong>强光教室投影浅色模式</strong>；驾驶舱内置全离线 <strong>电子农田矢量地块热力图</strong>，<code>Alt+P</code> 一键进入 <strong>16:9 汇报指挥大屏</strong>，闭环页提供 <strong>Before/After SVG 拉帘滑块</strong>直观展示防效下降率。</p>
+      <h3>🗺️ Linear 双主题全栈联动 · 3s 指挥大屏 · 双版 3D 动效</h3>
+      <p>采用近黑精密仪器美学与翡翠农艺绿主色，一键切换 <strong>强光教室投影浅色模式</strong>并实时联动全站、<strong>新版/旧版 Three.js 3D 流程场景</strong>与大屏；<code>Alt+P</code> 一键进入 <strong>3 秒自动跳动 16:9 汇报指挥大屏</strong>（ECharts 遥测波形/适飞仪表/土壤五维雷达 + 离线 GIS 矢量热力图 + 场景演练），闭环页提供 <strong>Before/After SVG 拉帘滑块</strong>直观展示防效下降率。</p>
     </td>
   </tr>
   <tr>
@@ -142,7 +142,7 @@
 | **CPU 推理加速与体积** | ONNX Runtime vs PyTorch（级联 / 单干路） | 级联冷启动 **125.05 ms**（vs 638.82 ms）· 均值 **10.01 ms** · 单干路 **3.38 ms** | 冷启动提速 **5.11×** · Top-1 一致率 **100%** · 桌面包体积缩小 **~7×** |
 | **病斑目标检测插件** | `wheat_lesion_det_v1.onnx` (`YOLOv8n-det`, 11.54 MB) | 弱监督定位病斑边界框 + 面积占比严重度分级（实测 `110.2 ms`） | 插件化热切换，与 9 类小麦分类主模型互补 |
 | **无人机适飞决策 v3.0** | `HistGradientBoosting + MLP` 软投票集成 | **准确率 94.19%** · **Macro-F1 0.8937** · 5 折 CV `0.8952 ± 0.0031` | 较 `RandomForest v2.0`（90.69% / 0.8437）提升 **+5.0% Macro-F1** |
-| **服务并发压测与质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.6 ms`，0 错误） | 自动化回归测试 **122/122 通过**，CI 自动门禁 |
+| **服务并发压测与质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.6 ms`，0 错误） | 自动化回归测试 **151 项通过**，CI + `fg check` 自动门禁 |
 
 ### 运行时与算法对比主图
 
@@ -196,7 +196,7 @@ flowchart LR
     subgraph Core["AI 决策与双引擎 Agent 内核"]
         B1["视觉 ONNX 级联与检测插件<br/>温度校准 (T=1.325) + OOD 拒识"]
         B2["适飞决策引擎 v3.0<br/>硬安全规则 + HGB+MLP 软投票"]
-        B3["双引擎 AI 农艺 Agent<br/>OpenAI Tool-Calling / 离线规划器<br/>12 分级工具 + HITL 安全闸门"]
+        B3["双引擎 AI 农艺 Agent<br/>OpenAI Tool-Calling / 离线规划器<br/>16 分级工具 (多图会诊+48h排班) + HITL"]
         B1 --> B3
         B2 --> B3
     end
