@@ -364,6 +364,10 @@ def create_app(test_config=None):
         BACKUP_DIR=str(data_dir / "backups"),
         RUNTIME_DIR=str(work_root / "runtime"),
         USER_CONFIG_DIR=str(work_root / "user_config"),
+        REGISTRY_DIR=str(work_root / "models" / "registry"),
+        MODEL_REGISTRY_DIR=str(work_root / "models" / "registry"),
+        BUILTIN_REGISTRY_DIR=str(assets_root / "models" / "registry"),
+        FLIGHT_MODEL_DIR=str(assets_root / "models" / "flight"),
         MAX_CONTENT_LENGTH=105 * 1024 * 1024,
         MODEL_ADAPTER=None,
         ALLOW_UNTRUSTED_PT_UPLOAD=False,
@@ -398,6 +402,10 @@ def create_app(test_config=None):
             )
         if "DATABASE" in test_config and "BACKUP_DIR" not in test_config:
             app.config["BACKUP_DIR"] = str(Path(test_config["DATABASE"]).parent / "backups")
+        if "MODEL_REGISTRY_DIR" in test_config and "REGISTRY_DIR" not in test_config:
+            app.config["REGISTRY_DIR"] = test_config["MODEL_REGISTRY_DIR"]
+        if "REGISTRY_DIR" in test_config and "MODEL_REGISTRY_DIR" not in test_config:
+            app.config["MODEL_REGISTRY_DIR"] = test_config["REGISTRY_DIR"]
     if app.config.get("MODEL_AUTOLOAD") and app.config.get("MODEL_ADAPTER") is None:
         try:
             from fieldguardian.app.yolo_adapter import YoloCropAdapter, load_report

@@ -156,12 +156,7 @@ def preflight_check(
     if mode not in ("source", "delivery"):
         raise ValueError(f"不支持的自检模式 {mode!r}，可选值：source / delivery")
     base = Path(root) if root is not None else writable_base_dir()
-    if assets_root is not None:
-        assets = Path(assets_root)
-    elif root is not None and (base / "models").is_dir():
-        assets = base
-    else:
-        assets = bundle_root()
+    assets = Path(assets_root) if assets_root is not None else bundle_root()
     vendor_ml = assets / ".vendor" / "ml"
     for p in (str(assets), str(base), str(vendor_ml)):
         if p not in sys.path and Path(p).exists():

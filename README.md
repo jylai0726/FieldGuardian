@@ -142,7 +142,7 @@
 | **CPU 推理加速与体积** | ONNX Runtime vs PyTorch（级联 / 单干路） | 级联冷启动 **125.05 ms**（vs 638.82 ms）· 均值 **10.01 ms** · 单干路 **3.38 ms** | 冷启动提速 **5.11×** · Top-1 一致率 **100%** · 桌面包体积缩小 **~7×** |
 | **病斑目标检测插件** | `wheat_lesion_det_v1.onnx` (`YOLOv8n-det`, 11.54 MB) | 弱监督定位病斑边界框 + 面积占比严重度分级（实测 `110.2 ms`） | 插件化热切换，与 9 类小麦分类主模型互补 |
 | **无人机适飞决策 v3.0** | `HistGradientBoosting + MLP` 软投票集成 | **准确率 94.19%** · **Macro-F1 0.8937** · 5 折 CV `0.8952 ± 0.0031` | 较 `RandomForest v2.0`（90.69% / 0.8437）提升 **+5.0% Macro-F1** |
-| **服务并发压测与质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.6 ms`，0 错误） | 自动化回归测试 **151 项通过**，CI + `fg check` 自动门禁 |
+| **服务并发压测与质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.6 ms`，0 错误） | 自动化架构/业务回归全量通过，`uv lock --check` + Ruff + `fg check --mode source` CI 门禁 |
 
 ### 运行时与算法对比主图
 
@@ -295,7 +295,7 @@ FieldGuardian/
 ├── static/ & templates/            # Linear 双主题、AI 副驾驶、GIS 热力图、16:9 指挥大屏、Three.js 3D
 ├── scripts/                        # ONNX 打包（build_desktop_lite.ps1）、启动辅助与训练评测脚本
 ├── installer/FieldGuardian.iss     # Inno Setup 6 Windows 安装程序脚本
-├── tests/                          # 架构适应度测试 + ODP 基础/清理/数据/CLI 单测 + 132 项原有业务回归（共 151 项）
+├── tests/                          # 架构适应度与反例测试 + ODP 基础/清理/数据/CLI 单测 + 全闭环业务与工作区隔离回归
 ├── docs/                           # 工程架构 docs/architecture.md、docs/adr/、评测基准与 2K 实机截图
 └── .github/                        # uv + ruff + pytest CI 质量门禁与 Issue/PR 规范模板
 ```

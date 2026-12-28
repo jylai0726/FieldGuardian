@@ -105,3 +105,37 @@ def test_fg_check_marks_run_failed_when_delivery_business_check_fails(workspace:
     assert info["ref"] in list_res.output
     assert "失败" in list_res.output
     assert paths.get_workspace() == workspace
+
+
+def test_fg_agent_eval_marks_run_failed_on_partial_failure(
+    workspace: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """When agent benchmark returns 24/25 passed, CLI returns 1 AND run.json must be status='failed'."""
+    from fieldguardian.cli import agent_cmd
+
+    fake_report = {
+        "passed_cases": 24,
+        "total_cases": 25,
+        "overall_pass_rate": 0.96,
+        "tool_selection_accuracy": 0.96,
+        "safety_interception_rate": 1.0,
+        "latency_p50_ms": 2.5,
+        "cases": [
+            {"id": "C01", "passed": True},
+            {"id": "C19", "passed": False},
+        ],
+    }
+    monkeypatch.setattr(agent_cmd, "run_benchmark", lambda _out: fake_report)
+    runner = CliRunner()
+    res = runner.invoke(cli, ["agent", "eval"])
+    assert res.exit_code == 1
+
+    eval_runs = runs.list_runs(stage="eval")
+    assert len(eval_runs) == 1
+    info = eval_runs[0]
+    assert info["status"] == "failed"
+    assert info["error"]["type"] == "AgentEvalFailed"
+    assert info["summary"]["failed_cases"] == ["C19"]
+    run_folder = workspace / info["dir"]
+    assert (run_folder / "config.yaml").is_file()
+    assert (run_folder / "perf.jsonl").is_file()

@@ -10,6 +10,7 @@ from fieldguardian.app.agent_benchmark import run_benchmark
 from fieldguardian.app.db import get_db
 from fieldguardian.app.mcp_server import serve_stdio
 from fieldguardian.app.web import create_app
+from fieldguardian.common.perf import timer
 from fieldguardian.common.run import start_run
 
 
@@ -53,16 +54,26 @@ def alerts_cmd(as_json: bool) -> None:
 )
 def eval_cmd(output: Path | None) -> int:
     """运行 25 用例农艺智能体评测基准，并记入 runs/_workspace/eval/。"""
-    with start_run("eval", command="fg agent eval") as run:
+    cfg = {"output_dir": str(output) if output is not None else "run_dir"}
+    with start_run("eval", config=cfg, command="fg agent eval") as run:
         target_dir = output or run.dir
-        report = run_benchmark(target_dir)
+        with timer("benchmark"):
+            report = run_benchmark(target_dir)
+        failed_cases = [c["id"] for c in (report.get("cases") or []) if not c.get("passed")]
         run.summary.update(
             passed_cases=report["passed_cases"],
             total_cases=report["total_cases"],
+            failed_cases=failed_cases,
             overall_pass_rate=report["overall_pass_rate"],
             safety_interception_rate=report["safety_interception_rate"],
             latency_p50_ms=report["latency_p50_ms"],
         )
+        if report["passed_cases"] != report["total_cases"]:
+            run.mark_failed(
+                f"智能体评测未全部通过：{report['passed_cases']}/{report['total_cases']}"
+                f"（失败 {len(failed_cases)} 项：{', '.join(failed_cases[:5])}）",
+                error_type="AgentEvalFailed",
+            )
     click.echo(
         f"智能体评测完成：{report['passed_cases']}/{report['total_cases']} 通过"
         f"（工具准确率 {report['tool_selection_accuracy'] * 100:.1f}%，"

@@ -224,19 +224,26 @@ class _AutoScheduler:
 
 
 def setup_v2(app):
+    from fieldguardian.common.paths import resolve_resource_root
+
     weather = (
         app.extensions.get("weather_provider") or app.config.get("WEATHER_ADAPTER") or OpenMeteo()
     )
     app.extensions["weather_provider"] = weather
-    app.config.setdefault(
-        "FLIGHT_MODEL_DIR", str(Path(__file__).resolve().parents[3] / "models" / "flight")
-    )
-    app.config.setdefault("REGISTRY_DIR", str(registry_root()))
+    assets_root = resolve_resource_root()
+    app.config.setdefault("FLIGHT_MODEL_DIR", str(assets_root / "models" / "flight"))
+    app.config.setdefault("REGISTRY_DIR", str(registry_root(app.config.get("WORKSPACE_ROOT"))))
+    app.config.setdefault("BUILTIN_REGISTRY_DIR", str(assets_root / "models" / "registry"))
 
     with app.app_context():
         db = get_db()
         _migrate_v2(db)
-        sync_registry(db, app.config["MODEL_RELEASE_DIR"], app.config["REGISTRY_DIR"])
+        sync_registry(
+            db,
+            app.config["MODEL_RELEASE_DIR"],
+            app.config["REGISTRY_DIR"],
+            builtin_reg_dir=app.config.get("BUILTIN_REGISTRY_DIR"),
+        )
         if not app.testing:
             try:
                 load_flight_model(app.config["FLIGHT_MODEL_DIR"])
@@ -833,9 +840,9 @@ def setup_v2(app):
             "labels": labels_dict,
             "enabled": 1,
         }
-        (plugin_dir / "plugin.json").write_text(
-            json.dumps(plugin_manifest, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        from fieldguardian.common.fileio import write_json
+
+        write_json(plugin_dir / "plugin.json", plugin_manifest)
 
         db.execute(
             """INSERT INTO registered_models

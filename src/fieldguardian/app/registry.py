@@ -91,7 +91,9 @@ def now_iso():
 
 
 def registry_root(app_root=None):
-    root = Path(app_root) if app_root else Path(__file__).resolve().parents[3]
+    from fieldguardian.common.paths import resolve_app_workspace
+
+    root = Path(app_root) if app_root else resolve_app_workspace()
     d = root / "models" / "registry"
     d.mkdir(parents=True, exist_ok=True)
     return d
@@ -101,7 +103,7 @@ def _sha256(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def sync_registry(db, release_dir, reg_dir=None):
+def sync_registry(db, release_dir, reg_dir=None, builtin_reg_dir=None):
     """Sync the 2 primary models + optional soybean plugin from models/release AND scan models/registry/."""
     release_path = Path(release_dir)
     manifest_path = release_path / "manifest.json"
@@ -174,11 +176,15 @@ def sync_registry(db, release_dir, reg_dir=None):
                 ),
             )
 
-    # Scan bundled plugins in frozen ONNX-lite bundles and then writable user registry dir
+    # Scan read-only bundled plugins (when distinct) and then writable workspace registry dir
     scanned = 0
-    bundled_reg = (release_path.parent / "registry").resolve()
+    bundled_reg = (
+        Path(builtin_reg_dir).resolve()
+        if builtin_reg_dir
+        else (release_path.parent / "registry").resolve()
+    )
     target_reg = Path(reg_dir or registry_root()).resolve()
-    if getattr(sys, "frozen", False) and bundled_reg.is_dir() and bundled_reg != target_reg:
+    if bundled_reg.is_dir() and bundled_reg != target_reg:
         scanned += scan_plugin_directory(db, bundled_reg)
     scanned += scan_plugin_directory(db, target_reg)
     db.commit()

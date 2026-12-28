@@ -9,7 +9,7 @@ import click
 
 from fieldguardian.app.flight_train import train_and_save
 from fieldguardian.cli.table import format_table
-from fieldguardian.common.paths import get_workspace, resolve_resource_root
+from fieldguardian.common.paths import get_workspace
 from fieldguardian.common.run import start_run
 
 
@@ -24,7 +24,7 @@ def train_group() -> None:
     "output_dir",
     type=click.Path(path_type=Path),
     default=None,
-    help="模型输出目录（默认 <resource_root>/models/flight）。",
+    help="模型输出目录（默认写入当前工作区 <workspace>/models/flight）。",
 )
 @click.option("--samples", default=8000, show_default=True, type=int, help="训练总样本数。")
 @click.option("--seed", default=20261208, show_default=True, type=int, help="随机种子。")
@@ -38,11 +38,9 @@ def train_flight_cmd(
     output_dir: Path | None, samples: int, seed: int, offline: bool, as_json: bool
 ) -> int:
     """训练并导出无人机适飞决策集成模型（HGB + MLP v3.0）。"""
-    get_workspace()
+    ws = get_workspace()
     target = (
-        output_dir.expanduser().resolve()
-        if output_dir is not None
-        else (resolve_resource_root() / "models" / "flight")
+        output_dir.expanduser().resolve() if output_dir is not None else (ws / "models" / "flight")
     )
     cfg = {
         "task": "flight_suitability",

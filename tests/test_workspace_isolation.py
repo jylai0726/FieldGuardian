@@ -134,6 +134,11 @@ def test_all_entrypoints_respect_fg_home_workspace_a_b_isolation(
     assert Path(app_a.config["UPLOAD_DIR"]) == ws_a / "data" / "uploads"
     assert Path(app_a.config["RUNTIME_DIR"]) == ws_a / "runtime"
     assert Path(app_a.config["USER_CONFIG_DIR"]) == ws_a / "user_config"
+    assert Path(app_a.config["REGISTRY_DIR"]) == ws_a / "models" / "registry"
+    assert (
+        Path(app_a.config["MODEL_RELEASE_DIR"])
+        == paths.resolve_resource_root() / "models" / "release"
+    )
 
     client_a = app_a.test_client()
     hdr_a = _login_csrf(client_a)
@@ -160,6 +165,16 @@ def test_all_entrypoints_respect_fg_home_workspace_a_b_isolation(
     assert Path(app_b.config["DATABASE"]) == ws_b / "data" / "farmguard.sqlite3"
     assert Path(app_b.config["UPLOAD_DIR"]) == ws_b / "data" / "uploads"
     assert Path(app_b.config["USER_CONFIG_DIR"]) == ws_b / "user_config"
+    assert Path(app_b.config["REGISTRY_DIR"]) == ws_b / "models" / "registry"
+    assert Path(app_b.config["REGISTRY_DIR"]) != Path(app_a.config["REGISTRY_DIR"])
+
+    # Creating models/registry inside ws_b MUST NOT trick preflight_check into treating ws_b as read-only assets_root
+    from fieldguardian.app.desktop_runtime import preflight_check
+
+    (ws_b / "models" / "registry").mkdir(parents=True, exist_ok=True)
+    pf_b = preflight_check(ws_b, mode="source")
+    assert pf_b["passed"] is True, pf_b["checks"]
+    assert Path(pf_b["assets_root"]) == paths.resolve_resource_root()
 
     client_b = app_b.test_client()
     hdr_b = _login_csrf(client_b)

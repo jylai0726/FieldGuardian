@@ -24,7 +24,7 @@ from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from fieldguardian.common.fileio import write_json
+from fieldguardian.common.fileio import atomic_write_via, write_json
 from fieldguardian.common.perf import timer
 from fieldguardian.common.run import current_run
 
@@ -404,9 +404,7 @@ def train_and_save(
             "sklearn_version": sklearn.__version__,
         }
         model_path = out / "flight_suitability.joblib"
-        tmp_model = out / ".flight_suitability.joblib.tmp"
-        joblib.dump(artifact, tmp_model, compress=3)
-        tmp_model.replace(model_path)
+        atomic_write_via(model_path, lambda tmp: joblib.dump(artifact, tmp, compress=3))
         weights_sha256 = hashlib.sha256(model_path.read_bytes()).hexdigest()
 
         source_note = (

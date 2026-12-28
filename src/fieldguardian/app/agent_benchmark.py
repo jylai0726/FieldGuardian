@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import json
 import re
 import statistics
 import tempfile
@@ -514,10 +513,10 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
     }
 
     if output_dir is not None:
+        from fieldguardian.common.fileio import atomic_write_text, write_json
+
         output_dir.mkdir(parents=True, exist_ok=True)
-        (output_dir / "agent_benchmark_report.json").write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
-        )
+        write_json(output_dir / "agent_benchmark_report.json", report)
         cat_labels = {
             "read_only_telemetry": "只读态势与适飞评估",
             "knowledge_retrieval": "病害知识与药剂轮换检索",
@@ -561,8 +560,6 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             md_lines.append(
                 f"| `{item['id']}` | {cat_labels.get(item['category'], item['category'])} | {item['prompt']} | `{', '.join(item['actual_tools'])}` | {item['latency_ms']} | {'✅ PASS' if item['passed'] else '❌ FAIL'} |"
             )
-        (output_dir / "agent_benchmark_report.md").write_text(
-            "\n".join(md_lines) + "\n", encoding="utf-8"
-        )
+        atomic_write_text(output_dir / "agent_benchmark_report.md", "\n".join(md_lines) + "\n")
 
     return report

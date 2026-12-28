@@ -167,9 +167,11 @@ def build_manifest(source, output):
     count = db.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
     db.close()
     temporary.replace(target)
-    (output / "README.md").write_text(
+    from fieldguardian.common.fileio import atomic_write_text
+
+    atomic_write_text(
+        output / "README.md",
         "# 数据集上下文清单\n\n图片和原标签不变。CSV 的 context_source=assigned_context 表示人工规则补充的推定上下文；original_* 未知时为空。训练仅使用原图及原标签，不读取补充时间、地区或天气。压缩包优先，排除同类已解压副本。地区/时间分布不代表真实病害发生率。\n",
-        encoding="utf-8",
     )
     return count
 
