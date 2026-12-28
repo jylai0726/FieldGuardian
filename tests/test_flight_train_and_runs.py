@@ -139,3 +139,121 @@ def test_fg_agent_eval_marks_run_failed_on_partial_failure(
     run_folder = workspace / info["dir"]
     assert (run_folder / "config.yaml").is_file()
     assert (run_folder / "perf.jsonl").is_file()
+
+
+def test_flight_model_dir_prefers_workspace_over_builtin_and_env_override(
+    workspace: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """适飞推理目录解析优先级：FG_FLIGHT_MODEL_DIR > 工作区自训练模型 > 内置只读资源模型。"""
+    from fieldguardian.app.flight_ml import ENV_FLIGHT_MODEL_DIR, resolve_flight_model_dir
+
+    monkeypatch.delenv(ENV_FLIGHT_MODEL_DIR, raising=False)
+    assert resolve_flight_model_dir(workspace, REPO_ROOT) == (REPO_ROOT / "models" / "flight")
+
+    ws_model_dir = workspace / "models" / "flight"
+    ws_model_dir.mkdir(parents=True, exist_ok=True)
+    (ws_model_dir / "flight_suitability.joblib").write_bytes(b"stub-model")
+    assert resolve_flight_model_dir(workspace, REPO_ROOT) == ws_model_dir.resolve()
+
+    custom_dir = tmp_path / "custom_flight_model"
+    custom_dir.mkdir()
+    monkeypatch.setenv(ENV_FLIGHT_MODEL_DIR, str(custom_dir))
+    assert resolve_flight_model_dir(workspace, REPO_ROOT) == custom_dir.resolve()
+
+
+@pytest.mark.parametrize(
+    "bad_args",
+    [
+        ["train", "flight", "--samples", "10", "--offline"],
+        ["train", "flight", "--samples", "999999", "--offline"],
+        ["train", "flight", "--samples", "300", "--seed", "-1", "--offline"],
+    ],
+)
+def test_fg_train_flight_rejects_out_of_range_params(workspace: Path, bad_args: list[str]):
+    """超范围训练参数应直接返回 USER_ERROR(1) 和中文提示，且不产生脏运行记录。"""
+    from fieldguardian.common.errors import ExitCode
+
+    runner = CliRunner()
+    res = runner.invoke(cli, bad_args)
+    assert res.exit_code == ExitCode.USER_ERROR, res.output
+    assert "超出有效范围" in res.output
+    assert runs.list_runs(stage="train") == []
+
+
+def test_prepare_seed_data_sanitizes_private_records_without_touching_source(tmp_path: Path):
+    """seed_data 脱敏脚本只读复制业务库，清理会话/对话/审计/非演示任务，且仅拷贝被引用的演示图。"""
+    import contextlib
+    import importlib.util
+    import sqlite3
+
+    from fieldguardian.app.web import create_app
+
+    src_data = tmp_path / "live_data"
+    src_db = src_data / "farmguard.sqlite3"
+    src_uploads = src_data / "uploads"
+    app = create_app(
+        {
+            "TESTING": True,
+            "DATABASE": str(src_db),
+            "UPLOAD_DIR": str(src_uploads),
+            "RUNTIME_DIR": str(tmp_path / "runtime"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
+    del app
+
+    (src_uploads / "demo_keep.jpg").write_bytes(b"demo-img")
+    (src_uploads / "private_drop.jpg").write_bytes(b"priv-img")
+    (src_uploads / "orphan_drop.jpg").write_bytes(b"orphan-img")
+
+    with contextlib.closing(sqlite3.connect(src_db)) as db:
+        db.execute(
+            "INSERT INTO tasks(id,name,source,import_type,is_demo,created_at) VALUES(1,'演示任务','manual','local',1,'2026-01-01T00:00:00+08:00')"
+        )
+        db.execute(
+            "INSERT INTO tasks(id,name,source,import_type,is_demo,created_at) VALUES(2,'个人测试任务','manual','local',0,'2026-01-01T00:00:00+08:00')"
+        )
+        db.execute(
+            "INSERT INTO photos(id,task_id,filename,storage_key,upload_status,created_at) VALUES(1,1,'a.jpg','demo_keep.jpg','success','2026-01-01T00:00:00+08:00')"
+        )
+        db.execute(
+            "INSERT INTO photos(id,task_id,filename,storage_key,upload_status,created_at) VALUES(2,2,'b.jpg','private_drop.jpg','success','2026-01-01T00:00:00+08:00')"
+        )
+        db.execute(
+            "INSERT INTO auth_sessions(token_hash,username,expires_at) VALUES('tok','404','2099-01-01')"
+        )
+        db.execute(
+            "INSERT INTO agent_sessions(id,username,title,created_at,updated_at) VALUES('s1','404','dev chat','2026-01-01','2026-01-01')"
+        )
+        db.execute(
+            "INSERT INTO agent_messages(session_id,role,content,created_at) VALUES('s1','user','secret','2026-01-01')"
+        )
+        db.execute(
+            "INSERT INTO audit_logs(actor,actor_role,action,resource_type,created_at) VALUES('404','admin','test','api','2026-01-01')"
+        )
+        db.commit()
+
+    spec = importlib.util.spec_from_file_location(
+        "prepare_seed_data", REPO_ROOT / "scripts" / "prepare_seed_data.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    out_dir = tmp_path / "seed_data"
+    manifest = mod.prepare_seed_data(src_db, src_uploads, out_dir)
+    assert manifest["upload_files_copied"] == 1
+    assert (out_dir / "uploads" / "demo_keep.jpg").is_file()
+    assert not (out_dir / "uploads" / "private_drop.jpg").exists()
+    assert not (out_dir / "uploads" / "orphan_drop.jpg").exists()
+    assert manifest["table_counts"]["tasks"] == 1
+    assert manifest["table_counts"]["photos"] == 1
+    assert manifest["table_counts"]["auth_sessions"] == 0
+    assert manifest["table_counts"]["agent_messages"] == 0
+    assert manifest["table_counts"]["audit_logs"] == 0
+
+    with contextlib.closing(sqlite3.connect(src_db)) as db:
+        assert db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0] == 2
+        assert db.execute("SELECT COUNT(*) FROM auth_sessions").fetchone()[0] == 1
+        assert db.execute("SELECT COUNT(*) FROM agent_messages").fetchone()[0] == 1

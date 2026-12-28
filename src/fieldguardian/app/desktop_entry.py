@@ -21,7 +21,6 @@ from fieldguardian.app.desktop_runtime import (
     DesktopServerManager,
     detect_webview2_runtime,
     preflight_check,
-    project_root,
     writable_base_dir,
 )
 from fieldguardian.app.desktop_single_instance import SingleInstanceGuard
@@ -77,6 +76,7 @@ class DesktopLaunchOptions:
     """桌面端启动参数。"""
 
     check: bool = False
+    check_mode: str = "delivery"
     port: int = 0
     no_phone_gateway: bool = False
     width: int = 1440
@@ -124,12 +124,11 @@ def run_desktop(options: DesktopLaunchOptions) -> tuple[int, dict[str, Any] | No
     Returns:
         (退出码, 可选结构化报告字典，供 CLI 输出)。
     """
-    root = project_root()
     work_root = writable_base_dir()
     _configure_stdio_and_logging(work_root)
 
     if options.check:
-        report = preflight_check(None if getattr(sys, "frozen", False) else root)
+        report = preflight_check(work_root, mode=options.check_mode)
         return (0 if report["passed"] else 1), report
 
     import webview

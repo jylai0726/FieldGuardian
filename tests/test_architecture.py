@@ -235,3 +235,32 @@ def test_unified_version_across_package_health_and_preflight(tmp_path: Path):
         == 303
     )
     assert c.get("/api/openapi.json").get_json()["info"]["version"] == __version__
+
+
+def test_packaging_and_installer_version_and_lock_contract():
+    """封包脚本与 Inno Setup 安装器必须对齐项目版本、使用 uv.lock 且仅打包脱敏 seed_data/。"""
+    import re
+    import tomllib
+
+    pyproj = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproj["project"]["version"] == __version__
+    build_deps = pyproj.get("dependency-groups", {}).get("build", [])
+    assert any(d.lower().startswith("pyinstaller") for d in build_deps)
+
+    iss_text = (REPO_ROOT / "installer" / "FieldGuardian.iss").read_text(encoding="utf-8")
+    m = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', iss_text)
+    assert m is not None, "FieldGuardian.iss 缺少 MyAppVersion 定义"
+    assert m.group(1) == __version__
+    assert "#ifndef MyAppVersion" in iss_text
+
+    ps1_text = (REPO_ROOT / "scripts" / "build_desktop_lite.ps1").read_text(encoding="utf-8")
+    assert "uv lock --check" in ps1_text
+    assert "uv sync --locked --no-dev --group build" in ps1_text
+    assert "sklearn_version" in ps1_text
+    assert "/DMyAppVersion=" in ps1_text
+    assert r"seed_data\farmguard.sqlite3" in ps1_text
+    assert r"seed_data\uploads" in ps1_text
+    assert "-m pip install" not in ps1_text
+    assert r"\data\farmguard.sqlite3" not in ps1_text
+    assert r"\data\uploads" not in ps1_text
+    assert "4.3.1" not in ps1_text

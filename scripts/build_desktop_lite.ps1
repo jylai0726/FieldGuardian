@@ -2,15 +2,17 @@
 .SYNOPSIS
     Build a lightweight ONNX-only standalone desktop bundle + portable ZIP + optional Inno Setup installer.
 .DESCRIPTION
-    Creates an isolated virtual environment WITHOUT PyTorch/Ultralytics/Matplotlib/Playwright,
-    packages desktop_app.py via PyInstaller --onedir with all ONNX weights, flight ML v3.0,
-    YOLOv8n-det ONNX plugin, and seed demo database, then produces a portable .zip and Inno Setup .exe.
+    Uses uv + uv.lock (`uv sync --locked --no-dev --group build`) to construct a reproducible,
+    ONNX-only isolated build environment WITHOUT PyTorch/Ultralytics/Matplotlib/Playwright/Pytest,
+    verifies scikit-learn version matches models/flight/report.json, packages desktop entry via
+    PyInstaller --onedir using curated seed_data/ (never live workspace data/), and syncs all
+    artifact/installer versions from fieldguardian.__version__.
 #>
 [CmdletBinding()]
 param(
-    [string]$PythonExe = "python",
     [switch]$CompileInstaller,
-    [switch]$SkipVenvInstall
+    [switch]$SkipVenvInstall,
+    [switch]$RefreshSeedData
 )
 
 $ErrorActionPreference = "Stop"
@@ -19,38 +21,93 @@ Set-Location -LiteralPath $Root
 
 $BuildVenv = Join-Path $Root "build\venv-lite"
 $DistDir = Join-Path $Root "dist\FieldGuardian"
-$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v4.4.0-win64-portable.zip"
+$VenvPy = Join-Path $BuildVenv "Scripts\python.exe"
 
-Write-Host "[1/6] Verifying ONNX models and flight ML artifacts..." -ForegroundColor Cyan
+Write-Host "[1/6] Verifying uv lockfile, ONNX models, flight ML artifacts, and curated seed_data..." -ForegroundColor Cyan
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    throw "uv CLI not found on PATH. Please install uv (https://docs.astral.sh/uv/) before packaging."
+}
+& uv lock --check --offline
+if ($LASTEXITCODE -ne 0) {
+    throw "uv.lock is out of sync with pyproject.toml. Run 'uv lock' first."
+}
+
 foreach ($req in @(
     "models\onnx\manifest.onnx.json",
     "models\release\manifest.json",
-    "models\flight\flight_suitability.joblib"
+    "models\flight\flight_suitability.joblib",
+    "models\flight\report.json"
 )) {
     if (-not (Test-Path (Join-Path $Root $req))) {
         throw "Required artifact missing: $req"
     }
 }
 
-Write-Host "[2/6] Preparing clean ONNX-only virtual environment ($BuildVenv)..." -ForegroundColor Cyan
-if (-not (Test-Path (Join-Path $BuildVenv "Scripts\python.exe"))) {
-    & $PythonExe -m venv $BuildVenv
+if ($RefreshSeedData) {
+    Write-Host "  Refreshing sanitized seed_data/ snapshot via scripts\prepare_seed_data.py..." -ForegroundColor Yellow
+    & uv run python (Join-Path $Root "scripts\prepare_seed_data.py")
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to prepare seed_data snapshot."
+    }
 }
-$VenvPy = Join-Path $BuildVenv "Scripts\python.exe"
-if (-not $SkipVenvInstall) {
-    & $VenvPy -m pip install --upgrade pip --quiet
-    & $VenvPy -m pip install --quiet `
-        click pyyaml flask waitress pywebview pystray pillow opencv-python-headless `
-        numpy scipy scikit-learn joblib onnxruntime reportlab qrcode pyinstaller
-    & $VenvPy -m pip install --quiet --no-deps -e $Root
+
+foreach ($seedReq in @(
+    "seed_data\farmguard.sqlite3",
+    "seed_data\uploads"
+)) {
+    if (-not (Test-Path (Join-Path $Root $seedReq))) {
+        throw "Curated seed data missing: $seedReq. Live data/ is intentionally NOT packaged directly. Run 'uv run python scripts/prepare_seed_data.py' (or pass -RefreshSeedData) to build and inspect seed_data/ first."
+    }
 }
+
+Write-Host "[2/6] Syncing locked ONNX-only build environment via uv.lock ($BuildVenv)..." -ForegroundColor Cyan
+if (-not $SkipVenvInstall -or -not (Test-Path $VenvPy)) {
+    $PrevUvEnv = $env:UV_PROJECT_ENVIRONMENT
+    try {
+        $env:UV_PROJECT_ENVIRONMENT = $BuildVenv
+        & uv sync --locked --no-dev --group build
+        if ($LASTEXITCODE -ne 0) {
+            throw "uv sync --locked --no-dev --group build failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        if ($null -eq $PrevUvEnv) {
+            Remove-Item Env:UV_PROJECT_ENVIRONMENT -ErrorAction SilentlyContinue
+        } else {
+            $env:UV_PROJECT_ENVIRONMENT = $PrevUvEnv
+        }
+    }
+}
+
+Write-Host "  Checking version metadata, sklearn compatibility, and lean ONNX-only boundary..." -ForegroundColor Cyan
+$AppVersion = (& $VenvPy -c "import importlib.util, json, tomllib, sklearn, fieldguardian
+from pathlib import Path
+root = Path(r'$Root')
+pyproj_ver = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
+pkg_ver = fieldguardian.__version__
+if pyproj_ver != pkg_ver:
+    raise SystemExit(f'Version mismatch: pyproject.toml={pyproj_ver} != fieldguardian.__version__={pkg_ver}')
+report = json.loads((root / 'models/flight/report.json').read_text(encoding='utf-8'))
+expected_sk = report.get('sklearn_version')
+if expected_sk and sklearn.__version__ != expected_sk:
+    raise SystemExit(f'scikit-learn version mismatch: build env={sklearn.__version__}, flight model expects={expected_sk}')
+forbidden = [m for m in ('torch', 'ultralytics', 'pytest', 'playwright', 'fitz') if importlib.util.find_spec(m) is not None]
+if forbidden:
+    raise SystemExit(f'Unexpected heavy/dev dependencies in build env: {forbidden}')
+print(pkg_ver)").Trim()
+if ($LASTEXITCODE -ne 0 -or -not $AppVersion) {
+    throw "Pre-pack environment verification failed."
+}
+
+$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v$AppVersion-win64-portable.zip"
+Write-Host "  Verified FieldGuardian v$AppVersion (locked uv.lock, sklearn matches flight model, ONNX-only)." -ForegroundColor Green
 
 Write-Host "[3/6] Generating Windows .ico brand icon..." -ForegroundColor Cyan
 $IconPath = Join-Path $Root "build\fieldguardian.ico"
 New-Item -ItemType Directory -Force -Path (Join-Path $Root "build") | Out-Null
 & $VenvPy -c "from fieldguardian.app.desktop_tray import build_brand_tray_icon; img=build_brand_tray_icon(256); img.save(r'$IconPath', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+if ($LASTEXITCODE -ne 0) { throw "Icon generation failed." }
 
-Write-Host "[4/6] Running PyInstaller --onedir (zero PyTorch/Ultralytics/Matplotlib/Playwright)..." -ForegroundColor Cyan
+Write-Host "[4/6] Running PyInstaller --onedir (locked ONNX-only bundle + curated seed_data/)..." -ForegroundColor Cyan
 $PyiArgs = @(
     "-m", "PyInstaller",
     "--noconfirm", "--clean", "--onedir", "--windowed",
@@ -99,8 +156,8 @@ $PyiArgs = @(
     "--add-data", "$Root\training\demo;training\demo",
     "--add-data", "$Root\docs\benchmarks\calibration_report.json;docs\benchmarks",
     "--add-data", "$Root\docs\benchmarks\flight_ablation_report.json;docs\benchmarks",
-    "--add-data", "$Root\data\farmguard.sqlite3;seed_data",
-    "--add-data", "$Root\data\uploads;seed_data\uploads",
+    "--add-data", "$Root\seed_data\farmguard.sqlite3;seed_data",
+    "--add-data", "$Root\seed_data\uploads;seed_data\uploads",
     (Join-Path $Root "scripts\pyi_desktop_entry.py")
 )
 & $VenvPy @PyiArgs
@@ -116,7 +173,7 @@ $ZipMB = [math]::Round(((Get-Item $PortableZip).Length / 1MB), 1)
 Write-Host "Built portable ZIP: $PortableZip ($ZipMB MB)" -ForegroundColor Green
 
 if ($CompileInstaller) {
-    Write-Host "[6/6] Compiling Inno Setup 6 installer..." -ForegroundColor Cyan
+    Write-Host "[6/6] Compiling Inno Setup 6 installer (v$AppVersion)..." -ForegroundColor Cyan
     $IsccPath = $null
     $cmd = Get-Command ISCC.exe -ErrorAction SilentlyContinue
     if ($cmd) { $IsccPath = $cmd.Source }
@@ -132,12 +189,13 @@ if ($CompileInstaller) {
     if (-not $IsccPath) {
         Write-Warning "ISCC.exe (Inno Setup 6) not found. Skipping Setup .exe compilation."
     } else {
-        & $IsccPath (Join-Path $Root "installer\FieldGuardian.iss")
+        & $IsccPath "/DMyAppVersion=$AppVersion" (Join-Path $Root "installer\FieldGuardian.iss")
         if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed with exit code $LASTEXITCODE" }
-        $SetupExe = Join-Path $Root "dist\installer\FieldGuardian-Desktop-Setup-4.3.1.exe"
-        if (Test-Path $SetupExe) {
-            $SetupMB = [math]::Round(((Get-Item $SetupExe).Length / 1MB), 1)
-            Write-Host "Built Inno Setup installer: $SetupExe ($SetupMB MB)" -ForegroundColor Green
+        $SetupExe = Join-Path $Root "dist\installer\FieldGuardian-Desktop-Setup-$AppVersion.exe"
+        if (-not (Test-Path $SetupExe)) {
+            throw "Expected Inno Setup artifact not found: $SetupExe"
         }
+        $SetupMB = [math]::Round(((Get-Item $SetupExe).Length / 1MB), 1)
+        Write-Host "Built Inno Setup installer: $SetupExe ($SetupMB MB)" -ForegroundColor Green
     }
 }

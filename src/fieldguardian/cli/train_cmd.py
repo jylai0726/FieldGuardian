@@ -7,7 +7,7 @@ from pathlib import Path
 
 import click
 
-from fieldguardian.app.flight_train import train_and_save
+from fieldguardian.app.flight_train import train_and_save, validate_train_params
 from fieldguardian.cli.table import format_table
 from fieldguardian.common.paths import get_workspace
 from fieldguardian.common.run import start_run
@@ -38,6 +38,7 @@ def train_flight_cmd(
     output_dir: Path | None, samples: int, seed: int, offline: bool, as_json: bool
 ) -> int:
     """训练并导出无人机适飞决策集成模型（HGB + MLP v3.0）。"""
+    validate_train_params(n_samples=samples, seed=seed)
     ws = get_workspace()
     target = (
         output_dir.expanduser().resolve() if output_dir is not None else (ws / "models" / "flight")
@@ -80,6 +81,10 @@ def train_flight_cmd(
                 f"{report['cv_5fold_macro_f1_mean']:.4f} ± {report['cv_5fold_macro_f1_std']:.4f}",
             ],
             ["权重 SHA256", str(report.get("weights_sha256") or "")[:16]],
+            [
+                "推理启用方式",
+                "工作区 <workspace>/models/flight 下模型重启后自动优先加载（也可用 FG_FLIGHT_MODEL_DIR 显式指定）",
+            ],
         ]
         for line in format_table(["指标项", "值"], rows):
             click.echo(line)

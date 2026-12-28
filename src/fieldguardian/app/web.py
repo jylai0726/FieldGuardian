@@ -82,6 +82,7 @@ __all__ = [
 
 
 def create_app(test_config=None):
+    from fieldguardian.app.flight_ml import resolve_flight_model_dir
     from fieldguardian.common.errors import ConfigError
     from fieldguardian.common.paths import (
         resolve_app_workspace,
@@ -127,7 +128,7 @@ def create_app(test_config=None):
         REGISTRY_DIR=str(work_root / "models" / "registry"),
         MODEL_REGISTRY_DIR=str(work_root / "models" / "registry"),
         BUILTIN_REGISTRY_DIR=str(assets_root / "models" / "registry"),
-        FLIGHT_MODEL_DIR=str(assets_root / "models" / "flight"),
+        FLIGHT_MODEL_DIR=str(resolve_flight_model_dir(work_root, assets_root)),
         MAX_CONTENT_LENGTH=105 * 1024 * 1024,
         MODEL_ADAPTER=None,
         ALLOW_UNTRUSTED_PT_UPLOAD=False,

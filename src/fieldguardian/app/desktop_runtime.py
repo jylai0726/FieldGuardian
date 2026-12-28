@@ -271,7 +271,12 @@ def preflight_check(
         has_live_data = (base / "data" / "farmguard.sqlite3").is_file() and (
             base / "data" / "uploads"
         ).is_dir()
-        has_seed_data = (assets / "seed_data" / "farmguard.sqlite3").is_file()
+        allow_seed_fallback = getattr(sys, "frozen", False) or base.resolve() == assets.resolve()
+        has_seed_data = (
+            allow_seed_fallback
+            and (assets / "seed_data" / "farmguard.sqlite3").is_file()
+            and (assets / "seed_data" / "uploads").is_dir()
+        )
         checks.append(
             {
                 "item": "demo database and uploads",
@@ -342,6 +347,7 @@ class DesktopServerManager:
             os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
             os.environ["FARMGUARD_RUN_MODE"] = "desktop"
 
+            from fieldguardian.app.flight_ml import resolve_flight_model_dir
             from fieldguardian.app.web import create_app
 
             cfg = dict(self.app_config)
@@ -365,7 +371,7 @@ class DesktopServerManager:
             cfg.setdefault("USER_CONFIG_DIR", str(work_dir / "user_config"))
             cfg.setdefault("MODEL_RELEASE_DIR", str(assets_dir / "models" / "release"))
             cfg.setdefault("MODEL_ONNX_DIR", str(assets_dir / "models" / "onnx"))
-            cfg.setdefault("FLIGHT_MODEL_DIR", str(assets_dir / "models" / "flight"))
+            cfg.setdefault("FLIGHT_MODEL_DIR", str(resolve_flight_model_dir(work_dir, assets_dir)))
             cfg.setdefault("DATASET_SOURCE", str(assets_dir / "datasets" / "original"))
             cfg.setdefault(
                 "DATASET_CATALOG", str(assets_dir / "datasets" / "metadata" / "catalog.sqlite3")

@@ -203,3 +203,31 @@ def test_workflow_new_and_legacy_compare_routes(tmp_path):
     assert 'href="/workflow-scene"' in old_html
     assert "切换新版" in old_html
     assert "/static/legacy-scene.js" in old_html
+
+
+def test_fg_desktop_check_respects_fg_home(workspace: Path):
+    """源码模式下的 `fg desktop --check` 必须遵循 FG_HOME 定位工作区，而不是写死检查源码根目录。"""
+    import json
+
+    from click.testing import CliRunner
+
+    from fieldguardian.cli.app import cli
+
+    repo = Path(__file__).resolve().parents[1]
+    runner = CliRunner()
+
+    src_res = runner.invoke(cli, ["desktop", "--check", "--mode", "source"])
+    assert src_res.exit_code == 0, src_res.output
+    src_report = json.loads(src_res.output)
+    assert src_report["passed"] is True
+    assert src_report["mode"] == "source"
+    assert Path(src_report["root"]).resolve() == workspace.resolve()
+    assert Path(src_report["assets_root"]).resolve() == repo.resolve()
+
+    deliv_res = runner.invoke(cli, ["desktop", "--check", "--mode", "delivery"])
+    assert deliv_res.exit_code == 1
+    deliv_report = json.loads(deliv_res.output)
+    assert deliv_report["passed"] is False
+    assert Path(deliv_report["root"]).resolve() == workspace.resolve()
+    checks = {c["item"]: c["ok"] for c in deliv_report["checks"]}
+    assert checks["demo database and uploads"] is False

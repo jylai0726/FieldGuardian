@@ -51,6 +51,9 @@ dev = [
     "pytest>=8.3.0",
     "ruff>=0.11.0",
 ]
+build = [
+    "pyinstaller>=6.10,<7",
+]
 
 # ---------------------------------------------------------------------
 # ruff：代码检查（uv run ruff check）+ 格式化（uv run ruff format）

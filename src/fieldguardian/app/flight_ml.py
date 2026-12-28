@@ -1,6 +1,7 @@
 """Hybrid flight suitability engine: Layer-1 hard safety gate + Layer-2 scikit-learn ML grader (A/B/C/D)."""
 
 import json
+import os
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -35,28 +36,58 @@ GRADE_META = {
 
 GRADE_WEIGHTS = {"A": 95.0, "B": 78.0, "C": 58.0, "D": 22.0}
 
+ENV_FLIGHT_MODEL_DIR = "FG_FLIGHT_MODEL_DIR"
+
 _MODEL_LOCK = threading.Lock()
 _CACHED_MODEL = None
 _CACHED_PATH = None
+_CACHED_MTIME_NS = None
 
 
 def now_iso():
     return datetime.now(TZ).isoformat(timespec="seconds")
 
 
-def _default_model_dir():
+def resolve_flight_model_dir(workspace_root=None, assets_root=None) -> Path:
+    """解析适飞决策模型目录（按优先级）：
+
+    1. 显式环境变量 ``FG_FLIGHT_MODEL_DIR``；
+    2. 当前工作区自训练模型 ``<workspace_root>/models/flight``（当 ``flight_suitability.joblib`` 存在时自动启用）；
+    3. 内置只读资源模型 ``<assets_root>/models/flight``。
+    """
+    env_dir = os.environ.get(ENV_FLIGHT_MODEL_DIR, "").strip()
+    if env_dir:
+        return Path(env_dir).expanduser().resolve()
+    if workspace_root is not None:
+        ws_dir = Path(workspace_root).expanduser().resolve() / "models" / "flight"
+        if (ws_dir / "flight_suitability.joblib").is_file():
+            return ws_dir
     from fieldguardian.common.paths import resolve_resource_root
 
-    return resolve_resource_root() / "models" / "flight"
+    assets = (
+        Path(assets_root).expanduser().resolve()
+        if assets_root is not None
+        else resolve_resource_root()
+    )
+    return assets / "models" / "flight"
+
+
+def _default_model_dir():
+    from fieldguardian.common.paths import resolve_app_workspace, resolve_resource_root
+
+    assets = resolve_resource_root()
+    try:
+        ws = resolve_app_workspace(resource_root=assets)
+    except Exception:
+        ws = None
+    return resolve_flight_model_dir(workspace_root=ws, assets_root=assets)
 
 
 def load_flight_model(model_dir=None):
-    global _CACHED_MODEL, _CACHED_PATH
+    global _CACHED_MODEL, _CACHED_PATH, _CACHED_MTIME_NS
     directory = Path(model_dir) if model_dir else _default_model_dir()
-    model_path = directory / "flight_suitability.joblib"
+    model_path = (directory / "flight_suitability.joblib").resolve()
     with _MODEL_LOCK:
-        if _CACHED_MODEL is not None and model_path == _CACHED_PATH:
-            return _CACHED_MODEL
         if not model_path.is_file():
             from fieldguardian.common.errors import ConfigError
 
@@ -64,8 +95,16 @@ def load_flight_model(model_dir=None):
                 f"未找到无人机适飞决策模型：{model_path}",
                 hint="请执行 `uv run fg train flight` 训练并导出 models/flight/flight_suitability.joblib",
             )
+        mtime_ns = model_path.stat().st_mtime_ns
+        if (
+            _CACHED_MODEL is not None
+            and model_path == _CACHED_PATH
+            and mtime_ns == _CACHED_MTIME_NS
+        ):
+            return _CACHED_MODEL
         _CACHED_MODEL = joblib.load(model_path)
         _CACHED_PATH = model_path
+        _CACHED_MTIME_NS = mtime_ns
         return _CACHED_MODEL
 
 

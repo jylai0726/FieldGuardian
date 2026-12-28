@@ -334,6 +334,59 @@ def build_production_estimator() -> VotingClassifier:
     )
 
 
+MIN_SAMPLES = 200
+MAX_SAMPLES = 200_000
+MAX_SEED = 2**32 - 1
+MIN_CV_FOLDS = 2
+MAX_CV_FOLDS = 10
+MIN_PERM_REPEATS = 1
+MAX_PERM_REPEATS = 20
+
+
+def validate_train_params(
+    *,
+    n_samples: int,
+    seed: int,
+    cv_folds: int = 5,
+    perm_repeats: int = 5,
+) -> None:
+    """Validate training hyperparameters with user-friendly Chinese ConfigError messages."""
+    from fieldguardian.common.errors import ConfigError
+
+    if (
+        isinstance(n_samples, bool)
+        or not isinstance(n_samples, int)
+        or not (MIN_SAMPLES <= n_samples <= MAX_SAMPLES)
+    ):
+        raise ConfigError(
+            f"训练样本数 --samples={n_samples} 超出有效范围（需为 {MIN_SAMPLES} 至 {MAX_SAMPLES} 之间的整数）",
+            hint=f"四分类分层交叉验证至少需要 {MIN_SAMPLES} 条样本（生产推荐 8000 条，快速冒烟推荐 300~1000 条）。",
+        )
+    if isinstance(seed, bool) or not isinstance(seed, int) or not (0 <= seed <= MAX_SEED):
+        raise ConfigError(
+            f"随机种子 --seed={seed} 超出有效范围（需为 0 至 {MAX_SEED} 之间的非负整数）",
+            hint="请传入非负整数，例如默认种子 20261208。",
+        )
+    if (
+        isinstance(cv_folds, bool)
+        or not isinstance(cv_folds, int)
+        or not (MIN_CV_FOLDS <= cv_folds <= MAX_CV_FOLDS)
+    ):
+        raise ConfigError(
+            f"交叉验证折数 cv_folds={cv_folds} 超出有效范围（需为 {MIN_CV_FOLDS} 至 {MAX_CV_FOLDS} 之间的整数）",
+            hint="常用折数为 5 折交叉验证。",
+        )
+    if (
+        isinstance(perm_repeats, bool)
+        or not isinstance(perm_repeats, int)
+        or not (MIN_PERM_REPEATS <= perm_repeats <= MAX_PERM_REPEATS)
+    ):
+        raise ConfigError(
+            f"特征重要度置换次数 perm_repeats={perm_repeats} 超出有效范围（需为 {MIN_PERM_REPEATS} 至 {MAX_PERM_REPEATS} 之间的整数）",
+            hint="默认值为 5 次，数值过大将明显延长评估耗时。",
+        )
+
+
 def train_and_save(
     output_dir: str | Path,
     *,
@@ -345,6 +398,12 @@ def train_and_save(
     perm_repeats: int = 5,
 ) -> tuple[Path, dict[str, Any]]:
     """Train, cross-validate, evaluate, and export the flight suitability ensemble with full run traceability."""
+    validate_train_params(
+        n_samples=n_samples,
+        seed=seed,
+        cv_folds=cv_folds,
+        perm_repeats=perm_repeats,
+    )
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     run = current_run()

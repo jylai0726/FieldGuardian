@@ -15,7 +15,7 @@ from flask import Blueprint, abort, request
 
 from fieldguardian.app.closed_loop import trigger_followup_recheck
 from fieldguardian.app.db import get_db
-from fieldguardian.app.flight_ml import load_flight_model
+from fieldguardian.app.flight_ml import load_flight_model, resolve_flight_model_dir
 from fieldguardian.app.migrations import run_migrations
 from fieldguardian.app.prescription import seed_pesticide_catalog
 from fieldguardian.app.registry import registry_root, sync_registry
@@ -123,7 +123,10 @@ def setup_v2(app):
     )
     app.extensions["weather_provider"] = weather
     assets_root = resolve_resource_root()
-    app.config.setdefault("FLIGHT_MODEL_DIR", str(assets_root / "models" / "flight"))
+    app.config.setdefault(
+        "FLIGHT_MODEL_DIR",
+        str(resolve_flight_model_dir(app.config.get("WORKSPACE_ROOT"), assets_root)),
+    )
     app.config.setdefault("REGISTRY_DIR", str(registry_root(app.config.get("WORKSPACE_ROOT"))))
     app.config.setdefault("BUILTIN_REGISTRY_DIR", str(assets_root / "models" / "registry"))
 

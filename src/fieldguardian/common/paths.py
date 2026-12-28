@@ -103,6 +103,7 @@ PROTECTED = (
     "user_config",
     "data/raw",
     "models",
+    "seed_data",
     "templates",
     "static",
     "data/farmguard.sqlite3",

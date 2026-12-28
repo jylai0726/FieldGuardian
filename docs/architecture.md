@@ -71,13 +71,20 @@ flowchart TD
   2. `FARMGUARD_DATA_DIR` 环境变量（兼容旧脚本与 Inno Setup 桌面安装器；若末级为 `data` 则取其父目录）；
   3. 打包桌面模式（`sys.frozen`）：程序目录可写时优先使用程序目录，否则回落到 `%LOCALAPPDATA%\FieldGuardian`；
   4. 源码开发模式：向上定位含 `fg-workspace.yaml` 的工作区根目录。
+- **适飞模型解析优先级（`resolve_flight_model_dir()`）**：
+  1. 显式 `FG_FLIGHT_MODEL_DIR` 环境变量（最高优先级）；
+  2. 工作区自训练模型 `<workspace>/models/flight/flight_suitability.joblib`（执行 `fg train flight` 后下次启动自动优先加载，并按文件 `mtime_ns` 自动刷新缓存）；
+  3. 只读内置资源模型 `<resource_root>/models/flight/flight_suitability.joblib`。
 
-## 4. 交付边界与自检模式（Source vs Delivery）
+## 4. 交付边界、锁依赖封包与自检模式（Source vs Delivery）
 
-- **标准交付形态**：
-  1. **完整源码工作区**（`git clone` + `uv sync --frozen`）：包含 `src/fieldguardian/`、`templates/`、`static/` 与内置 ONNX/适飞模型，开箱支持 Web、桌面与 `fg` CLI；
-  2. **Windows 独立桌面安装包 / 绿色便携包**（PyInstaller + Inno Setup）：将前端资源、模型与演示库打包为免环境可执行程序。
+- **标准交付形态与封包契约**：
+  1. **完整源码工作区**（`git clone` + `uv sync --locked`）：包含 `src/fieldguardian/`、`templates/`、`static/` 与内置 ONNX/适飞模型，开箱支持 Web、桌面与 `fg` CLI；
+  2. **Windows 独立桌面安装包 / 绿色便携包**（`scripts/build_desktop_lite.ps1` + `installer/FieldGuardian.iss`）：
+     - 封包环境统一由 `uv sync --locked --no-dev --group build` 按 `uv.lock` 锁定安装（`pyinstaller` 独立归入 `build` 组，严格排除 `dev`/`train` 重型依赖），封包前强制校验 `scikit-learn` 版本与 `models/flight/report.json` 一致；
+     - 演示数据严格来自经脱敏整理的 `seed_data/`（由 `uv run python scripts/prepare_seed_data.py` 从 `data/` 只读备份生成并清理会话、对话与审计痕迹），绝不直接打包实时业务 `data/`；
+     - 便携 ZIP 与 Inno Setup 安装器版本号均自动读取 `fieldguardian.__version__`（通过 `/DMyAppVersion=` 传入 `ISCC.exe`），由 `tests/test_architecture.py` 守护零漂移。
   3. **纯 Python wheel（`uv build`）边界**：wheel 仅分发 Python 库与 `fg` CLI 元数据，**不包含**顶层 `templates/`、`static/` 及大型模型权重。若在非完整工作区直接启动 Web，应用会在初始化阶段立即抛出带指引的 `ConfigError`（避免运行至登录页才报 `TemplateNotFound`）。
 - **两档自检契约**：
-  - `uv run fg check --mode source`：仅校验运行依赖、前端静态资源与核心内置模型，**不依赖 `.gitignore` 忽略的个人业务库或原始数据集目录**，供 GitHub Actions PR 门禁与他人纯净复现使用；
-  - `uv run fg check --mode delivery`（及 `scripts/delivery_check.py`）：在发布或现场演示前额外严格校验演示数据库、`uploads/` 与 `datasets/metadata/catalog.sqlite3`。
+  - `uv run fg check --mode source`（及 `fg desktop --check --mode source`）：仅校验运行依赖、前端静态资源与核心内置模型，**不依赖 `.gitignore` 忽略的个人业务库或原始数据集目录**，供 GitHub Actions PR 门禁与他人纯净复现使用；
+  - `uv run fg check --mode delivery`（及 `fg desktop --check --mode delivery`、`scripts/delivery_check.py`）：在发布或现场演示前额外严格校验演示数据库、`uploads/` 与 `datasets/metadata/catalog.sqlite3`。
