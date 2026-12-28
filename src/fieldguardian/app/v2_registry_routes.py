@@ -13,7 +13,7 @@ from fieldguardian.app.registry import predict_with_registered_model, scan_plugi
 from fieldguardian.app.router import route_batch
 from fieldguardian.app.sensors import now_iso
 from fieldguardian.app.v2 import _body, _decode, _reject
-from fieldguardian.common.fileio import write_json
+from fieldguardian.common.fileio import atomic_write_bytes, write_json
 
 
 def register_v2_registry_routes(bp, app):
@@ -108,7 +108,7 @@ def register_v2_registry_routes(bp, app):
                 _reject("无效的 .onnx 二进制模型文件", 400)
             weights_filename = f"weights{ext}"
             dest = plugin_dir / weights_filename
-            dest.write_bytes(blob)
+            atomic_write_bytes(dest, blob)
             weights_path = str(dest.resolve())
             sha = hashlib.sha256(blob).hexdigest()
             runtime = "onnx_runtime" if ext == ".onnx" else "ultralytics_yolo"

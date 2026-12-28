@@ -31,18 +31,18 @@ flowchart TD
   - `data.core`：不可变 `Box`/`Obj`/`Sample`（绝对像素、EXIF 显示方向对齐、0.01 px 规范化）、`manifest.jsonl`、任务自动推断（`detect`/`segment`/`obb`/`pose`）、严格数据集配置校验（拼写模糊建议）。
   - `data.convert`：通过 `READERS`/`WRITERS` 注册表插件化支持 **VOC / YOLO / LabelMe / COCO** 读取与 **VOC / YOLO / COCO** 写出及零漂移往返转换。
 - **`fieldguardian.app`（农田卫士核心业务层）**：
-  - Web 工作台与 REST/OpenAPI API（Flask + SQLite + Waitress WSGI）
+  - Web 工作台与 REST/OpenAPI API（Flask + SQLite + Waitress WSGI）：按职责拆分为应用工厂 `web.py`、通用助手与预测管线 `web_core.py`、田块/任务/照片/复核/通知路由 `web_tasks_routes.py`、手机扫码配对与移动端上传路由 `web_phone_routes.py`
   - 原生桌面端（pywebview Edge WebView2 + 系统托盘 + 单实例锁 + 诊断导出）
   - 实时摄像头双线程引擎（`frame_source` + MJPEG + MP4 录制 + 预测平滑器）
   - 视觉推理与可插拔模型注册中心（ONNX Runtime 优先 + YOLOv8n-det 小麦病斑检测插件 + OOD/温标校准/热力图）
-  - 适飞决策与闭环业务（HGB+MLP v3.0 + 土壤因子 + 严重度分级 + 处方/配药/喷洒/复检/PDF 报告）
-  - 双引擎 AI 农艺副驾驶（12 项 Grounded 工具 + SSE 流式 + HITL 安全红线 + 主动告警 + 零依赖 MCP stdio 服务 + 25 用例基准）
+  - 适飞决策与闭环业务（HGB+MLP v3.0 + 土壤因子 + 严重度分级 + 处方/配药/喷洒/复检/PDF 报告）：v2 蓝图按领域拆分为协调入口 `v2.py`、驾驶舱与气象适飞派发 `v2_cockpit_routes.py`、模型注册与路由审批 `v2_registry_routes.py`、分级配药喷洒复检闭环 `v2_closedloop_routes.py`
+  - 双引擎 AI 农艺副驾驶（16 项 Grounded 工具 + SSE 流式 + HITL 安全红线 + 多图会诊/缺素联合处方/多区48h编队排程 + 主动告警 + 零依赖 MCP stdio 服务 + 25 用例基准）：工具层拆分为门面 `agent_tools.py`、Schema 协议 `agent_tool_schemas.py`、只读查询工具 `agent_read_tools.py` 与 HITL 提案/执行 `agent_hitl_actions.py`
 - **`fieldguardian.cli`（统一命令行入口 `fg`）**：
   - 采用 `FgGroup` 按需延迟导入（`LAZY_COMMANDS`），子命令故障彼此隔离：
     - `fg init` / `fg runs list|show` / `fg reset` / `fg trash list|restore|empty`
-    - `fg data new|convert`
+    - `fg data new|convert` / `fg train flight`
     - `fg serve [--phone-gateway]` / `fg desktop [--check|--smoke-test]`
-    - `fg agent mcp|alerts|eval` / `fg check`
+    - `fg agent mcp|alerts|eval` / `fg check [--mode source|delivery]`
 
 ## 2. 工作区区域表（`paths.AREAS` 与 `paths.PROTECTED`）
 
@@ -65,8 +65,8 @@ flowchart TD
 
 所有入口（`fg` CLI、Flask Web、`DesktopServerManager`、AI Agent）严格分离 **只读资源根** 与 **可写工作区根**：
 
-- **只读资源根（`resolve_resource_root()`）**：存放随代码/安装包分发的 `templates/`、`static/`、`models/`、`datasets/`、`seed_data/`（PyInstaller 打包态取 `_MEIPASS`，源码态取仓库根）。
-- **可写工作区根（`resolve_app_workspace()`）**：存放 `data/`、`user_config/`、`runtime/`、`runs/`、`.fg/`，按以下严格优先顺序解析：
+- **只读资源根（`resolve_resource_root()`）**：存放随代码/安装包分发的 `templates/`、`static/`、`models/release/`、`models/flight/`、内置只读插件 `models/registry/`、`datasets/`、`seed_data/`（PyInstaller 打包态取 `_MEIPASS`，源码态取仓库根）。
+- **可写工作区根（`resolve_app_workspace()`）**：存放 `data/`、`user_config/`、`models/registry/`（用户上传插件）、`models/flight/`（本地重训产物默认输出）、`runtime/`、`runs/`、`.fg/`，按以下严格优先顺序解析：
   1. 显式 `FG_HOME` 环境变量（最高优先级；目录缺少 `fg-workspace.yaml` 时直接报 `WorkspaceError`，绝不静默回退到源码目录）；
   2. `FARMGUARD_DATA_DIR` 环境变量（兼容旧脚本与 Inno Setup 桌面安装器；若末级为 `data` 则取其父目录）；
   3. 打包桌面模式（`sys.frozen`）：程序目录可写时优先使用程序目录，否则回落到 `%LOCALAPPDATA%\FieldGuardian`；
