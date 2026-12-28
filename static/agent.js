@@ -16,8 +16,8 @@
     sessions: [],
     currentSessionId: null,
     messages: [],
-    pendingFile: null,
-    pendingFileUrl: null,
+    pendingFiles: [],
+    pendingFileUrls: [],
     llmConfig: null,
     alerts: [],
     alertsMeta: { total: 0, critical_count: 0, high_count: 0 },
@@ -171,19 +171,21 @@
 
       <form class="agent-composer" id="agent-composer">
         <div class="agent-preview-strip is-hidden" id="agent-preview-strip">
-          <img id="agent-preview-img" alt="待诊叶片缩略图">
-          <span id="agent-preview-name"></span>
-          <button type="button" class="agent-mini-btn" id="agent-preview-clear">移除</button>
+          <div class="agent-preview-head">
+            <span id="agent-preview-name"></span>
+            <button type="button" class="agent-mini-btn" id="agent-preview-clear">清空</button>
+          </div>
+          <div class="agent-preview-thumbs" id="agent-preview-thumbs"></div>
         </div>
         <div class="agent-input-row">
-          <button type="button" class="agent-icon-btn" id="agent-attach-btn" title="上传或拖入农田叶片图片即时 ONNX 问诊">${IMAGE_SVG}</button>
+          <button type="button" class="agent-icon-btn" id="agent-attach-btn" title="上传或拖入 1–5 张农田叶片图片（支持多图会诊+土壤缺素鉴别）">${IMAGE_SVG}</button>
           <button type="button" class="agent-icon-btn" id="agent-voice-btn" title="语音问诊（浏览器原生中文语音识别）">${MIC_SVG}</button>
-          <input type="file" id="agent-file-input" class="agent-file-input" accept="image/jpeg,image/png,image/webp,image/bmp">
-          <textarea id="agent-input" class="agent-textarea" rows="1" placeholder="提问巡检适飞、病害防治、起草处方，点击麦克风语音提问或拖入叶片图…"></textarea>
+          <input type="file" id="agent-file-input" class="agent-file-input" multiple accept="image/jpeg,image/png,image/webp,image/bmp">
+          <textarea id="agent-input" class="agent-textarea" rows="1" placeholder="提问多图会诊、48h 联防排班、病害防治或拖入 1–5 张叶片照…"></textarea>
           <button type="submit" class="btn primary agent-send-btn" id="agent-send-btn">发送</button>
         </div>
         <div class="agent-foot-hint">
-          <span>SSE 流式响应 · 支持拖图与语音问诊 · 写操作需审批</span>
+          <span>SSE 流式响应 · 支持 1–5 图土壤联合会诊与 48h 联防排班 · 写操作需审批</span>
           <span>Ctrl+J 副驾驶 · Ctrl+K 命令</span>
         </div>
       </form>
@@ -215,6 +217,43 @@
       ? `<ul class="agent-safety-list">${act.safety_notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
       : '';
 
+    let previewHtml = '';
+    const pv = act.preview || {};
+    if (pv.kind === 'joint_prescription') {
+      const foliarPills = (pv.foliar_items || []).map(f => (
+        `<span class="agent-pv-pill is-foliar">🌿 ${esc((f.product || '').split('（')[0])} ${esc(f.total_amount)}${esc(f.unit)}</span>`
+      )).join('');
+      const rxPill = pv.recommended_pesticide
+        ? `<span class="agent-pv-pill is-rx">💊 ${esc(pv.recommended_pesticide)}${pv.est_concentrate_ml ? ` · ${esc(pv.est_concentrate_ml)}mL` : ''}</span>`
+        : '';
+      previewHtml = `
+        <div class="agent-card-preview">
+          <div class="agent-pv-row">
+            <span class="agent-pv-pill">📊 DI ${esc(pv.parcel_disease_index ?? '-')} · ${esc(pv.grade_label || '-')}</span>
+            <span class="agent-pv-pill">🖼️ ${esc(pv.photo_count || 1)} 样本</span>
+            ${pv.est_water_liters ? `<span class="agent-pv-pill">💧 兑水 ${esc(pv.est_water_liters)} L</span>` : ''}
+          </div>
+          <div class="agent-pv-row">${rxPill}${foliarPills}</div>
+        </div>`;
+    } else if (pv.kind === 'batch_flight_dispatch' && Array.isArray(pv.sorties) && pv.sorties.length) {
+      const rowsHtml = pv.sorties.slice(0, 6).map(s => `
+        <div class="agent-sortie-row">
+          <span class="agent-sortie-uav">${esc(s.uav_id)}</span>
+          <span class="agent-sortie-time">${esc(s.window_label)}</span>
+          <span class="agent-sortie-zone">${esc(s.zone_name)} (${esc(s.area_mu)}亩)</span>
+          <span class="agent-sortie-meta">${esc(s.window_score)}分 · 🔋${esc(s.battery_packs)}${s.tank_refills ? ` · 🧴${esc(s.tank_refills)}` : ''}</span>
+        </div>`).join('');
+      previewHtml = `
+        <div class="agent-card-preview">
+          <div class="agent-pv-row">
+            <span class="agent-pv-pill">🚁 ${esc(pv.scheduled_count)} 航次 / ${esc(pv.total_area_mu)} 亩</span>
+            <span class="agent-pv-pill">🔋 电池 ${esc(pv.total_battery_packs)} 组</span>
+            ${pv.total_tank_refills ? `<span class="agent-pv-pill is-foliar">🧴 补液 ${esc(pv.total_tank_refills)} 次 (${esc(pv.total_water_liters)}L)</span>` : ''}
+          </div>
+          <div class="agent-sortie-list">${rowsHtml}</div>
+        </div>`;
+    }
+
     let buttonsHtml = '';
     if (act.status === 'pending' && !act.blocked_by_safety) {
       buttonsHtml = `
@@ -240,6 +279,7 @@
           ${statusBadge}
         </div>
         <p class="agent-action-summary">${esc(act.summary)}</p>
+        ${previewHtml}
         ${notesHtml}
         ${buttonsHtml}
       </div>`;
@@ -267,12 +307,12 @@
     const box = document.getElementById('agent-messages');
     if (!box) return;
     if (!state.messages.length) {
-      const toolCount = state.status ? state.status.tools.length : 12;
+      const toolCount = state.status ? state.status.tools.length : 16;
       box.innerHTML = `
         <div class="agent-empty">
           <strong>农田卫士 AI 农艺副驾驶已就绪</strong>
-          <p>已挂载 <strong>${toolCount}</strong> 个确定性农田工具（实时气象适飞、本地 ONNX 病叶识别、病害知识与 MoA 轮换库、分级处方起草与复检排程）。</p>
-          <p>点击上方快捷指令，或直接把农田病叶图片拖入此处开始问诊。</p>
+          <p>已挂载 <strong>${toolCount}</strong> 个确定性农田工具（实时气象适飞、48h 多田块联防排班、多图 ONNX 会诊与土壤缺素联合处方、MoA 抗性轮换库与复检排程）。</p>
+          <p>点击上方快捷指令，或一次拖入 1–5 张农田叶片照片开启多图土壤联合会诊。</p>
         </div>`;
       return;
     }
@@ -343,29 +383,70 @@
     )).join('');
   }
 
-  function clearPendingFile() {
-    if (state.pendingFileUrl) {
-      URL.revokeObjectURL(state.pendingFileUrl);
-      state.pendingFileUrl = null;
-    }
-    state.pendingFile = null;
+  function clearPendingFiles() {
+    (state.pendingFileUrls || []).forEach(u => {
+      try { URL.revokeObjectURL(u); } catch (_) {}
+    });
+    state.pendingFileUrls = [];
+    state.pendingFiles = [];
     const strip = document.getElementById('agent-preview-strip');
+    const thumbs = document.getElementById('agent-preview-thumbs');
     const fileInput = document.getElementById('agent-file-input');
+    if (thumbs) thumbs.innerHTML = '';
     if (strip) strip.classList.add('is-hidden');
     if (fileInput) fileInput.value = '';
   }
 
-  function setPendingFile(file) {
-    if (!file) return;
-    clearPendingFile();
-    state.pendingFile = file;
-    state.pendingFileUrl = URL.createObjectURL(file);
+  function renderPendingFiles() {
     const strip = document.getElementById('agent-preview-strip');
-    const img = document.getElementById('agent-preview-img');
+    const thumbs = document.getElementById('agent-preview-thumbs');
     const nameEl = document.getElementById('agent-preview-name');
-    if (img) img.src = state.pendingFileUrl;
-    if (nameEl) nameEl.textContent = `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
-    if (strip) strip.classList.remove('is-hidden');
+    if (!strip || !thumbs || !nameEl) return;
+    if (!state.pendingFiles.length) {
+      strip.classList.add('is-hidden');
+      thumbs.innerHTML = '';
+      return;
+    }
+    const cnt = state.pendingFiles.length;
+    nameEl.textContent = cnt >= 2
+      ? `已选 ${cnt}/5 张 · 多图田间会诊 + 土壤缺素联合处方模式`
+      : `已选 1/5 张（可继续加选最多 5 张触发多图会诊）`;
+    thumbs.innerHTML = state.pendingFiles.map((f, idx) => `
+      <div class="agent-preview-thumb">
+        <img src="${esc(state.pendingFileUrls[idx] || '')}" alt="${esc(f.name)}">
+        <span title="${esc(f.name)}">${esc(f.name)}</span>
+        <button type="button" class="agent-preview-remove" data-remove-file="${idx}" aria-label="移除 ${esc(f.name)}">×</button>
+      </div>`).join('');
+    strip.classList.remove('is-hidden');
+  }
+
+  function addPendingFiles(fileList) {
+    const incoming = Array.from(fileList || []).filter(f => f && /^image\//i.test(f.type || ''));
+    if (!incoming.length) return;
+    const remain = Math.max(0, 5 - state.pendingFiles.length);
+    if (remain <= 0) {
+      notify('单次多图田间会诊最多支持 5 张叶片图片', true);
+      return;
+    }
+    const accepted = incoming.slice(0, remain);
+    accepted.forEach(f => {
+      state.pendingFiles.push(f);
+      state.pendingFileUrls.push(URL.createObjectURL(f));
+    });
+    if (incoming.length > remain) {
+      notify('已自动保留前 5 张叶片照片用于多图会诊');
+    }
+    renderPendingFiles();
+  }
+
+  function removePendingFile(index) {
+    const idx = Number(index);
+    if (Number.isNaN(idx) || idx < 0 || idx >= state.pendingFiles.length) return;
+    const url = state.pendingFileUrls[idx];
+    if (url) { try { URL.revokeObjectURL(url); } catch (_) {} }
+    state.pendingFiles.splice(idx, 1);
+    state.pendingFileUrls.splice(idx, 1);
+    renderPendingFiles();
   }
 
   function renderProactiveAlerts() {
@@ -549,9 +630,9 @@
     const input = document.getElementById('agent-input');
     const sendBtn = document.getElementById('agent-send-btn');
     const text = (textOverride !== null ? textOverride : (input ? input.value : '')).trim();
-    const file = state.pendingFile;
-    if (!text && !file) {
-      notify('请输入问题或拖入一张叶片图片', true);
+    const files = state.pendingFiles.slice();
+    if (!text && !files.length) {
+      notify('请输入问题或拖入 1–5 张叶片图片', true);
       return;
     }
 
@@ -559,8 +640,15 @@
     if (sendBtn) { sendBtn.disabled = true; sendBtn.textContent = '流式推理…'; }
     if (input && textOverride === null) input.value = '';
 
-    const displayUserText = text || `请诊断叶片图片（${file.name}）并给出分级处置建议`;
-    state.messages.push({ role: 'user', content: displayUserText, attachment_name: file ? file.name : null });
+    const attachLabel = files.length > 1
+      ? `${files.length} 张叶片图：${files.map(f => f.name).join('、')}`
+      : (files.length === 1 ? files[0].name : null);
+    const displayUserText = text || (
+      files.length >= 2
+        ? `请对这 ${files.length} 张叶片照片进行多图田间会诊，汇总病情指数并结合土壤微素起草联合处方`
+        : `请诊断叶片图片（${files[0].name}）并给出分级处置建议`
+    );
+    state.messages.push({ role: 'user', content: displayUserText, attachment_name: attachLabel });
     const assistantMsg = {
       role: 'assistant',
       content: '',
@@ -569,21 +657,21 @@
       actions: [],
       latency_ms: 0,
       streaming: true,
-      activeTool: '初始化农田上下文',
+      activeTool: files.length >= 2 ? '批量 ONNX 推理与土壤微素鉴别' : '初始化农田上下文',
     };
     state.messages.push(assistantMsg);
     renderMessages();
 
     try {
       let fetchOpts;
-      if (file) {
+      if (files.length) {
         const fd = new FormData();
         fd.append('message', text);
         if (state.currentSessionId) fd.append('session_id', state.currentSessionId);
         fd.append('context', JSON.stringify(currentUiContext()));
-        fd.append('file', file);
+        files.forEach(f => fd.append('files', f));
         fetchOpts = { body: fd };
-        clearPendingFile();
+        clearPendingFiles();
       } else {
         fetchOpts = {
           headers: { 'Content-Type': 'application/json' },
@@ -598,7 +686,7 @@
       try {
         await streamAgentTurn(fetchOpts, assistantMsg);
       } catch (streamErr) {
-        const shouldFallback = !file && (
+        const shouldFallback = !files.length && (
           (streamErr && streamErr.message === 'STREAM_UNSUPPORTED')
           || (streamErr && Number(streamErr.httpStatus) >= 500)
           || (streamErr && !streamErr.httpStatus)
@@ -892,9 +980,14 @@
       if (al && al.suggested_prompt) sendMessage(al.suggested_prompt);
     });
     fileInput.addEventListener('change', () => {
-      if (fileInput.files && fileInput.files[0]) setPendingFile(fileInput.files[0]);
+      if (fileInput.files && fileInput.files.length) addPendingFiles(fileInput.files);
+      fileInput.value = '';
     });
-    drawer.querySelector('#agent-preview-clear').addEventListener('click', clearPendingFile);
+    drawer.querySelector('#agent-preview-clear').addEventListener('click', clearPendingFiles);
+    drawer.querySelector('#agent-preview-thumbs').addEventListener('click', (ev) => {
+      const btn = ev.target.closest('[data-remove-file]');
+      if (btn) removePendingFile(btn.dataset.removeFile);
+    });
 
     drawer.querySelector('#agent-composer').addEventListener('submit', (ev) => {
       ev.preventDefault();
@@ -924,10 +1017,14 @@
       ev.preventDefault();
       dragDepth = 0;
       drawer.classList.remove('is-dragover');
-      const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-      if (file && /^image\//i.test(file.type || '')) {
-        setPendingFile(file);
-        notify(`已载入叶片影像「${file.name}」，点击发送即可调用本地 ONNX 诊断`);
+      const dropped = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files).filter(f => /^image\//i.test(f.type || '')) : [];
+      if (dropped.length) {
+        addPendingFiles(dropped);
+        notify(
+          dropped.length >= 2
+            ? `已载入 ${dropped.length} 张叶片影像，点击发送即可开启多图+土壤联合会诊`
+            : `已载入叶片影像「${dropped[0].name}」（可再拖入最多 5 张开启多图会诊）`,
+        );
       }
     });
   }
@@ -935,7 +1032,9 @@
   function buildPaletteCommands() {
     const cmds = [
       // 1. Agent & Presentation Actions
-      { group: '智能体与演示控制', title: '打开 / 切换 AI 农艺副驾驶', sub: '多步 SSE 流式工具编排 + 拖图问诊 + HITL 审批', kbd: 'Ctrl+J', run: () => setOpen(true) },
+      { group: '智能体与演示控制', title: '打开 / 切换 AI 农艺副驾驶', sub: '多步 SSE 流式工具编排 + 多图会诊 + 48h 联防排班', kbd: 'Ctrl+J', run: () => setOpen(true) },
+      { group: '智能体与演示控制', title: '多图会诊 + 土壤缺素联合处方', sub: '鉴别真菌侵染与 N/Zn/B/Fe 缺素，起草杀菌剂+叶面微肥联施单', kbd: 'Joint', run: () => { setOpen(true); sendMessage('请结合 1 号小麦田的土壤微素档案与近期病害情况，做一次侵染性病害与缺素鉴别，并起草杀菌剂+叶面微肥联合处方。'); } },
+      { group: '智能体与演示控制', title: '48h 多田块协同联防排班规划', sub: '统筹未来 48h 气象窗口、无人机航次、电池与药箱补给', kbd: 'Fleet', run: () => { setOpen(true); sendMessage('结合未来 48 小时逐小时气象预报，帮我统筹规划所有监测区的无人机联防飞防航次、电池与药箱补给，并生成批量排班审批单。'); } },
       { group: '智能体与演示控制', title: '启动语音问诊（中文语音转指令）', sub: '打开 AI 副驾驶并调用 Web Speech API 麦克风', kbd: 'Voice', run: () => { setOpen(true); setTimeout(toggleVoiceRecognition, 180); } },
       { group: '智能体与演示控制', title: '进入 / 退出 16:9 汇报指挥大屏', sub: '答辩投影总控大屏（矢量农田热力图 + 适飞遥测）', kbd: 'Alt+P', run: () => { const b = document.getElementById('command-toggle'); if (b) b.click(); } },
       { group: '智能体与演示控制', title: '切换深色 / 强光投影浅色主题', sub: 'Linear 精密农艺双主题一键切换', kbd: 'Theme', run: () => { const b = document.getElementById('theme-toggle'); if (b) b.click(); } },

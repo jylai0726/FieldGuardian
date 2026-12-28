@@ -92,8 +92,8 @@ def test_agent_status_and_dual_theme_html_assets(tmp_path):
     st = c.get("/api/agent/status").get_json()
     assert st["ready"] is True
     assert st["engine_mode"] == "deterministic_offline"
-    assert len(st["tools"]) == 12
-    assert len(st["quick_prompts"]) >= 4
+    assert len(st["tools"]) == 16
+    assert len(st["quick_prompts"]) >= 6
 
 
 def test_agent_multistep_offline_react_and_hitl_approval_flow(tmp_path):

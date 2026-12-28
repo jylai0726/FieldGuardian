@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -101,6 +102,8 @@ def setup_agent(app) -> None:
             {
                 "ready": True,
                 "sse_stream": True,
+                "multi_photo_consultation": True,
+                "fleet_scheduler": True,
                 "engine_mode": "llm_function_calling"
                 if cfg["configured"]
                 else "deterministic_offline",
@@ -209,30 +212,55 @@ def setup_agent(app) -> None:
         return jsonify({"session": dict(sess), "messages": items})
 
     def _parse_chat_input():
-        tmp_path: Path | None = None
-        attachment_name: str | None = None
+        tmp_paths: list[Path] = []
+        attachment_names: list[str] = []
+
+        def _cleanup_tmps():
+            for p in tmp_paths:
+                p.unlink(missing_ok=True)
+
         if request.content_type and "multipart/form-data" in request.content_type:
             user_text = (request.form.get("message") or "").strip()
             session_id = (request.form.get("session_id") or "").strip() or None
             ui_context = _safe_json(request.form.get("context"), {})
-            upload = request.files.get("file")
-            if upload and upload.filename:
-                attachment_name = Path(upload.filename).name[:120]
-                ext = Path(attachment_name).suffix.lower()
+            uploads = [u for u in request.files.getlist("files") if u and u.filename]
+            single_u = request.files.get("file")
+            if single_u and single_u.filename and single_u not in uploads:
+                uploads.insert(0, single_u)
+            if len(uploads) > 5:
+                return None, (jsonify({"error": "单次多图田间会诊最多上传 5 张叶片图片"}), 400)
+            tmp_dir = Path(app.config["UPLOAD_DIR"]) / ".agent_tmp"
+            if uploads:
+                tmp_dir.mkdir(parents=True, exist_ok=True)
+            for upload in uploads:
+                fname = Path(upload.filename).name[:120]
+                ext = Path(fname).suffix.lower()
                 if ext not in (".jpg", ".jpeg", ".png", ".webp", ".bmp"):
+                    _cleanup_tmps()
                     return None, (
                         jsonify({"error": "仅支持 JPG / PNG / WebP / BMP 农田影像文件"}),
                         400,
                     )
-                tmp_dir = Path(app.config["UPLOAD_DIR"]) / ".agent_tmp"
-                tmp_dir.mkdir(parents=True, exist_ok=True)
-                tmp_path = tmp_dir / f"{uuid4().hex}{ext}"
                 raw = upload.stream.read(20 * 1024 * 1024)
                 if not raw:
-                    return None, (jsonify({"error": "上传的图片内容为空"}), 400)
-                tmp_path.write_bytes(raw)
-                if not user_text:
-                    user_text = f"请帮我诊断这张叶片图片（{attachment_name}），给出病害判断、严重度分级与防治建议。"
+                    _cleanup_tmps()
+                    return None, (jsonify({"error": f"上传的图片「{fname}」内容为空"}), 400)
+                safe_stem = (
+                    re.sub(r"[^0-9A-Za-z_\-\u4e00-\u9fff]+", "_", Path(fname).stem)[:40] or "leaf"
+                )
+                tpath = tmp_dir / f"{uuid4().hex[:8]}_{safe_stem}{ext}"
+                tpath.write_bytes(raw)
+                tmp_paths.append(tpath)
+                attachment_names.append(fname)
+
+            if tmp_paths and not user_text:
+                if len(tmp_paths) >= 2:
+                    user_text = (
+                        f"请对这 {len(tmp_paths)} 张叶片照片（{'、'.join(attachment_names)}）执行多图田间会诊，"
+                        "汇总地块病情指数并交叉核验土壤微素鉴别是否缺素，起草杀菌剂+叶面微肥联合处方。"
+                    )
+                else:
+                    user_text = f"请帮我诊断这张叶片图片（{attachment_names[0]}），给出病害判断、严重度分级与防治建议。"
         else:
             data = request.get_json(silent=True) or {}
             user_text = str(data.get("message") or "").strip()
@@ -240,15 +268,22 @@ def setup_agent(app) -> None:
             ui_context = data.get("context") if isinstance(data.get("context"), dict) else {}
 
         if not user_text:
-            if tmp_path is not None:
-                tmp_path.unlink(missing_ok=True)
-            return None, (jsonify({"error": "请输入问题或拖入一张农田叶片图片"}), 400)
+            _cleanup_tmps()
+            return None, (jsonify({"error": "请输入问题或拖入 1–5 张农田叶片图片"}), 400)
         if len(user_text) > 2000:
-            if tmp_path is not None:
-                tmp_path.unlink(missing_ok=True)
+            _cleanup_tmps()
             return None, (jsonify({"error": "单条消息请控制在 2000 字以内"}), 400)
 
-        return (user_text, session_id, ui_context, tmp_path, attachment_name), None
+        attachment_name = (
+            (
+                "、".join(attachment_names)[:180]
+                if len(attachment_names) > 1
+                else attachment_names[0]
+            )
+            if attachment_names
+            else None
+        )
+        return (user_text, session_id, ui_context, tmp_paths, attachment_name), None
 
     def _sse(event_name: str, data: dict) -> str:
         return f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
@@ -259,7 +294,7 @@ def setup_agent(app) -> None:
         parsed, err_resp = _parse_chat_input()
         if err_resp is not None:
             return err_resp
-        user_text, session_id, ui_context, tmp_path, attachment_name = parsed
+        user_text, session_id, ui_context, tmp_paths, attachment_name = parsed
 
         sid = _ensure_session(db, session_id, g.user["username"], user_text[:36], ui_context)
         prior_rows = db.execute(
@@ -283,11 +318,11 @@ def setup_agent(app) -> None:
                 user_text=user_text,
                 history=history,
                 ui_context=ui_context,
-                image_path=tmp_path,
+                image_paths=tmp_paths,
             )
         finally:
-            if tmp_path is not None:
-                tmp_path.unlink(missing_ok=True)
+            for p in tmp_paths:
+                p.unlink(missing_ok=True)
 
         action_ids = [a["action_id"] for a in turn["actions"] if a.get("action_id")]
         cur = db.execute(
@@ -316,6 +351,7 @@ def setup_agent(app) -> None:
                 "trace": turn["trace"],
                 "actions": turn["actions"],
                 "image_diagnosis": turn["image_diagnosis"],
+                "consultation": turn.get("consultation"),
                 "attachment_name": attachment_name,
                 "latency_ms": turn["latency_ms"],
             }
@@ -328,7 +364,7 @@ def setup_agent(app) -> None:
         parsed, err_resp = _parse_chat_input()
         if err_resp is not None:
             return err_resp
-        user_text, session_id, ui_context, tmp_path, attachment_name = parsed
+        user_text, session_id, ui_context, tmp_paths, attachment_name = parsed
         username = g.user["username"]
 
         sid = _ensure_session(db, session_id, username, user_text[:36], ui_context)
@@ -358,7 +394,7 @@ def setup_agent(app) -> None:
                     user_text=user_text,
                     history=history,
                     ui_context=ui_context,
-                    image_path=tmp_path,
+                    image_paths=tmp_paths,
                     stream_tokens=True,
                 ):
                     if ev_name == "_result":
@@ -373,6 +409,7 @@ def setup_agent(app) -> None:
                         "trace": [],
                         "actions": [],
                         "image_diagnosis": None,
+                        "consultation": None,
                         "latency_ms": 0.0,
                     }
 
@@ -406,6 +443,7 @@ def setup_agent(app) -> None:
                         "trace": turn["trace"],
                         "actions": turn["actions"],
                         "image_diagnosis": turn["image_diagnosis"],
+                        "consultation": turn.get("consultation"),
                         "attachment_name": attachment_name,
                         "latency_ms": turn["latency_ms"],
                     },
@@ -414,8 +452,8 @@ def setup_agent(app) -> None:
                 stream_db.rollback()
                 yield _sse("error", {"error": str(exc)})
             finally:
-                if tmp_path is not None:
-                    tmp_path.unlink(missing_ok=True)
+                for p in tmp_paths:
+                    p.unlink(missing_ok=True)
 
         return Response(
             _generate(),

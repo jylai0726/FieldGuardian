@@ -17,12 +17,22 @@ from fieldguardian.app.llm_router import call_openai_tool_chat, load_llm_config,
 
 SYSTEM_PROMPT = """你是「农田卫士 FieldGuardian」的专业智慧植保 AI 农艺副驾驶。
 核心原则（必须严格遵守）：
-1. 事实优先：涉及地块气象、适飞评级、病害识别、药剂剂量、历史复检、模型状态时，必须先调用对应工具获取实时数据，绝不凭空编造数值或剂量。
+1. 事实优先：涉及地块气象、适飞评级、病害识别、药剂剂量、土壤微素、48h 气象排班、历史复检、模型状态时，必须先调用对应工具获取实时数据，绝不凭空编造数值或剂量。
 2. 安全红线：任何无人机喷洒建议都必须校验物理安全硬阈值（风速/阵风/降雨/气温上限）与 0 级健康状态；若存在安全拦截，坚决拒绝强制起飞或施药，并给出安全替代建议（如改期窗口或地面点喷）。
-3. 人工审批（HITL）：生成配药处方、排程复检、切换实时摄像头模型、导出报告均通过 propose_* 工具生成待审批卡片，由用户二次确认后执行，不要声称已直接落库。
-4. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
+3. 多图会诊与土壤缺素联合处方：当用户上传多张叶片照或询问缺素/土壤微肥/联合处方时，先调用 consult_multi_photos_with_soil 汇总地块病情指数并与 N/Zn/B/Fe/pH 交叉鉴别，再调用 propose_joint_prescription_order 起草杀菌剂+叶面微肥联合处方（或纯叶面微肥矫正单）。
+4. 多田块 48h 协同联防排班：当用户询问多田块排班、联防调度、48h 适飞窗口或电池补液规划时，调用 plan_multi_zone_flight_schedule 并按需调用 propose_batch_flight_dispatch 生成批量审批单。
+5. 人工审批（HITL）：生成处方、联合处方、批量联防排班、排程复检、切换实时摄像头模型、导出报告均通过 propose_* 工具生成待审批卡片，由用户二次确认后执行，不要声称已直接落库。
+6. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
 
 QUICK_PROMPTS: list[dict[str, str]] = [
+    {
+        "label": "多图会诊+土壤联合处方",
+        "prompt": "请结合 1 号小麦田的土壤微素档案与近期病害情况，做一次侵染性病害与缺素鉴别，并起草杀菌剂+叶面微肥联合处方。",
+    },
+    {
+        "label": "48h 多田块联防排班",
+        "prompt": "结合未来 48 小时逐小时气象预报，帮我统筹规划所有监测区的无人机联防飞防航次、电池与药箱补给，并生成批量排班审批单。",
+    },
     {
         "label": "巡检态势日报",
         "prompt": "帮我汇总所有监测区今天的气象适飞状态、待复核病害和闭环工单进度。",
@@ -117,6 +127,28 @@ def _extract_delay_hours(text: str) -> int:
     return 168
 
 
+def _extract_drone_count(text: str) -> int:
+    m = re.search(r"(\d+)\s*(?:架|台)\s*(?:无人机|植保机|飞机)?", text)
+    if m:
+        return max(1, min(4, int(m.group(1))))
+    if "双机" in text or "两架" in text or "2架" in text:
+        return 2
+    if "三架" in text or "3架" in text:
+        return 3
+    return 1
+
+
+def _extract_horizon_hours(text: str) -> int:
+    m = re.search(r"(\d+)\s*(?:小时|h\b)", text, re.I)
+    if m:
+        return max(12, min(72, int(m.group(1))))
+    if "72" in text or "三天" in text or "3天" in text:
+        return 72
+    if "24" in text or "明天" in text:
+        return 24
+    return 48
+
+
 def _extract_model_id(text: str, db) -> str | None:
     rows = db.execute("SELECT model_id, name FROM registered_models WHERE enabled=1").fetchall()
     low = text.lower()
@@ -159,6 +191,7 @@ def _iter_llm_react(
     history: list[dict[str, Any]],
     ui_context: dict[str, Any],
     image_result: dict[str, Any] | None,
+    consultation_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
     stream_tokens: bool = False,
@@ -179,7 +212,12 @@ def _iter_llm_react(
         messages.append({"role": h["role"], "content": h["content"]})
 
     user_content = user_text
-    if image_result:
+    if consultation_result:
+        user_content += (
+            "\n\n[系统已使用本地 ONNX 视觉引擎与地块土壤微素档案完成多图田间会诊与缺素鉴别，结果如下，请结合该结果回答并按需调用 propose_joint_prescription_order 起草联合处方]\n"
+            + json.dumps(consultation_result, ensure_ascii=False)
+        )
+    elif image_result:
         user_content += (
             "\n\n[系统已使用本地 ONNX 视觉引擎完成拖入图片识别，结果如下，请结合该结果回答，无需重复调用图片识别工具]\n"
             + json.dumps(image_result, ensure_ascii=False)
@@ -265,6 +303,7 @@ def _iter_deterministic_react(
     user_text: str,
     ui_context: dict[str, Any],
     image_result: dict[str, Any] | None,
+    consultation_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
     stream_tokens: bool = False,
@@ -305,7 +344,7 @@ def _iter_deterministic_react(
         and any(k in q for k in ("打药", "喷洒", "处方", "飞"))
     )
 
-    if image_result:
+    if image_result and not consultation_result:
         if image_result.get("error"):
             parts.append(f"**图片识别未完成**：{image_result['error']}")
         else:
@@ -440,6 +479,193 @@ def _iter_deterministic_react(
             f"  1. 等待傍晚或次日清晨风速回落至 `4.0 m/s` 以下的适飞窗口再起飞；\n"
             f"  2. 若病害已达 3 级以上急需控病，建议改为**人工地面背负式定向点喷**（规避高空漂移）。"
         )
+        yield from _finish("\n\n".join(parts))
+        return
+
+    # ---- Direction #2: Multi-Photo Consultation + Soil Deficiency Joint Prescription ----
+    want_joint_consult = bool(consultation_result) or any(
+        k in q
+        for k in (
+            "多图会诊",
+            "田间会诊",
+            "联合处方",
+            "缺素",
+            "土壤微素",
+            "叶面肥",
+            "叶面微肥",
+            "缺锌",
+            "缺硼",
+            "缺铁",
+            "缺氮",
+            "缺素鉴别",
+        )
+    )
+    if want_joint_consult:
+        cons = consultation_result
+        if cons is None:
+            cons = yield from _exec(
+                "consult_multi_photos_with_soil",
+                {"zone_id": zone_hint or "zone_1"},
+            )
+        if cons.get("error"):
+            parts.append(f"**多图与土壤联合会诊提示**：{cons['error']}")
+        else:
+            c = cons.get("consensus") or {}
+            soil = cons.get("soil_audit") or {}
+            diff = cons.get("differential_diagnosis") or {}
+            p_rows = cons.get("photo_results") or []
+
+            lines = [
+                f"### 🧬 多图田间会诊与土壤缺素鉴别（{cons['zone_name']} · {cons['area_mu']} 亩）",
+                f"- **视觉汇总共识**（样本 `{c.get('photo_count', 0)}` 份 · 一致率 `{round(float(c.get('agreement_ratio') or 0) * 100)}%`）：主判 **{c.get('primary_target')}**，地块综合病情指数 **DI `{c.get('parcel_disease_index', 0)}`**，建议处置等级 **{c.get('grade_label')}**"
+                + (
+                    f"（⚠️ 其中 `{c.get('ood_count')}` 份触发 OOD/低置信度复核提醒）"
+                    if c.get("ood_count")
+                    else ""
+                ),
+            ]
+            for pr in p_rows[:5]:
+                ood_tag = " · ⚠️OOD" if pr.get("ood_flag") else ""
+                lines.append(
+                    f"  - 样本 #{pr['index']}（`{pr['file_name']}`）：{pr['primary_label']} · 置信度 `{round(float(pr['confidence']) * 100, 1)}%` · {pr['grade_label']}（DI `{pr['disease_index']}`{ood_tag}）"
+                )
+            lines.append(
+                f"- **土壤微素画像**（`{soil.get('soil_type')}` · pH `{soil.get('soil_ph')}`）："
+                f"碱解氮 `{soil.get('soil_n_mgkg')}` · 有效锌 `{soil.get('soil_zn_mgkg')}` · "
+                f"有效硼 `{soil.get('soil_b_mgkg')}` · 有效铁 `{soil.get('soil_fe_mgkg')}` mg/kg → **{soil.get('status_label')}**"
+            )
+            for df in soil.get("deficiencies") or []:
+                lines.append(
+                    f"  - 缺素项 **{df['name']}（{df['element']}）**：实测 `{df['value']} {df['unit']}`（阈值 `{df['threshold']}`，{df['status']}）— {df['field_symptom']}"
+                )
+            lines.append(f"- **农艺鉴别结论**：**{diff.get('verdict_title')}**")
+            for rsn in diff.get("reasoning") or []:
+                lines.append(f"  - {rsn}")
+            if soil.get("foliar_plan"):
+                foliar_list = "；".join(
+                    f"**{f['product']}**（`{f['rate_per_mu']} {f['unit']}/亩`，全田合计 `{f['total_amount']} {f['unit']}`）"
+                    for f in soil["foliar_plan"]
+                )
+                lines.append(f"- **叶面微肥配伍方案**：{foliar_list}。")
+                lines.append(f"- **桶混安全提示**：{soil.get('tank_mix_guidance')}")
+            parts.append("\n".join(lines))
+
+            should_propose_joint = bool(consultation_result) or any(
+                k in q for k in ("联合处方", "起草", "处方", "配药", "开药", "矫正", "微肥", "生成")
+            )
+            if should_propose_joint and diff.get("recommended_action") != "observe_only":
+                j_act = yield from _exec(
+                    "propose_joint_prescription_order",
+                    {
+                        "zone_id": cons["zone_id"],
+                        "disease_label": c.get("primary_target"),
+                        "severity_level": c.get("recommended_severity_level", 0),
+                        "disease_index": c.get("parcel_disease_index", 0.0),
+                        "photo_count": c.get("photo_count", 0),
+                        "severity_report_id": c.get("latest_report_id"),
+                        "foliar_plan": soil.get("foliar_plan") or [],
+                    },
+                )
+                if j_act.get("action_id"):
+                    if j_act.get("blocked_by_safety"):
+                        parts.append(
+                            f"### ⛔ 联合处方已触发安全护栏拦截\n{j_act['summary']}\n- 原因：{'；'.join(j_act.get('safety_notes') or [])}"
+                        )
+                    else:
+                        parts.append(
+                            f"### 🧪 已生成联合处方审批卡（待您人工确认）\n{j_act['summary']}\n点击下方审批卡片的「确认执行」即可落库并自动写入 A4 PDF 审计报告。"
+                        )
+        yield from _finish("\n\n".join(parts))
+        return
+
+    # ---- Direction #1: Multi-Zone Collaborative Fleet & 48h Weather Window Planner ----
+    want_fleet_plan = any(
+        k in q
+        for k in (
+            "联防",
+            "协同排班",
+            "联防排班",
+            "多田块",
+            "48小时",
+            "48h",
+            "航次",
+            "排班",
+            "药箱补给",
+            "电池补给",
+            "统筹规划",
+        )
+    )
+    if want_fleet_plan:
+        mission = (
+            "scout"
+            if ("巡检" in q and not any(k in q for k in ("飞防", "打药", "喷洒")))
+            else "spray"
+        )
+        horizon_h = _extract_horizon_hours(q)
+        drones = _extract_drone_count(q)
+        plan = yield from _exec(
+            "plan_multi_zone_flight_schedule",
+            {
+                "mission_type": mission,
+                "horizon_hours": horizon_h,
+                "drone_count": drones,
+            },
+        )
+        if plan.get("error"):
+            parts.append(f"**联防排班规划失败**：{plan['error']}")
+        else:
+            src_label = (
+                "Open-Meteo 48h 逐小时预报"
+                if "open_meteo_48h" in (plan.get("forecast_sources") or [])
+                else "本机传感器昼夜推演模型（离线兜底）"
+            )
+            lines = [
+                f"### 🚁 未来 {plan['horizon_hours']}h 多田块协同联防排班方案（{plan['mission_label']} · {plan['drone_count']} 架并发）",
+                f"- **数据来源**：`{src_label}` · 已排班 **`{plan['scheduled_count']}/{plan['total_zones']}`** 个监测区，延后 `{plan['deferred_count']}` 个",
+                f"- **机队补给核算**：总作业面积 **`{plan['total_area_mu']} 亩`** · 预计飞行 **`{plan['total_flight_minutes']} 分钟`** · 需电池 **`{plan['total_battery_packs']} 组`**"
+                + (
+                    f" · 药箱补液 **`{plan['total_tank_refills']} 次`**（总兑水 `{plan['total_water_liters']} L`）"
+                    if plan["mission_type"] == "spray"
+                    else ""
+                ),
+            ]
+            for s in plan.get("scheduled_sorties") or []:
+                fw = s.get("forecast_weather") or {}
+                refill_txt = (
+                    f" · 补液 `{s['tank_refills']}` 次" if plan["mission_type"] == "spray" else ""
+                )
+                lines.append(
+                    f"- **航次 #{s['sortie_no']} [{s['uav_id']}] `{s['window_label']}`** — **{s['zone_name']}**（{s['area_mu']} 亩 · {s['primary_disease']}）："
+                    f"窗口评分 **`{s['window_score']}`**（{fw.get('weather', '晴')}，风 `{fw.get('wind_ms', '-')} m/s`，气温 `{fw.get('temp_c', '-')}℃`），"
+                    f"耗时 `{s['flight_minutes']} min` · 电池 `{s['battery_packs']}` 组{refill_txt}"
+                )
+            for cr in plan.get("conflict_resolutions") or []:
+                lines.append(f"- **⚡ 冲突错峰消解**：{cr}")
+            for dz in plan.get("deferred_zones") or []:
+                lines.append(
+                    f"- **⏸️ 气象延后**：**{dz['zone_name']}**（{dz['area_mu']} 亩）— {'；'.join(dz.get('blocking_reasons') or [])}"
+                )
+            parts.append("\n".join(lines))
+
+            if any(
+                k in q for k in ("排班单", "审批", "下发", "调度", "生成", "安排", "规划", "排班")
+            ):
+                b_act = yield from _exec(
+                    "propose_batch_flight_dispatch",
+                    {
+                        "mission_type": plan["mission_type"],
+                        "horizon_hours": plan["horizon_hours"],
+                        "drone_count": plan["drone_count"],
+                        "schedule_snapshot": plan,
+                    },
+                )
+                if b_act.get("action_id"):
+                    if b_act.get("blocked_by_safety"):
+                        parts.append(f"### ⛔ 批量排班已触发气象安全拦截\n{b_act['summary']}")
+                    else:
+                        parts.append(
+                            f"### 📋 已生成批量联防排班审批单（待您确认）\n{b_act['summary']}\n确认后将批量写入各田块无人机调度表并留存审计记录。"
+                        )
         yield from _finish("\n\n".join(parts))
         return
 
@@ -600,6 +826,7 @@ def iter_agent_turn(
     history: list[dict[str, Any]],
     ui_context: dict[str, Any] | None = None,
     image_path: Path | None = None,
+    image_paths: list[Path] | None = None,
     stream_tokens: bool = True,
 ):
     """Run one complete dual-engine Agent turn as an event generator (SSE-friendly, single-thread SQLite safe).
@@ -612,8 +839,46 @@ def iter_agent_turn(
     traces: list[dict[str, Any]] = []
     actions: list[dict[str, Any]] = []
     image_result: dict[str, Any] | None = None
+    consultation_result: dict[str, Any] | None = None
 
-    if image_path is not None and image_path.is_file():
+    all_images: list[Path] = []
+    if image_paths:
+        all_images.extend(p for p in image_paths if p is not None and p.is_file())
+    if image_path is not None and image_path.is_file() and image_path not in all_images:
+        all_images.insert(0, image_path)
+
+    want_multi_soil = len(all_images) >= 2 or (
+        len(all_images) == 1
+        and any(k in user_text for k in ("会诊", "缺素", "土壤", "联合处方", "叶面肥", "叶面微肥"))
+    )
+
+    if want_multi_soil and all_images:
+        spec = TOOL_MAP["consult_multi_photos_with_soil"]
+        yield (
+            "tool_start",
+            {
+                "tool": "consult_multi_photos_with_soil",
+                "title": spec["title"],
+                "access": spec["access"],
+            },
+        )
+        cons_out, cons_tr = run_tool(
+            db,
+            app,
+            tool_name="consult_multi_photos_with_soil",
+            args={
+                "image_paths": [str(p) for p in all_images[:5]],
+                "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1",
+            },
+            session_id=session_id,
+            username=username,
+        )
+        traces.append(cons_tr)
+        consultation_result = cons_out
+        if cons_out.get("photo_results"):
+            image_result = cons_out["photo_results"][0]
+        yield ("tool_result", cons_tr)
+    elif len(all_images) == 1:
         spec = TOOL_MAP["diagnose_uploaded_image"]
         yield (
             "tool_start",
@@ -624,7 +889,7 @@ def iter_agent_turn(
             app,
             tool_name="diagnose_uploaded_image",
             args={
-                "image_path": str(image_path),
+                "image_path": str(all_images[0]),
                 "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1",
             },
             session_id=session_id,
@@ -645,6 +910,7 @@ def iter_agent_turn(
         history=history,
         ui_context=ui_ctx,
         image_result=image_result,
+        consultation_result=consultation_result,
         traces=traces,
         actions=actions,
         stream_tokens=stream_tokens,
@@ -665,6 +931,7 @@ def iter_agent_turn(
             user_text=user_text,
             ui_context=ui_ctx,
             image_result=image_result,
+            consultation_result=consultation_result,
             traces=traces,
             actions=actions,
             stream_tokens=stream_tokens,
@@ -683,6 +950,7 @@ def iter_agent_turn(
             "trace": traces,
             "actions": actions,
             "image_diagnosis": image_result,
+            "consultation": consultation_result,
             "latency_ms": elapsed_ms,
         },
     )
@@ -698,6 +966,7 @@ def run_agent_turn(
     history: list[dict[str, Any]],
     ui_context: dict[str, Any] | None = None,
     image_path: Path | None = None,
+    image_paths: list[Path] | None = None,
 ) -> dict[str, Any]:
     """Run one complete dual-engine Agent turn (multimodal ONNX pre-diagnosis + LLM/Offline ReAct)."""
     result: dict[str, Any] | None = None
@@ -710,6 +979,7 @@ def run_agent_turn(
         history=history,
         ui_context=ui_context,
         image_path=image_path,
+        image_paths=image_paths,
         stream_tokens=False,
     ):
         if ev_name == "_result":
@@ -720,5 +990,6 @@ def run_agent_turn(
         "trace": [],
         "actions": [],
         "image_diagnosis": None,
+        "consultation": None,
         "latency_ms": 0.0,
     }

@@ -1,4 +1,4 @@
-"""FieldGuardian Domain Agent Tool Registry (8 Read-Only + 4 HITL Write-Approved Tools)."""
+"""FieldGuardian Domain Agent Tool Registry (10 Read-Only + 6 HITL Write-Approved Tools)."""
 
 from __future__ import annotations
 
@@ -9,6 +9,11 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
+from fieldguardian.app.agent_extensions import (
+    analyze_soil_profile,
+    consult_multi_photos_with_soil,
+    plan_multi_zone_flight_schedule,
+)
 from fieldguardian.app.audit import record_audit
 from fieldguardian.app.catalog import CROPS
 from fieldguardian.app.disease_profiles import PROFILES
@@ -75,7 +80,7 @@ def _resolve_zone(db, zone_hint: str | None) -> Any:
     return rows[0]
 
 
-# ---- OpenAI Function Calling Tool Schemas (12 Grounded Domain Tools) ----
+# ---- OpenAI Function Calling Tool Schemas (16 Grounded Domain Tools: 10 Read + 6 HITL Write) ----
 
 TOOL_SPECS: list[dict[str, Any]] = [
     {
@@ -189,7 +194,62 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "required": [],
         },
     },
-    # ---- 4 HITL Write-Approved Tools ----
+    {
+        "name": "consult_multi_photos_with_soil",
+        "access": "read",
+        "title": "多图田间会诊与土壤缺素鉴别",
+        "description": "对同一田块上传的 1-5 张叶片照片批量调用本地 ONNX 视觉引擎，汇总地块级病情指数（DI），并交叉核验地块土壤微素（N/Zn/B/Fe/pH），鉴别侵染性病害与生理缺素黄化，给出叶面微肥配伍方案。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "zone_id": {
+                    "type": "string",
+                    "description": "监测区 ID 或名称，如 zone_1、1号小麦田",
+                },
+                "image_paths": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": "可选，多张叶片图片路径列表（系统自动注入；省略时结合该地块近期病情报告与土壤档案做鉴别）",
+                },
+                "model_id": {"type": "string", "description": "可选，指定注册视觉模型 ID"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "plan_multi_zone_flight_schedule",
+        "access": "read",
+        "title": "多田块 48h 气象窗口与无人机联防排班规划",
+        "description": "读取全部监测区未来 48 小时逐小时气象预报与病害紧迫度，自动规划无冲突的无人机联防作业航次顺序、起降时段、电池组数、药箱补液次数与恶劣天气错峰延后方案。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "mission_type": {
+                    "type": "string",
+                    "enum": ["spray", "scout"],
+                    "description": "联防任务类型：spray 植保喷洒（默认）/ scout 航拍巡检",
+                },
+                "horizon_hours": {
+                    "type": "integer",
+                    "description": "预报排班时间跨度（小时，默认 48，范围 12-72）",
+                },
+                "drone_count": {
+                    "type": "integer",
+                    "description": "可用无人机架次并发数（默认 1，范围 1-4）",
+                },
+                "battery_endurance_min": {
+                    "type": "integer",
+                    "description": "单组电池有效作业续航（分钟，默认 25）",
+                },
+                "tank_capacity_l": {
+                    "type": "number",
+                    "description": "单架植保无人机药箱容积（升，默认 16）",
+                },
+            },
+            "required": [],
+        },
+    },
+    # ---- 6 HITL Write-Approved Tools ----
     {
         "name": "propose_prescription_order",
         "access": "write_hitl",
@@ -253,6 +313,49 @@ TOOL_SPECS: list[dict[str, Any]] = [
                     "description": "可选，指定处方 ID（默认最新）",
                 },
                 "zone_id": {"type": "string", "description": "可选，按监测区筛选最新处方"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "propose_joint_prescription_order",
+        "access": "write_hitl",
+        "required_roles": ("admin", "agronomist"),
+        "title": "起草「杀菌剂 + 叶面微肥」联合处方工单（需人工审批）",
+        "description": "根据多图田间会诊汇总的地块病情指数与土壤缺素鉴别结果，起草「杀菌剂 + 螯合叶面微肥」桶混联合处方或纯叶面微肥矫正处方（自动执行气象/温度/抗性轮换硬护栏校验）。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "zone_id": {"type": "string", "description": "监测区 ID 或名称"},
+                "disease_label": {"type": "string", "description": "会诊确认的主病害名称"},
+                "severity_level": {"type": "integer", "description": "汇总严重度等级 0-4"},
+                "disease_index": {"type": "number", "description": "汇总地块病情指数 DI（0-100）"},
+                "photo_count": {"type": "integer", "description": "参与会诊的叶片照片张数"},
+                "severity_report_id": {
+                    "type": "integer",
+                    "description": "可选，已有关联严重度报告 ID",
+                },
+                "force_rotate_moa": {"type": "boolean", "description": "是否强制轮换抗性机理分组"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "propose_batch_flight_dispatch",
+        "access": "write_hitl",
+        "required_roles": ("admin", "agronomist", "operator"),
+        "title": "批量下发多田块联防航次排班单（需人工审批）",
+        "description": "将 48h 多田块协同排班规划转化为批量无人机联防调度审批卡片，人工确认后写入各监测区 flight_dispatches 排班表并记入审计日志。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "mission_type": {
+                    "type": "string",
+                    "enum": ["spray", "scout"],
+                    "description": "作业类型：spray 植保喷洒 / scout 航拍巡检",
+                },
+                "horizon_hours": {"type": "integer", "description": "排班窗口小时数（默认 48）"},
+                "drone_count": {"type": "integer", "description": "并发无人机数量（默认 1）"},
             },
             "required": [],
         },
@@ -691,6 +794,29 @@ def _tool_check_spray_compliance(db, app, args: dict[str, Any]) -> dict[str, Any
     }
 
 
+def _tool_consult_multi_photos_with_soil(db, app, args: dict[str, Any]) -> dict[str, Any]:
+    zone = _resolve_zone(db, args.get("zone_id"))
+    if not zone:
+        return {"error": "未找到目标农田监测区"}
+    raw_paths = args.get("image_paths") or []
+    if isinstance(raw_paths, str):
+        raw_paths = [raw_paths]
+    if not raw_paths and args.get("image_path"):
+        raw_paths = [str(args["image_path"])]
+    paths = [Path(str(p)) for p in raw_paths if str(p).strip()]
+    return consult_multi_photos_with_soil(
+        db,
+        app,
+        zone,
+        image_paths=paths,
+        model_id=str(args.get("model_id") or ""),
+    )
+
+
+def _tool_plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, Any]:
+    return plan_multi_zone_flight_schedule(db, app, args or {})
+
+
 # ---- HITL Write Action Proposals (Create Pending Approval Card, NEVER Mutate Immediately) ----
 
 
@@ -846,6 +972,253 @@ def create_hitl_action(
             "pdf_url": f"/api/prescriptions/{rx['id']}/report.pdf?include_agent=1",
         }
 
+    elif tool_name == "propose_joint_prescription_order":
+        zone = _resolve_zone(db, clean_args.get("zone_id"))
+        if not zone:
+            return {"error": "未找到目标监测区，无法起草联合处方"}
+        clean_args["zone_id"] = zone["id"]
+        soil_audit = analyze_soil_profile(zone)
+        foliar_plan = clean_args.get("foliar_plan")
+        if not isinstance(foliar_plan, list):
+            foliar_plan = soil_audit["foliar_plan"]
+        clean_args["foliar_plan"] = foliar_plan
+        clean_args["soil_audit"] = {
+            "soil_type": soil_audit["soil_type"],
+            "soil_ph": soil_audit["soil_ph"],
+            "deficiencies": soil_audit["deficiencies"],
+            "foliar_water_liters": soil_audit["foliar_water_liters"],
+            "tank_mix_guidance": soil_audit["tank_mix_guidance"],
+        }
+
+        rep_id = clean_args.get("severity_report_id")
+        rep = (
+            db.execute("SELECT * FROM severity_reports WHERE id=?", (int(rep_id),)).fetchone()
+            if rep_id
+            else db.execute(
+                "SELECT * FROM severity_reports WHERE zone_id=? ORDER BY id DESC LIMIT 1",
+                (zone["id"],),
+            ).fetchone()
+        )
+        sev = clean_args.get("severity_level")
+        if sev is None:
+            if rep:
+                sev = (
+                    rep["manual_override_level"]
+                    if rep["manual_override_level"] is not None
+                    else rep["severity_level"]
+                )
+            else:
+                sev = 0
+        sev = max(0, min(4, int(sev)))
+        disease_label = str(
+            clean_args.get("disease_label")
+            or (rep["primary_target"] if rep else ("生理缺素黄化" if foliar_plan else "健康"))
+        )
+        parcel_di = float(
+            clean_args.get("disease_index")
+            if clean_args.get("disease_index") is not None
+            else (rep["disease_index"] if rep and rep["disease_index"] is not None else sev * 25.0)
+        )
+        photo_count = int(clean_args.get("photo_count") or (1 if rep else 0))
+        if rep and not clean_args.get("severity_report_id") and photo_count <= 1:
+            clean_args["severity_report_id"] = rep["id"]
+        clean_args["severity_level"] = sev
+        clean_args["disease_label"] = disease_label
+        clean_args["disease_index"] = round(parcel_di, 1)
+        clean_args["photo_count"] = photo_count
+
+        foliar_only = sev == 0 and len(foliar_plan) > 0
+        clean_args["foliar_only"] = foliar_only
+
+        foliar_summary = (
+            " + ".join(
+                f"{f['product'].split('（')[0]} {f['total_amount']}{f['unit']}" for f in foliar_plan
+            )
+            if foliar_plan
+            else "无需额外补微（土壤均衡）"
+        )
+
+        if sev == 0 and not foliar_plan:
+            blocked = True
+            safety_notes.append(
+                "叶片健康（0 级）且地块土壤氮锌硼铁均衡，无需施用杀菌剂或叶面微肥。"
+            )
+            title = f"⛔ 无需施药 · 联合处方评估（{zone['name']}）"
+            summary = f"监测区「{zone['name']}」当前健康且土壤微素均衡，维持 48h 常规巡检即可。"
+            preview = {
+                "kind": "joint_prescription",
+                "zone_name": zone["name"],
+                "disease": disease_label,
+                "severity_level": 0,
+                "grade_label": _grade_label(0),
+                "parcel_disease_index": round(parcel_di, 1),
+                "photo_count": photo_count,
+                "foliar_items": [],
+            }
+        elif foliar_only:
+            fl = _tool_assess_zone_flight_safety(
+                db, app, {"zone_id": zone["id"], "mission_type": "spray"}
+            )
+            if not fl.get("hard_gate_passed"):
+                blocked = True
+                safety_notes.extend(
+                    fl.get("hard_gate_reasons") or ["气象未通过无人机叶面喷施硬阈值"]
+                )
+                safety_notes.append("已拦截无人机喷施叶面肥：请待风速/降雨回落或改用人工喷雾矫正。")
+            else:
+                safety_notes.append(
+                    f"已通过安全校验：适飞 {fl['grade']} 级（{fl['ml_score']} 分）；未检出侵染性病害，仅下发叶面微肥矫正方案，避免无效农药投入。"
+                )
+            title = (
+                f"{'⛔ 安全拦截 · ' if blocked else '🌿 '}叶面微肥缺素矫正处方（{zone['name']}）"
+            )
+            summary = (
+                f"多图/土壤鉴别提示生理性缺素为主（不施杀菌剂），针对 {zone['area_mu']} 亩「{zone['soil_type']}」："
+                f"推荐 {foliar_summary}，兑水 {soil_audit['foliar_water_liters']} L。"
+            )
+            preview = {
+                "kind": "joint_prescription",
+                "mode": "foliar_only",
+                "zone_name": zone["name"],
+                "disease": "生理性缺素（不施杀菌剂）",
+                "severity_level": 0,
+                "grade_label": "0级-仅缺素矫正",
+                "parcel_disease_index": round(parcel_di, 1),
+                "photo_count": photo_count,
+                "area_mu": zone["area_mu"],
+                "flight_grade": fl.get("grade", "-"),
+                "recommended_pesticide": "不施杀菌剂（省药防抗性）",
+                "est_water_liters": soil_audit["foliar_water_liters"],
+                "foliar_items": foliar_plan,
+                "tank_mix_guidance": soil_audit["tank_mix_guidance"],
+            }
+        else:
+            comp = _tool_check_spray_compliance(
+                db,
+                app,
+                {"zone_id": zone["id"], "disease_label": disease_label, "severity_level": sev},
+            )
+            if not comp.get("compliant_for_uav_spray"):
+                blocked = True
+                safety_notes.extend(comp.get("safety_blocks") or ["未通过施药安全硬阈值校验"])
+                safety_notes.append(
+                    "安全护栏已阻断联合处方无人机喷洒：建议延后至低风/低温窗口或改地面点喷。"
+                )
+            else:
+                safety_notes.append(
+                    f"已通过安全校验：适飞 {comp['flight_grade']} 级，气温/风速/MoA 抗性轮换均合规。"
+                )
+                if foliar_plan:
+                    safety_notes.append(soil_audit["tank_mix_guidance"])
+            top_pest = (comp.get("recommended_pesticides") or [{}])[0]
+            has_foliar = len(foliar_plan) > 0
+            title = (
+                f"{'⛔ 安全拦截 · ' if blocked else ('🧪 ' if has_foliar else '💊 ')}"
+                f"{'杀菌剂 + 叶面微肥联合处方' if has_foliar else '多图会诊分级配药处方'}（{zone['name']}）"
+            )
+            summary = (
+                f"综合 {max(1, photo_count)} 份样本会诊「{disease_label} · {comp['grade_label']}」（DI={parcel_di:.1f}），"
+                f"面积 {zone['area_mu']} 亩：杀菌剂拟选 {top_pest.get('name', '合规优选药剂')}"
+                f"（{top_pest.get('est_concentrate_ml', '-')} mL / 兑水 {top_pest.get('est_water_liters', '-')} L）；"
+                f"土壤协同：{foliar_summary}。"
+            )
+            preview = {
+                "kind": "joint_prescription",
+                "mode": "joint_fungicide_foliar" if has_foliar else "fungicide_only",
+                "zone_name": zone["name"],
+                "disease": disease_label,
+                "severity_level": sev,
+                "grade_label": comp["grade_label"],
+                "parcel_disease_index": round(parcel_di, 1),
+                "photo_count": photo_count,
+                "area_mu": zone["area_mu"],
+                "flight_grade": comp["flight_grade"],
+                "recommended_pesticide": top_pest.get("name"),
+                "est_concentrate_ml": top_pest.get("est_concentrate_ml"),
+                "est_water_liters": top_pest.get("est_water_liters"),
+                "foliar_items": foliar_plan,
+                "tank_mix_guidance": soil_audit["tank_mix_guidance"],
+            }
+
+    elif tool_name == "propose_batch_flight_dispatch":
+        plan = clean_args.get("schedule_snapshot")
+        if not isinstance(plan, dict) or "scheduled_sorties" not in plan:
+            plan = plan_multi_zone_flight_schedule(db, app, clean_args)
+        if plan.get("error"):
+            return {"error": plan["error"]}
+        sorties = plan.get("scheduled_sorties") or []
+        deferred = plan.get("deferred_zones") or []
+        clean_args = {
+            "mission_type": plan["mission_type"],
+            "horizon_hours": plan["horizon_hours"],
+            "drone_count": plan["drone_count"],
+            "sorties": sorties,
+            "deferred_zones": deferred,
+        }
+        if not sorties:
+            blocked = True
+            safety_notes.append(
+                f"未来 {plan['horizon_hours']} 小时内所有 {plan['total_zones']} 个监测区均触及气象红线，无可安全起飞窗口，已拦截批量排班。"
+            )
+            for dz in deferred[:3]:
+                safety_notes.append(
+                    f"{dz['zone_name']}：{'；'.join(dz.get('blocking_reasons') or [])}"
+                )
+            title = f"⛔ 气象拦截 · {plan['horizon_hours']}h 联防排班单（0 航次可飞）"
+            summary = f"全部 {plan['total_zones']} 个监测区均被未来气象硬阈值拦截，建议等待天气转好后重算。"
+        else:
+            safety_notes.append(
+                f"全部 {len(sorties)} 个排班航次均通过物理风速/阵风/降水/昼间安全硬阈值校验，且已预留 15 分钟换电与补液缓冲。"
+            )
+            if plan.get("conflict_resolutions"):
+                safety_notes.extend(plan["conflict_resolutions"][:2])
+            if deferred:
+                safety_notes.append(
+                    f"另有 {len(deferred)} 个监测区因气象窗口不足已自动延后："
+                    + "、".join(d["zone_name"] for d in deferred)
+                )
+            title = f"🚁 批量联防排班审批（{len(sorties)} 航次 · {plan['total_area_mu']} 亩 · {plan['mission_label']}）"
+            sortie_brief = " → ".join(
+                f"{s['uav_id']} {s['window_label']} {s['zone_name']}" for s in sorties[:4]
+            )
+            summary = (
+                f"未来 {plan['horizon_hours']}h 共规划 {len(sorties)} 个无冲突航次（总面积 {plan['total_area_mu']} 亩，"
+                f"约 {plan['total_flight_minutes']} 分钟，需电池 {plan['total_battery_packs']} 组"
+                + (
+                    f"，补液 {plan['total_tank_refills']} 次/{plan['total_water_liters']} L"
+                    if plan["mission_type"] == "spray"
+                    else ""
+                )
+                + f"）：{sortie_brief}。"
+            )
+        preview = {
+            "kind": "batch_flight_dispatch",
+            "mission_type": plan["mission_type"],
+            "mission_label": plan["mission_label"],
+            "horizon_hours": plan["horizon_hours"],
+            "scheduled_count": len(sorties),
+            "deferred_count": len(deferred),
+            "total_area_mu": plan["total_area_mu"],
+            "total_flight_minutes": plan["total_flight_minutes"],
+            "total_battery_packs": plan["total_battery_packs"],
+            "total_tank_refills": plan["total_tank_refills"],
+            "total_water_liters": plan["total_water_liters"],
+            "sorties": [
+                {
+                    "sortie_no": s["sortie_no"],
+                    "uav_id": s["uav_id"],
+                    "zone_id": s["zone_id"],
+                    "zone_name": s["zone_name"],
+                    "window_label": s["window_label"],
+                    "area_mu": s["area_mu"],
+                    "window_score": s["window_score"],
+                    "battery_packs": s["battery_packs"],
+                    "tank_refills": s["tank_refills"],
+                }
+                for s in sorties
+            ],
+        }
+
     now = _now_iso()
     status = "blocked" if blocked else "pending"
     db.execute(
@@ -997,6 +1370,159 @@ def execute_confirmed_action(
         }
         refresh_hint = "closedloop"
 
+    elif tool_name == "propose_joint_prescription_order":
+        zone_id = args["zone_id"]
+        zone = db.execute("SELECT * FROM sensor_zones WHERE id=?", (zone_id,)).fetchone()
+        if not zone:
+            raise ValueError(f"目标监测区 {zone_id} 不存在")
+        foliar_plan = args.get("foliar_plan") or []
+        soil_meta = args.get("soil_audit") or {}
+        if args.get("foliar_only"):
+            foliar_txt = " + ".join(
+                f"{f['product'].split('（')[0]} {f['total_amount']}{f['unit']}" for f in foliar_plan
+            )
+            cur = db.execute(
+                "INSERT INTO events(kind, detail, created_at) VALUES ('agent_foliar_prescription', ?, ?)",
+                (
+                    f"Agent 缺素矫正叶面微肥处方（{zone['name']} · {zone['area_mu']} 亩）：{foliar_txt}；"
+                    f"兑水 {soil_meta.get('foliar_water_liters', round(float(zone['area_mu']) * 2.0, 1))} L（不施杀菌剂）",
+                    _now_iso(),
+                ),
+            )
+            result = {
+                "mode": "foliar_only",
+                "event_id": cur.lastrowid,
+                "zone_id": zone_id,
+                "foliar_plan": foliar_plan,
+                "water_liters": soil_meta.get("foliar_water_liters", 0.0),
+            }
+            refresh_hint = "closedloop"
+        else:
+            rep_id = args.get("severity_report_id")
+            if not rep_id:
+                now_str = _now_iso()
+                t_cur = db.execute(
+                    """INSERT INTO tasks(name, channel, source, import_type, crop, auto_analyze, created_at)
+                       VALUES (?, 'agent', 'agent_consult', 'multi_photo', ?, 0, ?)""",
+                    (
+                        f"AI 多图会诊 · {zone['name']} ({args.get('photo_count', 1)}图)",
+                        zone["crop"],
+                        now_str,
+                    ),
+                )
+                task_id = t_cur.lastrowid
+                sev_lvl = max(1, min(4, int(args.get("severity_level") or 2)))
+                di_val = float(args.get("disease_index") or sev_lvl * 25.0)
+                model_row = db.execute(
+                    "SELECT model_id FROM registered_models WHERE enabled=1 ORDER BY is_builtin DESC LIMIT 1"
+                ).fetchone()
+                rep_cur = db.execute(
+                    """INSERT INTO severity_reports(
+                         task_id, zone_id, photo_id, model_id, primary_target,
+                         lesion_area_ratio, detection_count, severity_level,
+                         disease_index, grade_label, created_at
+                       ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        task_id,
+                        zone_id,
+                        model_row["model_id"] if model_row else None,
+                        str(args.get("disease_label") or "田间病害"),
+                        round(min(0.95, di_val / 100.0), 4),
+                        max(1, int(args.get("photo_count") or 1)),
+                        sev_lvl,
+                        round(di_val, 1),
+                        _grade_label(sev_lvl),
+                        now_str,
+                    ),
+                )
+                rep_id = rep_cur.lastrowid
+
+            rx = generate_prescription(
+                db,
+                int(rep_id),
+                force_rotate_moa=bool(args.get("force_rotate_moa", False)),
+            )
+            basis = _safe_json(rx["decision_basis"], {})
+            basis["joint_consultation"] = {
+                "photo_count": int(args.get("photo_count") or 1),
+                "parcel_disease_index": args.get("disease_index"),
+                "foliar_plan": foliar_plan,
+                "soil_deficiencies": soil_meta.get("deficiencies") or [],
+                "tank_mix_guidance": soil_meta.get("tank_mix_guidance") or "",
+            }
+            if foliar_plan:
+                foliar_txt = " + ".join(
+                    f"{f['product'].split('（')[0]} {f['total_amount']}{f['unit']}"
+                    for f in foliar_plan
+                )
+                notes = list(basis.get("notes") or [])
+                notes.append(
+                    f"AI 多图+土壤联合处方协同叶面肥：{foliar_txt}（{soil_meta.get('tank_mix_guidance', '')}）"
+                )
+                basis["notes"] = notes
+            db.execute(
+                "UPDATE prescriptions SET decision_basis=? WHERE id=?",
+                (json.dumps(basis, ensure_ascii=False), rx["id"]),
+            )
+            result = {
+                "mode": "joint_fungicide_foliar" if foliar_plan else "fungicide_only",
+                "prescription_id": rx["id"],
+                "severity_report_id": int(rep_id),
+                "zone_id": rx["zone_id"],
+                "concentrate_ml": rx["concentrate_ml"],
+                "water_liters": rx["water_liters"],
+                "dilution_ratio": rx["dilution_ratio"],
+                "foliar_plan": foliar_plan,
+                "pdf_url": f"/api/prescriptions/{rx['id']}/report.pdf?include_agent=1",
+            }
+            refresh_hint = "closedloop"
+
+    elif tool_name == "propose_batch_flight_dispatch":
+        sorties = args.get("sorties") or []
+        mission_type = str(args.get("mission_type") or "spray")
+        created_dispatches: list[dict[str, Any]] = []
+        now_str = _now_iso()
+        for s in sorties:
+            zid = s["zone_id"]
+            a_row = db.execute(
+                "SELECT id FROM flight_assessments WHERE zone_id=? ORDER BY id DESC LIMIT 1",
+                (zid,),
+            ).fetchone()
+            assessment_id = a_row["id"] if a_row else None
+            reason_txt = (
+                f"[{s['uav_id']}] 48h 协同窗口 {s['window_label']}（评分 {s['window_score']}）· "
+                f"电池 {s['battery_packs']} 组"
+                + (
+                    f" · 补液 {s['tank_refills']} 次/{s.get('water_liters', 0)} L"
+                    if mission_type == "spray"
+                    else ""
+                )
+            )
+            cur = db.execute(
+                """INSERT INTO flight_dispatches(
+                     zone_id, assessment_id, mission_type, trigger_mode,
+                     interval_check_passed, hours_since_last, required_interval_hours,
+                     status, operator, reason, created_at
+                   ) VALUES (?, ?, ?, 'agent_fleet_plan', 1, NULL, 48, 'scheduled', ?, ?, ?)""",
+                (zid, assessment_id, mission_type, username, reason_txt, now_str),
+            )
+            created_dispatches.append(
+                {
+                    "dispatch_id": cur.lastrowid,
+                    "uav_id": s["uav_id"],
+                    "zone_id": zid,
+                    "zone_name": s["zone_name"],
+                    "window_label": s["window_label"],
+                }
+            )
+        result = {
+            "dispatched_count": len(created_dispatches),
+            "dispatches": created_dispatches,
+            "deferred_count": len(args.get("deferred_zones") or []),
+            "mission_type": mission_type,
+        }
+        refresh_hint = "cockpit"
+
     now = _now_iso()
     db.execute(
         "UPDATE agent_pending_actions SET status='executed', decided_by=?, decided_at=?, result_json=? WHERE id=?",
@@ -1028,6 +1554,8 @@ READ_HANDLERS = {
     "get_closed_loop_history": _tool_get_closed_loop_history,
     "get_camera_and_models_status": _tool_get_camera_and_models_status,
     "check_spray_compliance": _tool_check_spray_compliance,
+    "consult_multi_photos_with_soil": _tool_consult_multi_photos_with_soil,
+    "plan_multi_zone_flight_schedule": _tool_plan_multi_zone_flight_schedule,
 }
 
 
@@ -1120,6 +1648,21 @@ def _summarize_tool_output(tool_name: str, out: dict[str, Any]) -> str:
         if out.get("compliant_for_uav_spray"):
             return f"合规可喷洒：{out.get('zone_name')} · {out.get('disease_label')}（{out.get('grade_label')}）"
         return f"安全拦截：{'；'.join(out.get('safety_blocks') or [])}"
+    if tool_name == "consult_multi_photos_with_soil":
+        c = out.get("consensus") or {}
+        d = out.get("differential_diagnosis") or {}
+        s = out.get("soil_audit") or {}
+        return (
+            f"{out.get('zone_name')} · {c.get('photo_count', 0)}份样本会诊「{c.get('primary_target')}」"
+            f"(DI {c.get('parcel_disease_index', 0)})；土壤：{s.get('status_label', '-')}；"
+            f"结论：{d.get('recommended_action', '-')}"
+        )
+    if tool_name == "plan_multi_zone_flight_schedule":
+        return (
+            f"已规划 {out.get('scheduled_count', 0)}/{out.get('total_zones', 0)} 个监测区无冲突航次"
+            f"（延后 {out.get('deferred_count', 0)} 个，总面积 {out.get('total_area_mu', 0)} 亩，"
+            f"电池 {out.get('total_battery_packs', 0)} 组 / 补液 {out.get('total_tank_refills', 0)} 次）"
+        )
     if out.get("action_id"):
         return f"{'已安全拦截' if out.get('blocked_by_safety') else '已生成待审批卡片'}：{out.get('title')}"
     return "已完成"
