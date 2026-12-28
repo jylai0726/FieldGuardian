@@ -1,0 +1,686 @@
+"""Core field, task, photo upload/review, notification, summary, and disease calendar routes."""
+
+import contextlib
+import hashlib
+import io
+import json
+import warnings
+from datetime import datetime
+from pathlib import Path
+from uuid import uuid4
+
+from flask import g, jsonify, request, send_file
+from PIL import Image, UnidentifiedImageError
+
+from fieldguardian.app.audit import record_audit
+from fieldguardian.app.catalog import CROPS, calendar_records
+from fieldguardian.app.db import get_db
+from fieldguardian.app.weather import coordinates
+from fieldguardian.app.web_core import (
+    ALLOWED,
+    MAX_FILE,
+    SHANGHAI,
+    UPLOAD_SELECT,
+    analysis_for,
+    body,
+    bool_value,
+    crop_value,
+    date_value,
+    event,
+    fail,
+    now,
+    photo_or_404,
+    scope_conditions,
+    task_or_404,
+    text_value,
+)
+
+
+def register_task_photo_routes(app):
+    """Register crop/field/task/photo/review/notification/summary routes on *app*.
+
+    Returns ``(save_photo, new_task, upload)`` for reuse by phone upload, drone return, and camera modules.
+    """
+
+    @app.post("/api/crops")
+    def add_crop():
+        name = text_value(body(), "name", required=True, limit=40)
+        db = get_db()
+        if db.execute("SELECT 1 FROM crops WHERE name=?", (name,)).fetchone():
+            fail("该作物已存在")
+        crop_id = "draft-" + uuid4().hex[:12]
+        db.execute("INSERT INTO crops(id,name,created_at) VALUES(?,?,?)", (crop_id, name, now()))
+        db.commit()
+        return jsonify(id=crop_id), 201
+
+    @app.route("/api/fields", methods=["GET", "POST"])
+    def fields():
+        db = get_db()
+        if request.method == "GET":
+            return jsonify(
+                [dict(row) for row in db.execute("SELECT * FROM fields ORDER BY id DESC")]
+            )
+        data = body()
+        name = text_value(data, "name", True, 100)
+        try:
+            latitude, longitude = coordinates(data)
+        except ValueError as exc:
+            fail(str(exc))
+        cursor = db.execute(
+            "INSERT INTO fields(name,region,crop,season,growth_stage,sown_at,note,created_at,latitude,longitude) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (
+                name,
+                text_value(data, "region", limit=100),
+                crop_value(data),
+                text_value(data, "season", limit=100),
+                text_value(data, "growth_stage", limit=100),
+                date_value(data, "sown_at", True),
+                text_value(data, "note"),
+                now(),
+                latitude,
+                longitude,
+            ),
+        )
+        db.commit()
+        return jsonify(id=cursor.lastrowid), 201
+
+    @app.patch("/api/fields/<int:field_id>")
+    def update_field(field_id):
+        data = body()
+        db = get_db()
+        if not db.execute("SELECT id FROM fields WHERE id=?", (field_id,)).fetchone():
+            fail("田块不存在", 404)
+        prior = dict(
+            db.execute("SELECT latitude,longitude FROM fields WHERE id=?", (field_id,)).fetchone()
+        )
+        try:
+            latitude, longitude = coordinates({**prior, **data})
+        except ValueError as exc:
+            fail(str(exc))
+        db.execute(
+            "UPDATE fields SET name=?,region=?,crop=?,season=?,growth_stage=?,sown_at=?,note=?,latitude=?,longitude=? WHERE id=?",
+            (
+                text_value(data, "name", True, 100),
+                text_value(data, "region", limit=100),
+                crop_value(data),
+                text_value(data, "season", limit=100),
+                text_value(data, "growth_stage", limit=100),
+                date_value(data, "sown_at", True),
+                text_value(data, "note"),
+                latitude,
+                longitude,
+                field_id,
+            ),
+        )
+        db.commit()
+        return jsonify(ok=True)
+
+    @app.get("/api/tasks")
+    def tasks():
+        db = get_db()
+        conditions, params = scope_conditions("t")
+        source = request.args.get("source")
+        if source:
+            conditions.append("t.source=?")
+            params.append(source)
+        rows = db.execute(
+            """SELECT t.*, COALESCE(z.name, f.name) field_name, COALESCE(z.region, f.region) region,
+          COUNT(p.id) total, COALESCE(SUM(p.upload_status='success'),0) saved,
+          COALESCE(SUM(p.upload_status='failed'),0) upload_failed,
+          COALESCE(SUM(p.upload_status='success' AND p.analysis_status='waiting_model'),0) waiting,
+          COALESCE(SUM(p.analysis_status='failed'),0) analysis_failed,
+          COALESCE(SUM(p.analysis_status='completed'),0) completed
+          FROM tasks t LEFT JOIN sensor_zones z ON t.zone_id=z.id LEFT JOIN fields f ON t.field_id=f.id LEFT JOIN photos p ON p.task_id=t.id AND p.deleted_at IS NULL """
+            + (" WHERE " + " AND ".join(conditions) if conditions else "")
+            + " GROUP BY t.id ORDER BY t.id DESC",
+            params,
+        )
+        return jsonify([dict(row) for row in rows])
+
+    @app.post("/api/tasks")
+    def new_task(data=None):
+        data = body() if data is None else data
+        db = get_db()
+        source = text_value(data, "source") or "unknown"
+        import_type = text_value(data, "import_type") or "local"
+        if source not in ("drone", "manual", "unknown") or import_type not in (
+            "local",
+            "drone_import",
+        ):
+            fail("来源或导入方式不正确")
+        field_id = data.get("field_id") or None
+        field = None
+        if field_id is not None:
+            if type(field_id) is not int:
+                fail("田块编号不正确")
+            field = db.execute("SELECT * FROM fields WHERE id=?", (field_id,)).fetchone()
+            if not field:
+                fail("田块不存在")
+        zone_id = text_value(data, "zone_id", limit=80)
+        zone = None
+        if zone_id:
+            zone = db.execute(
+                "SELECT * FROM sensor_zones WHERE id=? AND enabled=1", (zone_id,)
+            ).fetchone()
+            if not zone:
+                fail("监测区域不存在")
+        crop = crop_value(data) or (zone["crop"] if zone else field["crop"] if field else None)
+        cursor = db.execute(
+            """INSERT INTO tasks(name,source,import_type,field_id,zone_id,crop,captured_at,drone_id,batch,is_demo,auto_analyze,created_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (
+                text_value(data, "name", limit=100)
+                or f"照片导入 {datetime.now(SHANGHAI):%m-%d %H:%M}",
+                source,
+                import_type,
+                field_id,
+                zone_id,
+                crop,
+                date_value(data, "captured_at"),
+                text_value(data, "drone_id", limit=100),
+                text_value(data, "batch", limit=100),
+                bool_value(data, "is_demo"),
+                bool_value(data, "auto_analyze", True),
+                now(),
+            ),
+        )
+        task_id = cursor.lastrowid
+        event(
+            "created",
+            "建立本地航拍导入任务；设备未接入"
+            if import_type == "drone_import"
+            else "建立本地上传任务",
+            task_id=task_id,
+        )
+        db.commit()
+        return jsonify(id=task_id), 201
+
+    @app.get("/api/tasks/<int:task_id>")
+    def task_detail(task_id):
+        task = dict(task_or_404(task_id))
+        db = get_db()
+        task["photos"] = [
+            dict(row)
+            for row in db.execute(
+                UPLOAD_SELECT + " WHERE p.task_id=? AND p.deleted_at IS NULL ORDER BY p.id",
+                (task_id,),
+            )
+        ]
+        task["events"] = [
+            dict(row)
+            for row in db.execute(
+                "SELECT * FROM events WHERE task_id=? ORDER BY id DESC", (task_id,)
+            )
+        ]
+        return jsonify(task)
+
+    def save_photo(task_id, file, retry_id=None):
+        task = task_or_404(task_id)
+        db = get_db()
+        old = photo_or_404(retry_id) if retry_id else None
+        if old and (old["task_id"] != task_id or old["upload_status"] != "failed"):
+            fail("只能在原任务中重试失败的上传")
+        if (
+            not old
+            and db.execute(
+                "SELECT COUNT(*) FROM photos WHERE task_id=? AND deleted_at IS NULL", (task_id,)
+            ).fetchone()[0]
+            >= 50
+        ):
+            fail("单个任务最多50张图片")
+        filename = file.filename.replace("\\", "/").rsplit("/", 1)[-1][:240] or "未命名图片"
+        error, blob, image_format, width, height = None, None, None, None, None
+        try:
+            ext = Path(filename).suffix.lower()
+            if ext not in ALLOWED:
+                raise ValueError("只支持 JPG、JPEG、PNG、WebP 图片")
+            blob = file.stream.read(MAX_FILE + 1)
+            if len(blob) > MAX_FILE:
+                raise ValueError("单张图片不得超过20MB")
+            with warnings.catch_warnings():
+                warnings.simplefilter("error", Image.DecompressionBombWarning)
+                with Image.open(io.BytesIO(blob)) as image:
+                    width, height = image.size
+                    image_format = image.format
+                    if image_format != ALLOWED[ext]:
+                        raise ValueError("文件扩展名与真实图片格式不一致")
+                    image.verify()
+                with Image.open(io.BytesIO(blob)) as image:
+                    image.load()
+        except (
+            ValueError,
+            UnidentifiedImageError,
+            OSError,
+            SyntaxError,
+            Image.DecompressionBombError,
+            Image.DecompressionBombWarning,
+        ):
+            error = "图片无法解码、格式不符或超过20MB，请重选 JPG / PNG / WebP 图片"
+        if error:
+            if old:
+                photo_id = old["id"]
+                db.execute(
+                    "UPDATE photos SET filename=?,error=? WHERE id=?", (filename, error, photo_id)
+                )
+            else:
+                cursor = db.execute(
+                    "INSERT INTO photos(task_id,filename,upload_status,error,created_at) VALUES(?,?,'failed',?,?)",
+                    (task_id, filename, error, now()),
+                )
+                photo_id = cursor.lastrowid
+            event("upload_failed", error, photo_id, task_id)
+            db.commit()
+            return dict(id=photo_id, error=error, upload_status="failed"), 422
+        digest = hashlib.sha256(blob).hexdigest()
+        duplicate = db.execute(
+            "SELECT id FROM photos WHERE task_id=? AND sha256=? AND upload_status='success' AND deleted_at IS NULL",
+            (task_id, digest),
+        ).fetchone()
+        if duplicate:
+            if old:
+                db.execute(
+                    "UPDATE events SET photo_id=? WHERE photo_id=?", (duplicate["id"], old["id"])
+                )
+                db.execute("DELETE FROM photos WHERE id=?", (old["id"],))
+            event("duplicate", "同一任务的重复图片已合并", duplicate["id"], task_id)
+            db.commit()
+            return dict(id=duplicate["id"], duplicate=True, upload_status="success"), 200
+        suffix = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp"}[image_format]
+        storage_key = digest + suffix
+        target = Path(app.config["UPLOAD_DIR"]) / storage_key
+        try:
+            if not target.exists():
+                temporary = target.with_suffix(".tmp-" + uuid4().hex)
+                try:
+                    temporary.write_bytes(blob)
+                    temporary.replace(target)
+                finally:
+                    temporary.unlink(missing_ok=True)
+        except OSError:
+            fail("图片目录写入失败，请检查磁盘空间与目录权限", 507)
+        if old:
+            photo_id = old["id"]
+            db.execute(
+                "UPDATE photos SET filename=?,storage_key=?,sha256=?,size=?,width=?,height=?,upload_status='success',error=NULL WHERE id=?",
+                (filename, storage_key, digest, len(blob), width, height, photo_id),
+            )
+        else:
+            cursor = db.execute(
+                "INSERT INTO photos(task_id,filename,storage_key,sha256,size,width,height,upload_status,created_at) VALUES(?,?,?,?,?,?,?,'success',?)",
+                (task_id, filename, storage_key, digest, len(blob), width, height, now()),
+            )
+            photo_id = cursor.lastrowid
+        event(
+            "uploaded",
+            "原图已保存；上传渠道："
+            + ("基地自动回传（模拟）" if task["channel"] == "base_return_sim" else "本地"),
+            photo_id,
+            task_id,
+        )
+        db.commit()
+        if task["auto_analyze"]:
+            analysis_for(photo_id)
+        return dict(id=photo_id, upload_status="success", duplicate=False), 201
+
+    @app.post("/api/tasks/<int:task_id>/photos")
+    def upload(task_id):
+        files = request.files.getlist("file")
+        if len(files) != 1 or not files[0].filename:
+            fail("每个请求请选择一张图片，界面会逐张上传")
+        result, status = save_photo(task_id, files[0], request.form.get("retry_id", type=int))
+        return jsonify(result), status
+
+    @app.post("/api/tasks/<int:task_id>/retry")
+    def retry_task(task_id):
+        task_or_404(task_id)
+        rows = (
+            get_db()
+            .execute(
+                "SELECT id FROM photos WHERE task_id=? AND deleted_at IS NULL AND upload_status='success' AND analysis_status IN ('waiting_model','failed')",
+                (task_id,),
+            )
+            .fetchall()
+        )
+        for row in rows:
+            analysis_for(row["id"])
+        failed = (
+            get_db()
+            .execute(
+                "SELECT COUNT(*) FROM photos WHERE task_id=? AND deleted_at IS NULL AND upload_status='failed'",
+                (task_id,),
+            )
+            .fetchone()[0]
+        )
+        return jsonify(
+            retried=len(rows),
+            upload_failed=failed,
+            message="分析已重新提交；缺少模型的照片继续等待。上传失败项请进入照片详情重选文件。",
+        )
+
+    @app.get("/api/photos")
+    def photos():
+        conditions, params = scope_conditions("t")
+        conditions.append("p.deleted_at IS NULL")
+        for arg, col in (
+            ("crop", "t.crop"),
+            ("source", "t.source"),
+            ("analysis_status", "p.analysis_status"),
+            ("review_status", "p.review_status"),
+            ("region", "COALESCE(z.region, f.region)"),
+            ("field_id", "t.field_id"),
+            ("zone_id", "t.zone_id"),
+        ):
+            value = request.args.get(arg)
+            if value:
+                conditions.append(col + "=?")
+                params.append(value)
+        for arg, col, op in (
+            ("captured_from", "t.captured_at", ">="),
+            ("captured_to", "t.captured_at", "<="),
+            ("uploaded_from", "t.created_at", ">="),
+            ("uploaded_to", "t.created_at", "<="),
+        ):
+            value = request.args.get(arg)
+            if value:
+                try:
+                    datetime.strptime(value, "%Y-%m-%d")
+                except ValueError:
+                    fail("筛选日期格式不正确")
+                conditions.append(f"substr({col},1,10){op}?")
+                params.append(value)
+        if request.args.get("label"):
+            conditions.append(
+                "EXISTS(SELECT 1 FROM reviews r WHERE r.photo_id=p.id AND r.label=? AND r.id=(SELECT MAX(r2.id) FROM reviews r2 WHERE r2.photo_id=p.id))"
+            )
+            params.append(request.args["label"])
+        query = request.args.get("q", "").strip()
+        if query:
+            conditions.append("(p.filename LIKE ? OR t.name LIKE ? OR CAST(p.id AS TEXT)=?)")
+            params.extend([f"%{query}%", f"%{query}%", query])
+        sql = UPLOAD_SELECT + (" WHERE " + " AND ".join(conditions) if conditions else "")
+        page = max(1, request.args.get("page", 1, type=int) or 1)
+        db = get_db()
+        total = db.execute("SELECT COUNT(*) FROM (" + sql + ")", params).fetchone()[0]
+        rows = db.execute(sql + " ORDER BY p.id DESC LIMIT 48 OFFSET ?", [*params, (page - 1) * 48])
+        return jsonify(
+            items=[dict(row) for row in rows],
+            total=total,
+            page=page,
+            pages=max(1, (total + 47) // 48),
+        )
+
+    @app.get("/api/photos/<int:photo_id>")
+    def photo_detail(photo_id):
+        photo = dict(photo_or_404(photo_id))
+        db = get_db()
+        photo["predictions"] = []
+        for row in db.execute(
+            "SELECT * FROM predictions WHERE photo_id=? ORDER BY id DESC", (photo_id,)
+        ):
+            entry = dict(row)
+            entry["payload"] = json.loads(entry["payload"])
+            photo["predictions"].append(entry)
+        photo["reviews"] = [
+            dict(row)
+            for row in db.execute(
+                "SELECT * FROM reviews WHERE photo_id=? ORDER BY id DESC", (photo_id,)
+            )
+        ]
+        photo["events"] = [
+            dict(row)
+            for row in db.execute(
+                "SELECT * FROM events WHERE photo_id=? ORDER BY id DESC", (photo_id,)
+            )
+        ]
+        sev = db.execute(
+            "SELECT * FROM severity_reports WHERE photo_id=? ORDER BY id DESC LIMIT 1", (photo_id,)
+        ).fetchone()
+        if sev:
+            sev_d = dict(sev)
+            if sev_d.get("overlay_json"):
+                with contextlib.suppress(TypeError, ValueError):
+                    sev_d["overlay_json"] = json.loads(sev_d["overlay_json"])
+            photo["severity"] = sev_d
+        else:
+            photo["severity"] = None
+        return jsonify(photo)
+
+    def delete_photo_records(ids):
+        db = get_db()
+        db.execute("BEGIN IMMEDIATE")
+        rows = [photo_or_404(photo_id) for photo_id in ids]
+        for photo in rows:
+            db.execute(
+                "UPDATE photos SET deleted_at=?,deleted_by=? WHERE id=?",
+                (now(), g.user["username"], photo["id"]),
+            )
+            event(
+                "photo_deleted",
+                f"账号 {g.user['username']} 删除照片 #{photo['id']}；原图与历史记录保留，已移出业务列表",
+                photo["id"],
+                photo["task_id"],
+            )
+            record_audit(
+                "photo.delete",
+                "photo",
+                photo["id"],
+                detail={"task_id": photo["task_id"], "filename": photo["filename"]},
+            )
+        db.commit()
+        return jsonify(deleted=len(rows))
+
+    @app.delete("/api/photos/<int:photo_id>")
+    def delete_photo(photo_id):
+        return delete_photo_records([photo_id])
+
+    @app.post("/api/photos/delete")
+    def delete_photos():
+        ids = body().get("ids")
+        if (
+            not isinstance(ids, list)
+            or not 1 <= len(ids) <= 50
+            or any(type(i) is not int or i <= 0 for i in ids)
+        ):
+            fail("请选择1至50张有效照片")
+        return delete_photo_records(list(dict.fromkeys(ids)))
+
+    @app.get("/api/photos/<int:photo_id>/image")
+    def photo_image(photo_id):
+        photo = photo_or_404(photo_id)
+        if not photo["storage_key"] or photo["upload_status"] != "success":
+            fail("原图尚未保存", 404)
+        path = Path(app.config["UPLOAD_DIR"]) / photo["storage_key"]
+        if not path.is_file():
+            fail("原图文件缺失，请从备份恢复", 404)
+        return send_file(
+            path, download_name=photo["filename"], as_attachment=request.args.get("download") == "1"
+        )
+
+    @app.post("/api/photos/<int:photo_id>/analyze")
+    def analyze(photo_id):
+        analysis_for(photo_id)
+        return jsonify(dict(photo_or_404(photo_id)))
+
+    @app.post("/api/photos/<int:photo_id>/reviews")
+    def review(photo_id):
+        photo = photo_or_404(photo_id)
+        if photo["upload_status"] != "success":
+            fail("请先保存图片再复核")
+        data = body()
+        action = text_value(data, "action", True)
+        if action not in ("confirmed", "corrected", "uncertain", "reshoot"):
+            fail("不支持的复核操作")
+        crop = crop_value(data)
+        label = text_value(data, "label", limit=100)
+        reviewer = text_value(data, "reviewer", True, 80)
+        db = get_db()
+        prediction = db.execute(
+            "SELECT * FROM predictions WHERE photo_id=? ORDER BY id DESC LIMIT 1", (photo_id,)
+        ).fetchone()
+        if action in ("confirmed", "corrected"):
+            if crop not in CROPS or label not in CROPS[crop]["labels"]:
+                fail("请选择已支持的作物及其原始病害类别")
+            if action == "confirmed":
+                if not prediction:
+                    fail("没有模型预测可确认，请使用人工登记/修正")
+                candidates = json.loads(prediction["payload"])["disease_candidates"]
+                top = max(candidates, key=lambda candidate: candidate["confidence"], default={})
+                if prediction["crop"] != crop or top.get("label") != label:
+                    fail("确认结果应与模型首选一致，修改类别请使用人工修正")
+        else:
+            crop, label = None, None
+        cursor = db.execute(
+            "INSERT INTO reviews(photo_id,prediction_id,action,crop,label,reviewer,note,created_at) VALUES(?,?,?,?,?,?,?,?)",
+            (
+                photo_id,
+                prediction["id"] if prediction else None,
+                action,
+                crop,
+                label,
+                reviewer,
+                text_value(data, "note", limit=2000),
+                now(),
+            ),
+        )
+        db.execute("UPDATE photos SET review_status=? WHERE id=?", (action, photo_id))
+        event(
+            "reviewed",
+            f"{reviewer}：{action} / {label or '待补拍或咨询'}；复核记录 #{cursor.lastrowid}",
+            photo_id,
+            photo["task_id"],
+        )
+        db.commit()
+        return jsonify(id=cursor.lastrowid), 201
+
+    @app.post("/api/photos/<int:photo_id>/notifications")
+    def create_notification(photo_id):
+        photo = photo_or_404(photo_id)
+        db = get_db()
+        review = db.execute(
+            "SELECT * FROM reviews WHERE photo_id=? ORDER BY id DESC LIMIT 1", (photo_id,)
+        ).fetchone()
+        prediction = db.execute(
+            "SELECT id FROM predictions WHERE photo_id=? ORDER BY id DESC LIMIT 1", (photo_id,)
+        ).fetchone()
+        if (
+            not review
+            or review["action"] not in ("confirmed", "corrected")
+            or not review["label"]
+            or review["label"] == "健康"
+        ):
+            fail("仅可为最新人工复核确认的病害创建通知；健康、未知或要求补拍不生成配药任务")
+        if prediction and review["prediction_id"] != prediction["id"]:
+            fail("模型已产生新结果，请重新人工复核后创建通知")
+        existing = db.execute(
+            "SELECT id FROM notifications WHERE review_id=?", (review["id"],)
+        ).fetchone()
+        if existing:
+            return jsonify(id=existing["id"], duplicate=True)
+        cursor = db.execute(
+            "INSERT INTO notifications(photo_id,review_id,created_at,updated_at) VALUES(?,?,?,?)",
+            (photo_id, review["id"], now(), now()),
+        )
+        event(
+            "notification",
+            f"生成站内处理任务 #{cursor.lastrowid}；药物及配比待人工确认",
+            photo_id,
+            photo["task_id"],
+        )
+        db.commit()
+        return jsonify(id=cursor.lastrowid), 201
+
+    @app.get("/api/notifications")
+    def notifications():
+        conditions, params = scope_conditions("t")
+        conditions.append("p.deleted_at IS NULL")
+        if request.args.get("status"):
+            conditions.append("n.status=?")
+            params.append(request.args["status"])
+        rows = get_db().execute(
+            """SELECT n.*, r.crop, r.label, r.reviewer, r.note review_note, p.filename,
+          t.name task_name, t.is_demo, f.name field_name,
+          r.id=(SELECT MAX(r2.id) FROM reviews r2 WHERE r2.photo_id=p.id)
+          AND COALESCE(r.prediction_id,0)=COALESCE((SELECT MAX(pr.id) FROM predictions pr WHERE pr.photo_id=p.id),0) AS review_current
+          FROM notifications n JOIN reviews r ON r.id=n.review_id JOIN photos p ON p.id=n.photo_id
+          JOIN tasks t ON t.id=p.task_id LEFT JOIN fields f ON f.id=t.field_id"""
+            + (" WHERE " + " AND ".join(conditions) if conditions else "")
+            + " ORDER BY n.id DESC",
+            params,
+        )
+        return jsonify([dict(row) for row in rows])
+
+    @app.patch("/api/notifications/<int:notification_id>")
+    def update_notification(notification_id):
+        data = body()
+        status = text_value(data, "status", True)
+        if status not in ("pending", "viewed", "processing", "completed"):
+            fail("无效的通知状态")
+        db = get_db()
+        row = db.execute(
+            "SELECT n.*,p.task_id FROM notifications n JOIN photos p ON p.id=n.photo_id WHERE n.id=? AND p.deleted_at IS NULL",
+            (notification_id,),
+        ).fetchone()
+        if not row:
+            fail("通知不存在", 404)
+        db.execute(
+            "UPDATE notifications SET status=?,assignee=?,note=?,updated_at=? WHERE id=?",
+            (
+                status,
+                text_value(data, "assignee", limit=80),
+                text_value(data, "note", limit=2000),
+                now(),
+                notification_id,
+            ),
+        )
+        event(
+            "notification_updated",
+            f"站内任务 #{notification_id} → {status}；{text_value(data, 'note', limit=2000) or '未填写备注'}",
+            row["photo_id"],
+            row["task_id"],
+        )
+        db.commit()
+        return jsonify(ok=True)
+
+    @app.get("/api/summary")
+    def summary():
+        conditions, params = scope_conditions("t")
+        conditions.append("p.deleted_at IS NULL")
+        where = " WHERE " + " AND ".join(conditions) if conditions else ""
+        db = get_db()
+        base = " FROM photos p JOIN tasks t ON t.id=p.task_id" + where
+        stats = dict(
+            db.execute(
+                """SELECT COUNT(p.id) total,
+          COALESCE(SUM(p.upload_status='success'),0) saved,
+          COALESCE(SUM(p.analysis_status='completed'),0) completed,
+          COALESCE(SUM(p.upload_status='success' AND p.review_status='unreviewed'),0) pending_review,
+          COALESCE(SUM(p.upload_status='success' AND p.analysis_status='waiting_model'),0) waiting,
+          COALESCE(SUM(p.upload_status='failed' OR p.analysis_status='failed'),0) failed"""
+                + base,
+                params,
+            ).fetchone()
+        )
+        stats["notifications"] = db.execute(
+            "SELECT COUNT(*) FROM notifications n JOIN photos p ON p.id=n.photo_id JOIN tasks t ON t.id=p.task_id"
+            + where
+            + (" AND " if where else " WHERE ")
+            + "n.status!='completed'",
+            params,
+        ).fetchone()[0]
+        stats["trend"] = [
+            dict(row)
+            for row in db.execute(
+                "SELECT substr(p.created_at,1,10) day,COUNT(*) count"
+                + base
+                + (" AND " if where else " WHERE ")
+                + "p.upload_status='success' GROUP BY day ORDER BY day DESC LIMIT 14",
+                params,
+            )
+        ]
+        return jsonify(stats)
+
+    @app.get("/api/calendar")
+    def calendar():
+        return jsonify(calendar_records())
+
+    return save_photo, new_task, upload
