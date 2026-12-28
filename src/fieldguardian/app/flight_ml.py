@@ -45,7 +45,9 @@ def now_iso():
 
 
 def _default_model_dir():
-    return Path(__file__).resolve().parents[3] / "models" / "flight"
+    from fieldguardian.common.paths import resolve_resource_root
+
+    return resolve_resource_root() / "models" / "flight"
 
 
 def load_flight_model(model_dir=None):
@@ -56,15 +58,12 @@ def load_flight_model(model_dir=None):
         if _CACHED_MODEL is not None and model_path == _CACHED_PATH:
             return _CACHED_MODEL
         if not model_path.is_file():
-            # Auto-train on first boot if artifact hasn't been generated yet
-            import sys
+            from fieldguardian.common.errors import ConfigError
 
-            scripts_dir = Path(__file__).resolve().parents[3] / "scripts"
-            if str(scripts_dir) not in sys.path:
-                sys.path.insert(0, str(scripts_dir))
-            from train_flight_model import train_and_save
-
-            train_and_save(directory)
+            raise ConfigError(
+                f"未找到无人机适飞决策模型：{model_path}",
+                hint="请执行 `uv run fg train flight` 训练并导出 models/flight/flight_suitability.joblib",
+            )
         _CACHED_MODEL = joblib.load(model_path)
         _CACHED_PATH = model_path
         return _CACHED_MODEL

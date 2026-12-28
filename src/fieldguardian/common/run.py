@@ -54,6 +54,13 @@ class Run:
     info: dict[str, Any]
     summary: dict[str, Any] = field(default_factory=dict)
     _on_close: list[Callable[[Run], None]] = field(default_factory=list, repr=False)
+    _outcome_status: str | None = field(default=None, repr=False)
+    _outcome_error: dict[str, str] | None = field(default=None, repr=False)
+
+    def mark_failed(self, message: str, *, error_type: str = "BusinessCheckFailed") -> None:
+        """标记本次运行的业务验收未通过（区分于程序崩溃，使 run.json 与 fg runs 准确展示失败状态）。"""
+        self._outcome_status = "failed"
+        self._outcome_error = {"type": error_type, "message": message}
 
     @property
     def ref(self) -> str:
@@ -163,6 +170,9 @@ def start_run(
         logger.debug("运行失败", exc_info=True)
         raise
     finally:
+        if status == "succeeded" and run._outcome_status is not None:
+            status = run._outcome_status
+            error = run._outcome_error
         for callback in list(run._on_close):
             try:
                 callback(run)

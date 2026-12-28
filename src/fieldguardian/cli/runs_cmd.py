@@ -44,9 +44,12 @@ def list_cmd(dataset: str | None, stage: str | None, status: str | None, as_json
         click.echo("还没有运行记录。")
         return
     header = ["运行引用", "状态", "开始时间", "耗时"]
-    rows = [
-        [i["ref"], STATUS_TEXT.get(i["status"], i["status"]), _time(i), _duration(i)] for i in items
-    ]
+    rows = []
+    for i in items:
+        st = STATUS_TEXT.get(i["status"], i["status"])
+        if i["status"] == "succeeded" and (i.get("summary") or {}).get("passed") is False:
+            st = "验收未通过"
+        rows.append([i["ref"], st, _time(i), _duration(i)])
     for line in format_table(header, rows):
         click.echo(line)
 

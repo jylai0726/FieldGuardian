@@ -28,6 +28,7 @@ LAZY_COMMANDS: dict[str, str] = {
     "serve": "fieldguardian.cli.serve_cmd:serve_cmd",
     "desktop": "fieldguardian.cli.desktop_cmd:desktop_cmd",
     "agent": "fieldguardian.cli.agent_cmd:agent_group",
+    "train": "fieldguardian.cli.train_cmd:train_group",
     "check": "fieldguardian.cli.check_cmd:check_cmd",
 }
 

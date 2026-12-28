@@ -7,6 +7,7 @@ import click
 from fieldguardian.app.desktop_runtime import preflight_check
 from fieldguardian.cli.table import format_table
 from fieldguardian.common.paths import get_workspace
+from fieldguardian.common.perf import timer
 from fieldguardian.common.run import start_run
 
 
@@ -23,10 +24,20 @@ def check_cmd(mode: str, as_json: bool) -> int:
     """执行工作区与本地运行环境自检，并记入 runs/_workspace/check/。"""
     root = get_workspace()
     with start_run("check", config={"mode": mode}, command=f"fg check --mode {mode}") as run:
-        report = preflight_check(root, mode=mode)
+        with timer("preflight"):
+            report = preflight_check(root, mode=mode)
+        failed_items = [
+            str(c.get("item") or "") for c in (report.get("checks") or []) if not c.get("ok")
+        ]
         run.summary["mode"] = mode
         run.summary["passed"] = bool(report["passed"])
         run.summary["check_count"] = len(report.get("checks") or [])
+        run.summary["failed_items"] = failed_items
+        if not report["passed"]:
+            run.mark_failed(
+                f"{mode} 自检未通过（{len(failed_items)} 项缺失：{', '.join(failed_items[:5])}）",
+                error_type="PreflightCheckFailed",
+            )
     if as_json:
         click.echo(json.dumps(report, ensure_ascii=False, indent=2))
     else:

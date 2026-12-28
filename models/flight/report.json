@@ -1,8 +1,10 @@
 {
   "status": "trained",
   "model_version": "flight-hgb-mlp-v3.0",
+  "sklearn_version": "1.5.2",
+  "weights_sha256": "6bd21aecd0f9af223aac4fd137c237a3eb68ecd2264202ae3b54d9426e23e85a",
   "algorithm": "Soft-Voting Ensemble (HistGradientBoosting + MLP 96-48)",
-  "trained_at": "2026-12-27T11:29:49+00:00",
+  "trained_at": "2026-12-28T12:28:36+00:00",
   "dataset_samples": 8000,
   "train_samples": 6400,
   "test_samples": 1600,
