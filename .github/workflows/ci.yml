@@ -18,8 +18,10 @@ jobs:
         with:
           enable-cache: true
 
-      - name: Sync Python 3.12 environment via uv
-        run: uv sync --frozen
+      - name: Verify uv.lock consistency and sync Python 3.12 environment
+        run: |
+          uv lock --check
+          uv sync --locked
 
       - name: Setup Node.js for frontend syntax checks
         uses: actions/setup-node@v4
@@ -49,8 +51,7 @@ jobs:
       - name: Run full Pytest suite (architecture + ODP modules + FieldGuardian business)
         run: uv run pytest
 
-      - name: Run fg CLI and delivery preflight checks
+      - name: Run fg CLI and source-mode preflight checks (clean checkout reproducible)
         run: |
           uv run fg --version
-          uv run fg check
-          uv run python scripts/delivery_check.py
+          uv run fg check --mode source

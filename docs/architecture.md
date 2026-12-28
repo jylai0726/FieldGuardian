@@ -71,3 +71,13 @@ flowchart TD
   2. `FARMGUARD_DATA_DIR` 环境变量（兼容旧脚本与 Inno Setup 桌面安装器；若末级为 `data` 则取其父目录）；
   3. 打包桌面模式（`sys.frozen`）：程序目录可写时优先使用程序目录，否则回落到 `%LOCALAPPDATA%\FieldGuardian`；
   4. 源码开发模式：向上定位含 `fg-workspace.yaml` 的工作区根目录。
+
+## 4. 交付边界与自检模式（Source vs Delivery）
+
+- **标准交付形态**：
+  1. **完整源码工作区**（`git clone` + `uv sync --frozen`）：包含 `src/fieldguardian/`、`templates/`、`static/` 与内置 ONNX/适飞模型，开箱支持 Web、桌面与 `fg` CLI；
+  2. **Windows 独立桌面安装包 / 绿色便携包**（PyInstaller + Inno Setup）：将前端资源、模型与演示库打包为免环境可执行程序。
+  3. **纯 Python wheel（`uv build`）边界**：wheel 仅分发 Python 库与 `fg` CLI 元数据，**不包含**顶层 `templates/`、`static/` 及大型模型权重。若在非完整工作区直接启动 Web，应用会在初始化阶段立即抛出带指引的 `ConfigError`（避免运行至登录页才报 `TemplateNotFound`）。
+- **两档自检契约**：
+  - `uv run fg check --mode source`：仅校验运行依赖、前端静态资源与核心内置模型，**不依赖 `.gitignore` 忽略的个人业务库或原始数据集目录**，供 GitHub Actions PR 门禁与他人纯净复现使用；
+  - `uv run fg check --mode delivery`（及 `scripts/delivery_check.py`）：在发布或现场演示前额外严格校验演示数据库、`uploads/` 与 `datasets/metadata/catalog.sqlite3`。

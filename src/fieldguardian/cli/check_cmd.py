@@ -11,12 +11,20 @@ from fieldguardian.common.run import start_run
 
 
 @click.command("check")
+@click.option(
+    "--mode",
+    type=click.Choice(["source", "delivery"]),
+    default="delivery",
+    show_default=True,
+    help="检查模式：source 仅验源码环境与内置模型（适合干净仓库与 CI）；delivery 额外校验演示库与数据集目录。",
+)
 @click.option("--json", "as_json", is_flag=True, help="以 JSON 输出完整自检报告。")
-def check_cmd(as_json: bool) -> int:
+def check_cmd(mode: str, as_json: bool) -> int:
     """执行工作区与本地运行环境自检，并记入 runs/_workspace/check/。"""
     root = get_workspace()
-    with start_run("check", command="fg check") as run:
-        report = preflight_check(root)
+    with start_run("check", config={"mode": mode}, command=f"fg check --mode {mode}") as run:
+        report = preflight_check(root, mode=mode)
+        run.summary["mode"] = mode
         run.summary["passed"] = bool(report["passed"])
         run.summary["check_count"] = len(report.get("checks") or [])
     if as_json:
@@ -33,5 +41,5 @@ def check_cmd(as_json: bool) -> int:
         for line in format_table(["检查项", "状态", "说明"], rows):
             click.echo(line)
         status = "全部通过" if report["passed"] else "存在异常"
-        click.echo(f"体检结论：{status}（工作区：{root}）")
+        click.echo(f"体检结论（{mode}）：{status}（工作区：{root}）")
     return 0 if report["passed"] else 1

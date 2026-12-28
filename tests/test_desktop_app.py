@@ -17,13 +17,88 @@ from fieldguardian.app.desktop_runtime import (
 
 
 def test_preflight_check_passes():
+    """Source-mode preflight MUST pass on any clean git checkout without personal demo DB/catalog."""
     root = Path(__file__).resolve().parents[1]
-    report = preflight_check(root)
+    report = preflight_check(root, mode="source")
     assert report["passed"] is True, report["checks"]
+    assert report["mode"] == "source"
     items = {c["item"]: c["ok"] for c in report["checks"]}
     assert items["dependency webview"] is True
     assert items["dependency cv2"] is True
     assert items["frame_source package"] is True
+    assert items["web templates and static assets"] is True
+    assert "demo database and uploads" not in items
+    assert "dataset catalog" not in items
+
+
+def test_preflight_delivery_mode_requires_demo_db_and_catalog(tmp_path):
+    """Delivery-mode preflight MUST fail when demo DB or catalog is missing, and pass once seeded."""
+    import sqlite3
+
+    repo = Path(__file__).resolve().parents[1]
+    ws = tmp_path / "clean_ws"
+    ws.mkdir()
+
+    # Without demo DB & catalog, delivery mode fails cleanly while source mode passes
+    src_report = preflight_check(ws, mode="source", assets_root=repo)
+    assert src_report["passed"] is True, src_report["checks"]
+
+    synth_assets = tmp_path / "synth_assets"
+    for rel in ("templates", "static", "models/release", "models/onnx", "models/flight"):
+        (synth_assets / rel).mkdir(parents=True, exist_ok=True)
+    # Symlink/copy only manifests & tiny markers for fast isolated delivery check
+    (synth_assets / "templates" / "login.html").write_text("<html></html>", encoding="utf-8")
+    (synth_assets / "static" / "app.js").write_text("// ok\n", encoding="utf-8")
+    (synth_assets / "models" / "release" / "manifest.json").write_text(
+        '{"models": {}}', encoding="utf-8"
+    )
+    (synth_assets / "models" / "onnx" / "manifest.onnx.json").write_text(
+        '{"models": {}}', encoding="utf-8"
+    )
+    (synth_assets / "models" / "flight" / "flight_suitability.joblib").write_bytes(b"stub")
+
+    deliv_missing = preflight_check(ws, mode="delivery", assets_root=synth_assets)
+    assert deliv_missing["passed"] is False
+    miss_map = {c["item"]: c["ok"] for c in deliv_missing["checks"]}
+    assert miss_map["demo database and uploads"] is False
+    assert miss_map["dataset catalog"] is False
+
+    # Seed synthetic demo DB, uploads, and dataset catalog -> delivery check passes
+    (ws / "data" / "uploads").mkdir(parents=True, exist_ok=True)
+    (ws / "data" / "farmguard.sqlite3").write_bytes(b"sqlite")
+    cat_path = synth_assets / "datasets" / "metadata" / "catalog.sqlite3"
+    cat_path.parent.mkdir(parents=True, exist_ok=True)
+    with sqlite3.connect(cat_path) as db:
+        db.execute("CREATE TABLE samples(id INTEGER PRIMARY KEY)")
+        db.execute("INSERT INTO samples(id) VALUES (1)")
+        db.commit()
+
+    deliv_ok = preflight_check(ws, mode="delivery", assets_root=synth_assets)
+    assert deliv_ok["passed"] is True, deliv_ok["checks"]
+
+
+def test_create_app_friendly_error_when_web_assets_missing(tmp_path):
+    """Starting Web from an isolated bare wheel without templates/static gives actionable ConfigError."""
+    import pytest
+
+    from fieldguardian.app.web import create_app
+    from fieldguardian.common.errors import ConfigError
+
+    empty_assets = tmp_path / "bare_wheel_site_packages"
+    empty_assets.mkdir()
+    with pytest.raises(ConfigError) as exc_info:
+        create_app(
+            {
+                "ASSETS_ROOT": str(empty_assets),
+                "WORKSPACE_ROOT": str(tmp_path),
+                "DATABASE": str(tmp_path / "test.sqlite3"),
+                "UPLOAD_DIR": str(tmp_path / "uploads"),
+                "MODEL_AUTOLOAD": False,
+                "ANALYSIS_BACKGROUND": False,
+            }
+        )
+    assert "templates" in exc_info.value.message
+    assert "源码工作区" in (exc_info.value.hint or "")
 
 
 def test_find_free_port_skips_occupied_port():

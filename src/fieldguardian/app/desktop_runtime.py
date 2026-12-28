@@ -139,10 +139,29 @@ def detect_webview2_runtime() -> dict[str, Any]:
     return {"available": False, "version": None}
 
 
-def preflight_check(root: Path | None = None) -> dict[str, Any]:
-    """Non-mutating preflight check for desktop runtime dependencies, models, and camera module."""
+def preflight_check(
+    root: Path | None = None,
+    *,
+    mode: str = "delivery",
+    assets_root: Path | None = None,
+) -> dict[str, Any]:
+    """Non-mutating preflight check for runtime dependencies, web assets, models, and (in delivery mode) demo data.
+
+    Args:
+        root: Writable workspace root (defaults to unified writable_base_dir()).
+        mode: ``"source"`` validates source checkout & core models (CI/PR friendly, zero private DB required);
+              ``"delivery"`` additionally enforces demo database, uploads, and dataset catalog.
+        assets_root: Optional explicit read-only assets root (defaults to bundle_root()).
+    """
+    if mode not in ("source", "delivery"):
+        raise ValueError(f"不支持的自检模式 {mode!r}，可选值：source / delivery")
     base = Path(root) if root is not None else writable_base_dir()
-    assets = bundle_root() if root is None else base
+    if assets_root is not None:
+        assets = Path(assets_root)
+    elif root is not None and (base / "models").is_dir():
+        assets = base
+    else:
+        assets = bundle_root()
     vendor_ml = assets / ".vendor" / "ml"
     for p in (str(assets), str(base), str(vendor_ml)):
         if p not in sys.path and Path(p).exists():
@@ -197,6 +216,17 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
         }
     )
 
+    web_assets_ok = (assets / "templates" / "login.html").is_file() and (
+        assets / "static" / "app.js"
+    ).is_file()
+    checks.append(
+        {
+            "item": "web templates and static assets",
+            "ok": web_assets_ok,
+            "detail": str(assets) if web_assets_ok else "missing templates/ or static/",
+        }
+    )
+
     try:
         manifest_path = assets / "models" / "release" / "manifest.json"
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -241,31 +271,35 @@ def preflight_check(root: Path | None = None) -> dict[str, Any]:
             "ok": (assets / "models" / "flight" / "flight_suitability.joblib").is_file(),
         }
     )
-    has_live_data = (base / "data" / "farmguard.sqlite3").is_file() and (
-        base / "data" / "uploads"
-    ).is_dir()
-    has_seed_data = (assets / "seed_data" / "farmguard.sqlite3").is_file()
-    checks.append(
-        {
-            "item": "demo database and uploads",
-            "ok": has_live_data or has_seed_data,
-        }
-    )
 
-    catalog_path = assets / "datasets" / "metadata" / "catalog.sqlite3"
-    if catalog_path.is_file():
-        try:
-            with sqlite3.connect(catalog_path.as_uri() + "?mode=ro", uri=True) as db:
-                count = db.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
-            checks.append({"item": "dataset catalog", "ok": count > 0, "count": count})
-        except Exception as exc:
-            checks.append({"item": "dataset catalog", "ok": False, "error": str(exc)})
-    else:
-        checks.append({"item": "dataset catalog", "ok": False})
+    if mode == "delivery":
+        has_live_data = (base / "data" / "farmguard.sqlite3").is_file() and (
+            base / "data" / "uploads"
+        ).is_dir()
+        has_seed_data = (assets / "seed_data" / "farmguard.sqlite3").is_file()
+        checks.append(
+            {
+                "item": "demo database and uploads",
+                "ok": has_live_data or has_seed_data,
+            }
+        )
+
+        catalog_path = assets / "datasets" / "metadata" / "catalog.sqlite3"
+        if catalog_path.is_file():
+            try:
+                with sqlite3.connect(catalog_path.as_uri() + "?mode=ro", uri=True) as db:
+                    count = db.execute("SELECT COUNT(*) FROM samples").fetchone()[0]
+                checks.append({"item": "dataset catalog", "ok": count > 0, "count": count})
+            except Exception as exc:
+                checks.append({"item": "dataset catalog", "ok": False, "error": str(exc)})
+        else:
+            checks.append({"item": "dataset catalog", "ok": False})
 
     return {
         "passed": all(c["ok"] for c in checks),
+        "mode": mode,
         "root": str(base),
+        "assets_root": str(assets),
         "version": APP_VERSION,
         "checks": checks,
     }

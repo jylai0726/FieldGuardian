@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
   <img src="https://img.shields.io/badge/AI%20Agent-16%20Tools%20%C2%B7%2017%20MCP-10B981?style=flat-square" alt="AI Agent 16 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-151%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="151 Tests Passed" />
+  <img src="https://img.shields.io/badge/Quality%20Gate-Ruff%20%2B%20Pytest%20%2B%20fg%20check-16A34A?style=flat-square" alt="Quality Gate" />
   <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
   <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
 </p>

@@ -322,13 +322,28 @@ def run_prediction(photo_id):
 
 
 def create_app(test_config=None):
+    from fieldguardian.common.errors import ConfigError
     from fieldguardian.common.paths import (
         resolve_app_workspace,
         resolve_data_dir,
         resolve_resource_root,
     )
 
-    assets_root = resolve_resource_root()
+    if test_config and test_config.get("ASSETS_ROOT"):
+        assets_root = Path(test_config["ASSETS_ROOT"]).expanduser().resolve()
+    else:
+        assets_root = resolve_resource_root()
+
+    template_dir = assets_root / "templates"
+    static_dir = assets_root / "static"
+    if not (template_dir / "login.html").is_file() or not (static_dir / "app.js").is_file():
+        raise ConfigError(
+            f"未找到前端模板与静态资源目录（期望位于 {template_dir} 与 {static_dir}）",
+            hint="FieldGuardian 的标准交付方式为「源码工作区（uv sync）」或「Windows 独立桌面安装包」；"
+            "纯 Python wheel 仅包含 Python 包代码，不含顶层 templates/static 与大型模型权重。"
+            "请在完整源码工作区中启动，或使用发布版桌面安装包。",
+        )
+
     if test_config and test_config.get("WORKSPACE_ROOT"):
         work_root = Path(test_config["WORKSPACE_ROOT"]).expanduser().resolve()
     else:
@@ -337,8 +352,8 @@ def create_app(test_config=None):
 
     app = Flask(
         __name__,
-        template_folder=str(assets_root / "templates"),
-        static_folder=str(assets_root / "static"),
+        template_folder=str(template_dir),
+        static_folder=str(static_dir),
     )
     app.config.update(
         PROJECT_ROOT=str(assets_root),
