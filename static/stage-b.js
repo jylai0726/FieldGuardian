@@ -1,9 +1,9 @@
-/* Stage B Enhancements: Precision Farmland Vector GIS Heatmap, Upgraded Dual-Theme 16:9 Live Command Center (5s Tick), and Before/After Reinspection Slider */
+/* Stage B Enhancements: Precision Farmland Vector GIS Heatmap, Upgraded Dual-Theme 16:9 Live Command Center (3s Tick), and Before/After Reinspection Slider */
 (() => {
   const CROP_ZH = { wheat: '小麦', corn: '玉米', soybean: '大豆' };
   const SEV_LABELS = ['健康', '轻度', '中度', '重度', '极重度'];
   const GRADE_CLS = { A: 'excellent', B: 'good', C: 'warn', D: 'stop' };
-  const TICK_INTERVAL_MS = 5000;
+  const TICK_INTERVAL_MS = 3000;
 
   let selectedZoneId = null;
   let cmdOpen = false;
@@ -563,20 +563,20 @@
     ov.innerHTML = `
       <header class="cmd-topbar">
         <div class="cmd-title-group">
-          <span class="cmd-live-pill" id="cmd-live-pill"><span class="cmd-live-dot"></span><span>LIVE 5S</span></span>
+          <span class="cmd-live-pill" id="cmd-live-pill"><span class="cmd-live-dot"></span><span>LIVE 3S</span></span>
           <div class="cmd-title-text">
             <strong>农田卫士 · 智慧植保 16:9 全域指挥中枢</strong>
             <small id="cmd-subtitle">ONNX Runtime CPU 10ms · HGB+MLP v3.0 适飞引擎 · 双引擎 AI 农艺副驾驶</small>
           </div>
         </div>
         <div class="cmd-sync-strip" id="cmd-sync-strip">
-          <span id="cmd-tick-label">5s 实时跳动 · 倒计时 5s</span>
+          <span id="cmd-tick-label">3s 实时跳动 · 倒计时 3s</span>
           <div class="cmd-tick-bar"><div class="cmd-tick-bar-fill" id="cmd-tick-fill"></div></div>
           <span id="cmd-tick-seq">#0</span>
         </div>
         <div class="cmd-actions">
           <span id="cmd-clock" class="cmd-clock">--:--:--</span>
-          <button type="button" class="cmd-icon-btn" id="cmd-pause-btn">暂停 5s</button>
+          <button type="button" class="cmd-icon-btn" id="cmd-pause-btn">暂停 3s</button>
           <button type="button" class="cmd-icon-btn" id="cmd-theme-btn">☀ 切浅色</button>
           <button type="button" class="cmd-icon-btn" id="cmd-refresh-btn">立即同步</button>
           <button type="button" class="cmd-icon-btn primary" id="cmd-open-agent-btn">✦ 唤起 AI 副驾驶</button>
@@ -624,8 +624,8 @@
 
           <section class="cmd-panel grow-md">
             <div class="cmd-panel-head">
-              <h3><span class="cmd-panel-dot"></span>实时微气候与适飞评分 5s 动态波形</h3>
-              <span class="cmd-mini-tag" id="cmd-trend-tag">滚动 20 帧 · 5s/次</span>
+              <h3><span class="cmd-panel-dot"></span>实时微气候与适飞评分 3s 动态波形</h3>
+              <span class="cmd-mini-tag" id="cmd-trend-tag">滚动 20 帧 · 3s/次</span>
             </div>
             <div class="cmd-chart-box" id="cmd-trend-chart"></div>
           </section>
@@ -688,7 +688,7 @@
       cmdPaused = !cmdPaused;
       const btn = ov.querySelector('#cmd-pause-btn');
       const pill = ov.querySelector('#cmd-live-pill');
-      if (btn) btn.textContent = cmdPaused ? '恢复 5s' : '暂停 5s';
+      if (btn) btn.textContent = cmdPaused ? '恢复 3s' : '暂停 3s';
       if (pill) pill.classList.toggle('is-paused', cmdPaused);
       if (!cmdPaused) {
         cmdNextTickAt = Date.now() + TICK_INTERVAL_MS;
@@ -759,7 +759,7 @@
       <div class="cmd-kpi accent" data-kpi="score">
         <div class="cmd-kpi-head"><small>全域综合适飞均分</small>${deltaBadge(avgScoreDelta, '分', 1)}</div>
         <div class="cmd-kpi-main"><strong id="cmd-kpi-score">${avgScore.toFixed(1)}</strong></div>
-        <div class="cmd-kpi-sub">5 秒级微气候重算评分</div>
+        <div class="cmd-kpi-sub">3 秒级微气候重算评分</div>
       </div>
       <div class="cmd-kpi accent" data-kpi="models">
         <div class="cmd-kpi-head"><small>活跃视觉 / 检测模型</small><span class="cmd-delta-pill up">ONNX</span></div>
@@ -940,7 +940,7 @@
     cmdEventFeed.forEach(ev => items.push(ev));
 
     if (!items.length) {
-      box.innerHTML = '<div class="cmd-feed-item"><span class="cmd-feed-dot good"></span><div class="cmd-feed-body"><strong>全域监测正常</strong><div>等待下一次 5 秒级微气候遥测同步……</div></div><span class="cmd-feed-time">--:--:--</span></div>';
+      box.innerHTML = '<div class="cmd-feed-item"><span class="cmd-feed-dot good"></span><div class="cmd-feed-body"><strong>全域监测正常</strong><div>等待下一次 3 秒级微气候遥测同步……</div></div><span class="cmd-feed-time">--:--:--</span></div>';
       return;
     }
 
@@ -995,7 +995,7 @@
     // 1. Live 5s Rolling Telemetry Spline
     const trendEl = ov.querySelector('#cmd-trend-chart');
     const trendTag = ov.querySelector('#cmd-trend-tag');
-    if (trendTag) trendTag.textContent = `${active.name} · 5s 实时波形`;
+    if (trendTag) trendTag.textContent = `${active.name} · 3s 实时波形`;
     cmdTrendChart = ensureChart(cmdTrendChart, trendEl);
     if (cmdTrendChart) {
       const hist = cmdHistoryByZone[active.id] || [];
@@ -1286,7 +1286,7 @@
         (cockpit.dispatches || []).slice(0, 4).forEach(dp => {
           pushFeedItem('info', `调度记录 · ${dp.zone_name || dp.zone_id}`, `状态：${dp.status} · 任务 ${dp.task_name || '#' + dp.id}`, false);
         });
-        pushFeedItem('good', '指挥中枢已联机', `已接入 ${cmdZones.length} 个监测区 · 5 秒级微气候与适飞模型自动刷新已就绪`, false);
+        pushFeedItem('good', '指挥中枢已联机', `已接入 ${cmdZones.length} 个监测区 · 3 秒级微气候与适飞模型自动刷新已就绪`, false);
       }
 
       const seqEl = document.getElementById('cmd-tick-seq');
@@ -1297,6 +1297,9 @@
       if (typeof window.toast === 'function') window.toast(err.message, true);
     } finally {
       cmdTickBusy = false;
+      if (cmdOpen && !cmdPaused) {
+        cmdNextTickAt = Date.now() + TICK_INTERVAL_MS;
+      }
     }
   }
 
@@ -1324,12 +1327,12 @@
       const lbl = document.getElementById('cmd-tick-label');
       const fill = document.getElementById('cmd-tick-fill');
       if (cmdPaused) {
-        if (lbl) lbl.textContent = '5s 自动跳动 · 已暂停';
+        if (lbl) lbl.textContent = '3s 自动跳动 · 已暂停';
         return;
       }
       const remainMs = Math.max(0, cmdNextTickAt - Date.now());
       const remainSec = Math.ceil(remainMs / 1000);
-      if (lbl) lbl.textContent = `5s 自动同步 · ${remainSec}s 后刷新`;
+      if (lbl) lbl.textContent = `3s 自动同步 · ${remainSec}s 后刷新`;
       if (fill) {
         const pct = Math.max(0, Math.min(1, remainMs / TICK_INTERVAL_MS));
         fill.style.transform = `scaleX(${pct.toFixed(3)})`;
@@ -1363,7 +1366,7 @@
       cmdPaused = false;
       const pauseBtn = ov.querySelector('#cmd-pause-btn');
       const pill = ov.querySelector('#cmd-live-pill');
-      if (pauseBtn) pauseBtn.textContent = '暂停 5s';
+      if (pauseBtn) pauseBtn.textContent = '暂停 3s';
       if (pill) pill.classList.remove('is-paused');
       startCommandTimers();
       refreshCommandData(false);

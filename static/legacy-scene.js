@@ -12,9 +12,23 @@ const pad2=n=>String(n).padStart(2,'0');
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const rnd=mulberry(20261126);
 
-const COL={own:0x22d3ee,iface:0xf3b94d,ext:0xa78bfa,alert:0xf472b6,blind:0x64748b,mist:0xe8f5a8};
-const CSS={own:'#22d3ee',iface:'#f0c581',ext:'#b49aff',alert:'#f472b6',scan:'#67e8f9',text:'#f8fafc',dim:'#bcb9d8',mute:'#9390b5'};
+const COL={own:0x10b981,iface:0xf59e0b,ext:0x38bdf8,alert:0xef4444,blind:0x64748b,mist:0xe8f5a8};
+const CSS={own:'#10b981',iface:'#f59e0b',ext:'#38bdf8',alert:'#ef4444',scan:'#34d399',text:'#f1f5f3',dim:'#b4c3bc',mute:'#7e9088'};
 const OWNER={iface:'人工经验',alert:'粗放/滞后风险',ext:'数据缺失'};
+let sceneTheme='dark';
+function readHostTheme(){
+  try{
+    if(window.parent&&window.parent!==window&&window.parent.document){
+      const pt=window.parent.document.documentElement.getAttribute('data-theme');
+      if(pt==='light'||pt==='dark')return pt;
+    }
+  }catch(_){}
+  try{
+    const saved=localStorage.getItem('fg_theme');
+    if(saved==='light'||saved==='dark')return saved;
+  }catch(_){}
+  return 'dark';
+}
 
 /* ---------- 与新版完全同源的 24 区块农田数据 ---------- */
 const COLS=6,ROWS=4,ZS=5,FW=30,FD=20,NZ=COLS*ROWS;
@@ -59,9 +73,9 @@ try{
 }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
 const scene=new T.Scene();
-const SKYC=new T.Color(0x0d0b22);
+const SKYC=new T.Color(0x090c0f);
 scene.background=SKYC.clone();
-scene.fog=new T.FogExp2(0x0d0b22,.0078);
+scene.fog=new T.FogExp2(0x090c0f,.0078);
 const camera=new T.PerspectiveCamera(42,1,.5,700);
 
 const mkCanvas=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
@@ -79,9 +93,9 @@ function cy(rt,rb,h,mat,x,y,z,parent,sg){const m=new T.Mesh(new T.CylinderGeomet
 const _v=V3();
 
 /* ---------- 灯光 ---------- */
-const hemi=new T.HemisphereLight(0xc4d8ff,0x1a1c14,.78);scene.add(hemi);
+const hemi=new T.HemisphereLight(0xdbeafe,0x1a1c14,.78);scene.add(hemi);
 const sunL=new T.DirectionalLight(0xffdba8,.95);sunL.position.set(-30,40,-20);scene.add(sunL);
-const fillL=new T.DirectionalLight(0x8a72c8,.3);fillL.position.set(30,20,30);scene.add(fillL);
+const fillL=new T.DirectionalLight(0xf59e0b,.26);fillL.position.set(30,20,30);scene.add(fillL);
 
 /* ---------- 关键点位 ---------- */
 const P={
@@ -91,10 +105,11 @@ const P={
   fieldEntry:V3(-15.8,0,-9.5)
 };
 
-/* ---------- 地面与网格（沿用新版风格） ---------- */
-const ground=new T.Mesh(new T.PlaneGeometry(500,500),bas(0x15112f));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground);
-const grid=new T.GridHelper(300,150,0x6e558a,0x2f2345);grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.28;scene.add(grid);
-const pool=new T.Mesh(new T.PlaneGeometry(110,80),bas(0x9a6b38,{map:glowTex,transparent:true,opacity:.22,blending:T.AdditiveBlending,depthWrite:false}));
+/* ---------- 地面与网格（Linear 双主题自适应 · 旧版暖琥珀对比色调） ---------- */
+const ground=new T.Mesh(new T.PlaneGeometry(500,500),bas(0x0d0c0e));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground);
+const grid=new T.GridHelper(300,150,0xd97706,0x27211a);grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.26;scene.add(grid);
+const gridLight=new T.GridHelper(300,150,0xb45309,0xc7bcaa);gridLight.position.y=-.02;gridLight.material.transparent=true;gridLight.material.opacity=.30;gridLight.visible=false;scene.add(gridLight);
+const pool=new T.Mesh(new T.PlaneGeometry(110,80),bas(0xd97706,{map:glowTex,transparent:true,opacity:.18,blending:T.AdditiveBlending,depthWrite:false}));
 pool.rotation.x=-Math.PI/2;pool.position.set(0,-.03,-2);scene.add(pool);
 
 // 田间泥土小路（连接农资棚、田埂和农资店）
@@ -106,7 +121,27 @@ bx(1.8,.08,22,pathMat,-16.4,.01,0);
 /* ---------- 农田与 24 区块（同源） ---------- */
 const soilGeo=new T.BoxGeometry(FW+1,.4,FD+1);
 const soil=new T.Mesh(soilGeo,lam(0x21170f));soil.position.y=-.2;scene.add(soil);
-const soilEdge=new T.LineSegments(new T.EdgesGeometry(soilGeo),new T.LineBasicMaterial({color:0xf0c581,transparent:true,opacity:.58}));soilEdge.position.y=-.2;scene.add(soilEdge);
+const soilEdge=new T.LineSegments(new T.EdgesGeometry(soilGeo),new T.LineBasicMaterial({color:0xf59e0b,transparent:true,opacity:.62}));soilEdge.position.y=-.2;scene.add(soilEdge);
+function applySceneTheme(mode){
+  sceneTheme=mode==='light'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',sceneTheme);
+  const isLight=sceneTheme==='light';
+  ground.material.color.setHex(isLight?0xdcd4c8:0x0d0c0e);
+  grid.visible=!isLight;
+  gridLight.visible=isLight;
+  pool.material.color.setHex(isLight?0xb45309:0xd97706);
+  pool.material.opacity=isLight?.08:.18;
+  soilEdge.material.color.setHex(isLight?0xb45309:0xf59e0b);
+  hemi.color.setHex(isLight?0xfff7ed:0xdbeafe);
+  hemi.groundColor.setHex(isLight?0x78716c:0x1a1c14);
+  Object.assign(CSS,isLight
+    ?{own:'#15803d',iface:'#b45309',ext:'#0284c7',alert:'#dc2626',scan:'#059669',text:'#0f172a',dim:'#334155',mute:'#64748b'}
+    :{own:'#10b981',iface:'#f59e0b',ext:'#38bdf8',alert:'#ef4444',scan:'#34d399',text:'#f1f5f3',dim:'#b4c3bc',mute:'#7e9088'});
+}
+applySceneTheme(readHostTheme());
+window.addEventListener('message',ev=>{if(ev.origin===window.location.origin&&ev.data&&ev.data.type==='fg-theme'){applySceneTheme(ev.data.theme);}});
+window.addEventListener('storage',ev=>{if(ev.key==='fg_theme'&&ev.newValue){applySceneTheme(ev.newValue);}});
+try{if(window.parent&&window.parent!==window){window.parent.addEventListener('fg:theme-change',ev=>{if(ev.detail&&ev.detail.theme)applySceneTheme(ev.detail.theme);});}}catch(_){}
 (function zoneGrid(){
   const pts=[];
   for(let c=0;c<=COLS;c++){const x=-FW/2+c*ZS;pts.push(V3(x,.05,-FD/2),V3(x,.05,FD/2));}
@@ -223,7 +258,7 @@ bx(.7,.06,.5,bas(0xf3ead8),1.75,1.1,2.8,shed); // 纸质台账本
 // 棚前兑药水缸 + 散装农药桶
 const vat=cy(.85,.78,1.25,lam(0x2d5e8a),3.5,.7,2.1,shed,16);
 const vatWater=cy(.76,.72,.9,bas(0xcbe67a,{transparent:true,opacity:.8}),3.5,.68,2.1,shed,16);
-const barrelColors=[0xd97706,0xbe185d,0x65a30d];
+const barrelColors=[0xd97706,0x0284c7,0x65a30d];
 barrelColors.forEach((c,i)=>{
   cy(.32,.32,.85,lam(c),4.7+i*.68,.55,1.3+(i%2)*.55,shed,12);
 });
@@ -660,9 +695,14 @@ function applyState(dt){
   sunCur+=(S.sunF-sunCur)*Math.min(1,dt*.9);
   const b=Math.sin(sunCur*Math.PI),dark=clamp(S.rain/3)*.45+(S.wind>6?.12:0);
   sun.position.set(lerp(-95,95,sunCur),10+58*b,-85);
-  SKYC.setRGB(.065+.04*b,.038+.038*b,.13+.07*b);
+  if(sceneTheme==='light'){
+    SKYC.setRGB(.90+.04*b-dark*.10,.88+.04*b-dark*.10,.84+.04*b-dark*.08);
+    hemi.intensity=.92+.24*b-dark*.15;sunL.intensity=.85+.42*b;
+  }else{
+    SKYC.setRGB(.050+.026*b,.046+.024*b,.050+.022*b);
+    hemi.intensity=.55+.38*b-dark*.18;sunL.intensity=.52+.55*b;
+  }
   scene.background.copy(SKYC);scene.fog.color.copy(SKYC);
-  hemi.intensity=.55+.38*b-dark*.18;sunL.intensity=.52+.55*b;
   sunL.position.set(sun.position.x*.4,20+sun.position.y*.6,sun.position.z*.4+10);
   sunGlow.material.opacity=.8*(1-dark*.7);
   clouds.forEach((c,i)=>{c.position.x=c.userData.x0+Math.sin(tAbs*.07+i*2)*6+S.wind*.4;});

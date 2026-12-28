@@ -13,9 +13,23 @@ const pad2=n=>String(n).padStart(2,'0');
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const rnd=mulberry(20261126);
 
-const COL={own:0x22d3ee,iface:0xf3b94d,ext:0xa78bfa,alert:0xff6f61,scan:0x5fd6ff};
-const CSS={own:'#22d3ee',iface:'#f0c581',ext:'#b49aff',alert:'#f472b6',scan:'#67e8f9',text:'#f8fafc',dim:'#bcb9d8',mute:'#9390b5',line:'rgba(170,230,215,.2)'};
+const COL={own:0x10b981,iface:0xf59e0b,ext:0x38bdf8,alert:0xef4444,scan:0x34d399};
+const CSS={own:'#10b981',iface:'#f59e0b',ext:'#38bdf8',alert:'#ef4444',scan:'#34d399',text:'#f1f5f3',dim:'#b4c3bc',mute:'#7e9088',line:'rgba(255,255,255,.14)'};
 const OWNER={own:'系统功能',iface:'模拟环节',ext:'后续预留'};
+let sceneTheme='dark';
+function readHostTheme(){
+  try{
+    if(window.parent&&window.parent!==window&&window.parent.document){
+      const pt=window.parent.document.documentElement.getAttribute('data-theme');
+      if(pt==='light'||pt==='dark')return pt;
+    }
+  }catch(_){}
+  try{
+    const saved=localStorage.getItem('fg_theme');
+    if(saved==='light'||saved==='dark')return saved;
+  }catch(_){}
+  return 'dark';
+}
 
 /* ---------- 地块与病害数据 ---------- */
 const COLS=6,ROWS=4,ZS=5,FW=30,FD=20,NZ=COLS*ROWS;
@@ -118,9 +132,9 @@ function bez(a,c,b,p,o){const q=1-p;return o.set(q*q*a.x+2*q*p*c.x+p*p*b.x,q*q*a
 const _c=V3(),_v=V3();
 
 /* ---------- 灯光 ---------- */
-const hemi=new T.HemisphereLight(0xa8e6ff,0x14220f,.8);scene.add(hemi);
-const sunL=new T.DirectionalLight(0xffe2b0,.95);sunL.position.set(-30,40,-20);scene.add(sunL);
-const fillL=new T.DirectionalLight(0x6aa8ff,.28);fillL.position.set(30,20,30);scene.add(fillL);
+const hemi=new T.HemisphereLight(0x8be8cb,0x0b1610,.82);scene.add(hemi);
+const sunL=new T.DirectionalLight(0xffe6ba,.95);sunL.position.set(-30,40,-20);scene.add(sunL);
+const fillL=new T.DirectionalLight(0x38bdf8,.30);fillL.position.set(30,20,30);scene.add(fillL);
 
 /* ---------- 关键位置 ---------- */
 const P={
@@ -130,16 +144,38 @@ const P={
   dosing:V3(23.5,3.4,-3.2)
 };
 
-/* ---------- 地面 ---------- */
-const ground=new T.Mesh(new T.PlaneGeometry(500,500),bas(0x15112f));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground);
-const grid=new T.GridHelper(300,150,0x7761a5,0x32274d);grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.3;scene.add(grid);
-const pool=new T.Mesh(new T.PlaneGeometry(110,80),bas(0x1fa59a,{map:glowTex,transparent:true,opacity:.32,blending:T.AdditiveBlending,depthWrite:false}));
+/* ---------- 地面（Linear 暗色 / 浅色双主题自适应） ---------- */
+const ground=new T.Mesh(new T.PlaneGeometry(500,500),bas(0x080d11));ground.rotation.x=-Math.PI/2;ground.position.y=-.05;scene.add(ground);
+const grid=new T.GridHelper(300,150,0x10b981,0x162520);grid.position.y=-.02;grid.material.transparent=true;grid.material.opacity=.26;scene.add(grid);
+const gridLight=new T.GridHelper(300,150,0x15803d,0xb2c5bb);gridLight.position.y=-.02;gridLight.material.transparent=true;gridLight.material.opacity=.32;gridLight.visible=false;scene.add(gridLight);
+const pool=new T.Mesh(new T.PlaneGeometry(110,80),bas(0x10b981,{map:glowTex,transparent:true,opacity:.26,blending:T.AdditiveBlending,depthWrite:false}));
 pool.rotation.x=-Math.PI/2;pool.position.set(0,-.03,-2);scene.add(pool);
 
 /* ---------- 农田 ---------- */
 const soilGeo=new T.BoxGeometry(FW+1,.4,FD+1);
 const soil=new T.Mesh(soilGeo,lam(0x21170f));soil.position.y=-.2;scene.add(soil);
-const soilEdge=new T.LineSegments(new T.EdgesGeometry(soilGeo),new T.LineBasicMaterial({color:0x22d3ee,transparent:true,opacity:.6}));soilEdge.position.y=-.2;scene.add(soilEdge);
+const soilEdge=new T.LineSegments(new T.EdgesGeometry(soilGeo),new T.LineBasicMaterial({color:0x10b981,transparent:true,opacity:.68}));soilEdge.position.y=-.2;scene.add(soilEdge);
+function applySceneTheme(mode){
+  sceneTheme=mode==='light'?'light':'dark';
+  document.documentElement.setAttribute('data-theme',sceneTheme);
+  const isLight=sceneTheme==='light';
+  ground.material.color.setHex(isLight?0xcfdcd5:0x080d11);
+  grid.visible=!isLight;
+  gridLight.visible=isLight;
+  pool.material.color.setHex(isLight?0x15803d:0x10b981);
+  pool.material.opacity=isLight?.10:.26;
+  soilEdge.material.color.setHex(isLight?0x15803d:0x10b981);
+  hemi.color.setHex(isLight?0xffffff:0x8be8cb);
+  hemi.groundColor.setHex(isLight?0x5c7268:0x0b1610);
+  fillL.color.setHex(isLight?0x0284c7:0x38bdf8);
+  Object.assign(CSS,isLight
+    ?{own:'#15803d',iface:'#d97706',ext:'#0284c7',alert:'#dc2626',scan:'#059669',text:'#0f172a',dim:'#334155',mute:'#64748b',line:'rgba(21,128,61,.2)'}
+    :{own:'#10b981',iface:'#f59e0b',ext:'#38bdf8',alert:'#ef4444',scan:'#34d399',text:'#f1f5f3',dim:'#b4c3bc',mute:'#7e9088',line:'rgba(255,255,255,.14)'});
+}
+applySceneTheme(readHostTheme());
+window.addEventListener('message',ev=>{if(ev.origin===window.location.origin&&ev.data&&ev.data.type==='fg-theme'){applySceneTheme(ev.data.theme);}});
+window.addEventListener('storage',ev=>{if(ev.key==='fg_theme'&&ev.newValue){applySceneTheme(ev.newValue);}});
+try{if(window.parent&&window.parent!==window){window.parent.addEventListener('fg:theme-change',ev=>{if(ev.detail&&ev.detail.theme)applySceneTheme(ev.detail.theme);});}}catch(_){}
 (function zoneGrid(){
   const pts=[];
   for(let c=0;c<=COLS;c++){const x=-FW/2+c*ZS;pts.push(V3(x,.05,-FD/2),V3(x,.05,FD/2));}
@@ -535,7 +571,7 @@ const STAGES=[
     shot(0,2,-1,.62+.012*t,1.00,68);
   },
   events:[{at:.5,cls:"info",txt:()=>"【流程示意】田块与种植季：已实现"}]},
-{ no:2,name:"ML 适飞分级评估",owner:"own",dur:9,ep:"已实现",visT:"硬安全护栏+ML评分",desc:"先执行降雨、风速、阵风、光照与危险天气硬护栏熔断，再由 scikit-learn 随机森林小模型输出 0–100 适飞评分与 A/B/C/D 四级直观评级。",inp:"14维融合气象特征",out:"适飞评分、A/B/C/D等级",tech:["scikit-learn RF", "四级适飞评分", "可解释扣分"],
+{ no:2,name:"ML 适飞分级评估",owner:"own",dur:9,ep:"已实现",visT:"硬安全护栏+ML评分",desc:"先执行降雨、风速、阵风、光照与危险天气硬护栏熔断，再由 HGB+MLP v3.0 软投票集成模型（94.19% 准确率）融合土壤因子输出 0–100 适飞评分与 A/B/C/D 四级直观评级。",inp:"14维气象+土壤特征",out:"适飞评分、A/B/C/D等级",tech:["HGB+MLP v3.0", "四级适飞评分", "可解释扣分"],
   update(t){
     const d=decide(W);
     S.sensorGlow=smooth(.4,1,t)*(.6+.4*Math.sin(t*9))*(1-smooth(5,6,t));
@@ -646,9 +682,14 @@ function applyState(dt){
   sunCur+=(S.sunF-sunCur)*Math.min(1,dt*.8);
   const b=Math.sin(sunCur*Math.PI),dark=clamp(W.rain/3)*.55+(W.wind>8?.15:0);
   sun.position.set(lerp(-95,95,sunCur),8+62*b,-85);
-  SKYC.setRGB(.055+.045*b,.035+.045*b,.13+.08*b);
+  if(sceneTheme==='light'){
+    SKYC.setRGB(.84+.06*b-dark*.12,.90+.05*b-dark*.10,.88+.05*b-dark*.08);
+    hemi.intensity=.95+.25*b-dark*.15;sunL.intensity=.85+.45*b;
+  }else{
+    SKYC.setRGB(.024+.022*b,.042+.038*b,.052+.040*b);
+    hemi.intensity=.55+.4*b-dark*.2;sunL.intensity=.5+.6*b;
+  }
   scene.background.copy(SKYC);scene.fog.color.copy(SKYC);
-  hemi.intensity=.55+.4*b-dark*.2;sunL.intensity=.5+.6*b;
   sunL.position.set(sun.position.x*.4,20+sun.position.y*.6,sun.position.z*.4+10);
   sunL.color.setRGB(1,.82+.15*b,.62+.3*b);
   sunGlow.material.opacity=.85*(1-dark*.8);

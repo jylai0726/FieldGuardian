@@ -31,6 +31,13 @@
       btn.setAttribute('aria-label', btn.title);
     }
     window.dispatchEvent(new CustomEvent('fg:theme-change', { detail: { theme: mode } }));
+    document.querySelectorAll('iframe').forEach(frame => {
+      try {
+        if (frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'fg-theme', theme: mode }, window.location.origin);
+        }
+      } catch (_) {}
+    });
   }
 
   applyTheme(currentTheme());
