@@ -322,15 +322,33 @@ def run_prediction(photo_id):
 
 
 def create_app(test_config=None):
-    root = Path(__file__).resolve().parents[3]
-    app = Flask(
-        __name__, template_folder=str(root / "templates"), static_folder=str(root / "static")
+    from fieldguardian.common.paths import (
+        resolve_app_workspace,
+        resolve_data_dir,
+        resolve_resource_root,
     )
-    data_dir = Path(os.environ.get("FARMGUARD_DATA_DIR", root / "data"))
+
+    assets_root = resolve_resource_root()
+    if test_config and test_config.get("WORKSPACE_ROOT"):
+        work_root = Path(test_config["WORKSPACE_ROOT"]).expanduser().resolve()
+    else:
+        work_root = resolve_app_workspace(resource_root=assets_root)
+    data_dir = resolve_data_dir(work_root)
+
+    app = Flask(
+        __name__,
+        template_folder=str(assets_root / "templates"),
+        static_folder=str(assets_root / "static"),
+    )
     app.config.update(
-        PROJECT_ROOT=str(root),
+        PROJECT_ROOT=str(assets_root),
+        WORKSPACE_ROOT=str(work_root),
         DATABASE=str(data_dir / "farmguard.sqlite3"),
         UPLOAD_DIR=str(data_dir / "uploads"),
+        DRONE_RETURN_DIR=str(data_dir / "drone_return"),
+        BACKUP_DIR=str(data_dir / "backups"),
+        RUNTIME_DIR=str(work_root / "runtime"),
+        USER_CONFIG_DIR=str(work_root / "user_config"),
         MAX_CONTENT_LENGTH=105 * 1024 * 1024,
         MODEL_ADAPTER=None,
         ALLOW_UNTRUSTED_PT_UPLOAD=False,
@@ -341,20 +359,30 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_NAME="farmguard_session",
         SESSION_REFRESH_EACH_REQUEST=False,
-        DATASET_SOURCE=str(root / "datasets" / "original"),
-        DATASET_CATALOG=str(root / "datasets" / "metadata" / "catalog.sqlite3"),
-        PHONE_PUBLIC_STATE=str(root / "runtime" / "public-phone.json"),
+        DATASET_SOURCE=str(assets_root / "datasets" / "original"),
+        DATASET_CATALOG=str(assets_root / "datasets" / "metadata" / "catalog.sqlite3"),
+        PHONE_PUBLIC_STATE=str(work_root / "runtime" / "public-phone.json"),
         PHONE_GATEWAY_ONLY=False,
         TRUSTED_HOSTS=None,
         PHONE_MODE=os.environ.get("FARMGUARD_PHONE_MODE") == "1",
     )
     app.config.update(
-        MODEL_RELEASE_DIR=str(root / "models/release"),
+        MODEL_RELEASE_DIR=str(assets_root / "models/release"),
         MODEL_AUTOLOAD=not bool(test_config),
         ANALYSIS_BACKGROUND=not bool(test_config),
     )
     if test_config:
         app.config.update(test_config)
+        # Keep unit tests passing only RUNTIME_DIR isolated from repo user_config/
+        if "RUNTIME_DIR" in test_config and "USER_CONFIG_DIR" not in test_config:
+            rt_p = Path(test_config["RUNTIME_DIR"])
+            app.config["USER_CONFIG_DIR"] = str(rt_p.parent / "user_config")
+        if "DATABASE" in test_config and "DRONE_RETURN_DIR" not in test_config:
+            app.config["DRONE_RETURN_DIR"] = str(
+                Path(test_config["DATABASE"]).parent / "drone_return"
+            )
+        if "DATABASE" in test_config and "BACKUP_DIR" not in test_config:
+            app.config["BACKUP_DIR"] = str(Path(test_config["DATABASE"]).parent / "backups")
     if app.config.get("MODEL_AUTOLOAD") and app.config.get("MODEL_ADAPTER") is None:
         try:
             from fieldguardian.app.yolo_adapter import YoloCropAdapter, load_report
@@ -391,7 +419,7 @@ def create_app(test_config=None):
 
     from fieldguardian.app.observability import setup_observability
 
-    setup_observability(app, root)
+    setup_observability(app, work_root)
     from fieldguardian.app.insights import setup
 
     setup(app)
@@ -509,7 +537,7 @@ def create_app(test_config=None):
 
     @app.get("/favicon.ico")
     def favicon_ico():
-        return send_file(root / "static" / "favicon.svg", mimetype="image/svg+xml")
+        return send_file(assets_root / "static" / "favicon.svg", mimetype="image/svg+xml")
 
     @app.get("/")
     def index():

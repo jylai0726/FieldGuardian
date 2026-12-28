@@ -16,6 +16,7 @@ from fieldguardian.app.agent_tools import TOOL_SPECS, execute_confirmed_action
 from fieldguardian.app.audit import record_audit
 from fieldguardian.app.db import get_db
 from fieldguardian.app.llm_router import load_llm_config, save_llm_config, test_llm_connection
+from fieldguardian.common.paths import user_config_dir
 
 TZ = timezone(timedelta(hours=8))
 
@@ -34,7 +35,11 @@ def _safe_json(raw, default):
 
 
 def _runtime_dir(app) -> Path:
-    return Path(app.config.get("RUNTIME_DIR") or (Path(__file__).resolve().parents[3] / "runtime"))
+    if app.config.get("USER_CONFIG_DIR"):
+        return Path(app.config["USER_CONFIG_DIR"])
+    if app.config.get("RUNTIME_DIR"):
+        return Path(app.config["RUNTIME_DIR"])
+    return user_config_dir()
 
 
 def _serialize_action(row) -> dict:

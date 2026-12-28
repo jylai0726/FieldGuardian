@@ -14,6 +14,7 @@ from fieldguardian.app.agent_tools import (
     run_tool,
 )
 from fieldguardian.app.llm_router import call_openai_tool_chat, load_llm_config, stream_openai_chat
+from fieldguardian.common.paths import user_config_dir
 
 SYSTEM_PROMPT = """你是「农田卫士 FieldGuardian」的专业智慧植保 AI 农艺副驾驶。
 核心原则（必须严格遵守）：
@@ -88,7 +89,11 @@ _KNOWN_DISEASES = (
 
 
 def _runtime_dir(app) -> Path:
-    return Path(app.config.get("RUNTIME_DIR") or (Path(__file__).resolve().parents[3] / "runtime"))
+    if app.config.get("USER_CONFIG_DIR"):
+        return Path(app.config["USER_CONFIG_DIR"])
+    if app.config.get("RUNTIME_DIR"):
+        return Path(app.config["RUNTIME_DIR"])
+    return user_config_dir()
 
 
 def _extract_zone_hint(text: str, ui_context: dict[str, Any]) -> str | None:

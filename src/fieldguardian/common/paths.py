@@ -50,6 +50,12 @@ AREAS: dict[str, Area] = {
     "configs": Area(
         "configs", cleanable=False, by_dataset=False, note="人写的配置：进 git，程序只读"
     ),
+    "user_config": Area(
+        "user_config",
+        cleanable=False,
+        by_dataset=False,
+        note="本机用户持久化配置（桌面偏好、LLM 模型与密钥）：永不清理、不进 git",
+    ),
     "data/raw": Area("data/raw", cleanable=False, by_dataset=True, note="原始数据：只读，永不清理"),
     "data/processed": Area(
         "data/processed", cleanable=True, by_dataset=True, note="数据处理结果：可以重新生成"
@@ -60,8 +66,23 @@ AREAS: dict[str, Area] = {
         by_dataset=False,
         note="评测报告、导出包与演示产物：可以重新生成",
     ),
-    "runtime": Area(
-        "runtime", cleanable=True, by_dataset=False, note="桌面端与网关运行时状态文件：可以重新生成"
+    "runtime/cache": Area(
+        "runtime/cache",
+        cleanable=True,
+        by_dataset=False,
+        note="运行时可重建缓存（YOLO/ONNX 临时缓存）：可以重新生成",
+    ),
+    "runtime/diagnostics": Area(
+        "runtime/diagnostics",
+        cleanable=True,
+        by_dataset=False,
+        note="桌面端诊断压缩包快照：可以重新生成",
+    ),
+    "runtime/exports": Area(
+        "runtime/exports",
+        cleanable=True,
+        by_dataset=False,
+        note="主动学习导出的临时数据集压缩包：可以重新生成",
     ),
 }
 
@@ -79,12 +100,15 @@ PROTECTED = (
     MARKER,
     ".fg",
     "configs",
+    "user_config",
     "data/raw",
     "models",
     "templates",
     "static",
     "data/farmguard.sqlite3",
     "data/uploads",
+    "runtime/desktop_settings.json",
+    "runtime/llm_config.json",
 )
 
 
@@ -139,6 +163,92 @@ def _locate(home: str | None) -> Path:
 def clear_cache() -> None:
     """清空查找结果的缓存。创建了新工作区之后、测试切换工作区时调用。"""
     _locate.cache_clear()
+
+
+def _dir_is_writable(directory: Path) -> bool:
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+        probe = directory / f".fg_write_probe_{os.getpid()}"
+        probe.write_text("ok", encoding="utf-8")
+        probe.unlink(missing_ok=True)
+        return True
+    except OSError:
+        return False
+
+
+def resolve_resource_root() -> Path:
+    """解析只读应用资源根（templates / static / models / datasets / seed_data）。
+
+    - PyInstaller 打包模式：返回 ``sys._MEIPASS``（存在时）或可执行文件目录。
+    - 源码/可编辑开发模式：返回仓库根目录。
+    """
+    if getattr(sys, "frozen", False):
+        if hasattr(sys, "_MEIPASS"):
+            return Path(sys._MEIPASS).resolve()
+        return Path(sys.executable).resolve().parent
+    return Path(__file__).resolve().parents[3]
+
+
+def resolve_app_workspace(*, frozen: bool | None = None, resource_root: Path | None = None) -> Path:
+    """全入口统一的「可写工作区根」解析规则（CLI / Web / Desktop / Agent 共享）。
+
+    优先级（严格递增覆盖，避免隐式串写）：
+    1. ``FG_HOME`` 环境变量：显式指定工作区；目录缺少 ``fg-workspace.yaml`` 时直接抛 ``WorkspaceError``。
+    2. ``FARMGUARD_DATA_DIR`` 环境变量：兼容旧配置与 Inno Setup 安装包；若末级为 ``data`` 则取其父目录。
+    3. 打包桌面模式（``sys.frozen``）：可执行文件目录可写则用之，否则回落到 ``%LOCALAPPDATA%\\FieldGuardian``。
+    4. 源码模式：从代码位置向上查找 ``fg-workspace.yaml``；若未找到则回落到只读资源根。
+    """
+    env_home = (os.environ.get(ENV_HOME) or "").strip()
+    if env_home:
+        return _locate(env_home)
+
+    env_data = (os.environ.get("FARMGUARD_DATA_DIR") or "").strip()
+    if env_data:
+        p = Path(env_data).expanduser().resolve()
+        return p.parent if p.name.lower() == "data" else p
+
+    is_frozen = getattr(sys, "frozen", False) if frozen is None else bool(frozen)
+    if is_frozen:
+        exe_dir = Path(sys.executable).resolve().parent
+        if _dir_is_writable(exe_dir / "runtime"):
+            return exe_dir
+        local_app = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return (local_app / "FieldGuardian").resolve()
+
+    base = resource_root.resolve() if resource_root is not None else Path(__file__).resolve()
+    found = find_workspace(base)
+    if found is not None:
+        return found
+    return resource_root.resolve() if resource_root is not None else resolve_resource_root()
+
+
+def resolve_data_dir(work_root: Path | None = None) -> Path:
+    """解析业务数据目录（SQLite / uploads / drone_return）。
+
+    若设置了 ``FG_HOME``，始终以 ``<FG_HOME>/data`` 为准；
+    否则若设置了 ``FARMGUARD_DATA_DIR``，直接使用其指向的目录；
+    其他情况使用 ``<work_root>/data``。
+    """
+    env_home = (os.environ.get(ENV_HOME) or "").strip()
+    if env_home:
+        return _locate(env_home) / "data"
+    env_data = (os.environ.get("FARMGUARD_DATA_DIR") or "").strip()
+    if env_data:
+        return Path(env_data).expanduser().resolve()
+    root = Path(work_root).resolve() if work_root is not None else resolve_app_workspace()
+    return root / "data"
+
+
+def user_config_dir(root: Path | None = None) -> Path:
+    """持久用户配置目录：<工作区>/user_config（永不清理、不进 git）。"""
+    base = Path(root).resolve() if root is not None else resolve_app_workspace()
+    return base / "user_config"
+
+
+def runtime_cache_dir(root: Path | None = None) -> Path:
+    """可清理运行时缓存目录：<工作区>/runtime/cache。"""
+    base = Path(root).resolve() if root is not None else resolve_app_workspace()
+    return base / "runtime" / "cache"
 
 
 def area_dir(name: str) -> Path:

@@ -8,6 +8,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from fieldguardian.common.fileio import write_json
+
 TZ = timezone(timedelta(hours=8))
 
 DEFAULT_SETTINGS: dict[str, Any] = {
@@ -25,21 +27,39 @@ DEFAULT_SETTINGS: dict[str, Any] = {
 
 
 def settings_path(root: Path) -> Path:
-    path = Path(root) / "runtime" / "desktop_settings.json"
+    """Primary persistent desktop settings file under non-cleanable user_config/."""
+    path = Path(root) / "user_config" / "desktop_settings.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     return path
 
 
+def legacy_settings_path(root: Path) -> Path:
+    """Legacy read-only compatibility location from versions prior to user_config/ isolation."""
+    return Path(root) / "runtime" / "desktop_settings.json"
+
+
+def _read_settings_file(path: Path) -> dict[str, Any]:
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(raw, dict):
+            return _validate_settings(raw)
+    except Exception:
+        pass
+    return {}
+
+
 def load_desktop_settings(root: Path) -> dict[str, Any]:
-    path = settings_path(root)
+    """Load desktop settings: prefer user_config/desktop_settings.json; fall back to legacy runtime/ path without overwriting new settings."""
     result = dict(DEFAULT_SETTINGS)
-    if path.is_file():
-        try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(raw, dict):
-                result.update(_validate_settings(raw))
-        except Exception:
-            pass
+    primary = Path(root) / "user_config" / "desktop_settings.json"
+    if primary.is_file():
+        result.update(_read_settings_file(primary))
+        return result
+    legacy = legacy_settings_path(root)
+    if legacy.is_file():
+        result.update(_read_settings_file(legacy))
     return result
 
 
@@ -70,10 +90,10 @@ def _validate_settings(raw: dict[str, Any]) -> dict[str, Any]:
 
 
 def save_desktop_settings(root: Path, updates: dict[str, Any]) -> dict[str, Any]:
+    """Validate and atomically persist desktop settings to user_config/desktop_settings.json."""
     current = load_desktop_settings(root)
     current.update(_validate_settings(updates or {}))
-    path = settings_path(root)
-    path.write_text(json.dumps(current, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(settings_path(root), current)
     return current
 
 
@@ -91,14 +111,17 @@ def export_diagnostic_bundle(root: Path, desktop_info: dict[str, Any]) -> dict[s
         "desktop_settings": load_desktop_settings(root),
     }
 
+    settings_src = Path(root) / "user_config" / "desktop_settings.json"
+    if not settings_src.is_file():
+        settings_src = legacy_settings_path(root)
+
     with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
         zf.writestr("runtime_snapshot.json", json.dumps(snapshot, ensure_ascii=False, indent=2))
-        for rel in (
-            "runtime/farmguard.log",
-            "runtime/desktop_app.log",
-            "runtime/desktop_settings.json",
+        for src in (
+            Path(root) / "runtime" / "farmguard.log",
+            Path(root) / "runtime" / "desktop_app.log",
+            settings_src,
         ):
-            src = Path(root) / rel
             if src.is_file():
                 zf.write(src, arcname=src.name)
 

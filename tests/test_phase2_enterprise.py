@@ -306,6 +306,7 @@ def test_desktop_single_instance_tray_settings_and_diagnostics(tmp_path):
     reloaded = load_desktop_settings(tmp_path)
     assert reloaded["preferred_port"] == 15020 and reloaded["camera_default_backend"] == "msmf"
 
+    (tmp_path / "runtime").mkdir(parents=True, exist_ok=True)
     (tmp_path / "runtime" / "farmguard.log").write_text(
         '{"level":"INFO","msg":"ok"}\n', encoding="utf-8"
     )

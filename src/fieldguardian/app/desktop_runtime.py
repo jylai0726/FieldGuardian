@@ -37,6 +37,11 @@ from fieldguardian.app.desktop_config import (
 from fieldguardian.app.lifecycle import shutdown_app
 from fieldguardian.app.observability import APP_VERSION
 from fieldguardian.app.wsgi import ManagedWSGIServer
+from fieldguardian.common.paths import (
+    resolve_app_workspace,
+    resolve_data_dir,
+    resolve_resource_root,
+)
 
 logger = logging.getLogger("fieldguardian.app.desktop")
 APP_TITLE = "农田卫士 · 智慧植保桌面端"
@@ -45,45 +50,20 @@ APP_TITLE = "农田卫士 · 智慧植保桌面端"
 def project_root() -> Path:
     if getattr(sys, "frozen", False):
         return Path(sys.executable).resolve().parent
-    return Path(__file__).resolve().parents[3]
+    return resolve_resource_root()
 
 
 def bundle_root() -> Path:
-    """Read-only bundled resources root (PyInstaller _MEIPASS when frozen, else project root)."""
-    if getattr(sys, "frozen", False) and hasattr(sys, "_MEIPASS"):
-        return Path(sys._MEIPASS).resolve()
-    return project_root()
-
-
-def _dir_is_writable(directory: Path) -> bool:
-    try:
-        directory.mkdir(parents=True, exist_ok=True)
-        probe = directory / f".fg_write_probe_{os.getpid()}"
-        probe.write_text("ok", encoding="utf-8")
-        probe.unlink(missing_ok=True)
-        return True
-    except OSError:
-        return False
+    """Read-only bundled resources root (PyInstaller _MEIPASS when frozen, else source root)."""
+    return resolve_resource_root()
 
 
 def writable_base_dir() -> Path:
-    """Resolve user-writable root for data/ & runtime/.
+    """Resolve user-writable workspace root via unified common.paths.resolve_app_workspace().
 
-    - Respects FARMGUARD_DATA_DIR parent when explicitly set (e.g. Inno Setup Program Files install).
-    - In portable frozen mode, prefers exe_dir if writable; otherwise falls back to %LOCALAPPDATA%\\FieldGuardian.
-    - In source dev mode, returns project_root().
+    Priority: FG_HOME > FARMGUARD_DATA_DIR > frozen exe_dir/%LOCALAPPDATA% > source workspace.
     """
-    env_data = (os.environ.get("FARMGUARD_DATA_DIR") or "").strip()
-    if env_data:
-        p = Path(env_data).expanduser().resolve()
-        return p.parent if p.name.lower() == "data" else p
-    root = project_root()
-    if not getattr(sys, "frozen", False):
-        return root
-    if _dir_is_writable(root / "runtime"):
-        return root
-    local_app = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
-    return (local_app / "FieldGuardian").resolve()
+    return resolve_app_workspace()
 
 
 def ensure_seeded_data(data_dir: Path, assets_dir: Path) -> None:
@@ -336,27 +316,32 @@ class DesktopServerManager:
             from fieldguardian.app.web import create_app
 
             cfg = dict(self.app_config)
+            work_dir = (
+                Path(cfg["WORKSPACE_ROOT"]).resolve()
+                if cfg.get("WORKSPACE_ROOT")
+                else writable_base_dir()
+            )
+            assets_dir = bundle_root()
+            data_dir = resolve_data_dir(work_dir)
             if getattr(sys, "frozen", False):
-                work_dir = writable_base_dir()
-                assets_dir = bundle_root()
-                data_dir = work_dir / "data"
                 ensure_seeded_data(data_dir, assets_dir)
-                cfg.setdefault("DATABASE", str(data_dir / "farmguard.sqlite3"))
-                cfg.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
-                cfg.setdefault("DRONE_RETURN_DIR", str(data_dir / "drone_return"))
-                cfg.setdefault("RUNTIME_DIR", str(work_dir / "runtime"))
                 cfg.setdefault("REGISTRY_DIR", str(work_dir / "models" / "registry"))
                 cfg.setdefault("MODEL_REGISTRY_DIR", str(work_dir / "models" / "registry"))
-                cfg.setdefault("MODEL_RELEASE_DIR", str(assets_dir / "models" / "release"))
-                cfg.setdefault("MODEL_ONNX_DIR", str(assets_dir / "models" / "onnx"))
-                cfg.setdefault("FLIGHT_MODEL_DIR", str(assets_dir / "models" / "flight"))
-                cfg.setdefault("DATASET_SOURCE", str(assets_dir / "datasets" / "original"))
-                cfg.setdefault(
-                    "DATASET_CATALOG", str(assets_dir / "datasets" / "metadata" / "catalog.sqlite3")
-                )
-                cfg.setdefault(
-                    "PHONE_PUBLIC_STATE", str(work_dir / "runtime" / "public-phone.json")
-                )
+            cfg.setdefault("WORKSPACE_ROOT", str(work_dir))
+            cfg.setdefault("DATABASE", str(data_dir / "farmguard.sqlite3"))
+            cfg.setdefault("UPLOAD_DIR", str(data_dir / "uploads"))
+            cfg.setdefault("DRONE_RETURN_DIR", str(data_dir / "drone_return"))
+            cfg.setdefault("BACKUP_DIR", str(data_dir / "backups"))
+            cfg.setdefault("RUNTIME_DIR", str(work_dir / "runtime"))
+            cfg.setdefault("USER_CONFIG_DIR", str(work_dir / "user_config"))
+            cfg.setdefault("MODEL_RELEASE_DIR", str(assets_dir / "models" / "release"))
+            cfg.setdefault("MODEL_ONNX_DIR", str(assets_dir / "models" / "onnx"))
+            cfg.setdefault("FLIGHT_MODEL_DIR", str(assets_dir / "models" / "flight"))
+            cfg.setdefault("DATASET_SOURCE", str(assets_dir / "datasets" / "original"))
+            cfg.setdefault(
+                "DATASET_CATALOG", str(assets_dir / "datasets" / "metadata" / "catalog.sqlite3")
+            )
+            cfg.setdefault("PHONE_PUBLIC_STATE", str(work_dir / "runtime" / "public-phone.json"))
             cfg.setdefault("MODEL_AUTOLOAD", True)
             cfg.setdefault("ANALYSIS_BACKGROUND", True)
             self.app = create_app(cfg)

@@ -97,11 +97,13 @@ class YoloCropAdapter:
             path = self.directory / spec["weights"]
             if hashlib.sha256(path.read_bytes()).hexdigest() != spec["sha256"]:
                 raise ValueError("模型权重摘要不匹配")
-            root = Path(__file__).resolve().parents[3]
+            from fieldguardian.common.paths import resolve_resource_root, runtime_cache_dir
+
+            root = resolve_resource_root()
             vendor = root / ".vendor/ml"
             if vendor.is_dir() and str(vendor) not in sys.path:
                 sys.path.insert(0, str(vendor))
-            os.environ.setdefault("YOLO_CONFIG_DIR", str(root / "runtime/yolo"))
+            os.environ.setdefault("YOLO_CONFIG_DIR", str(runtime_cache_dir() / "yolo"))
             os.environ["YOLO_AUTOINSTALL"] = "false"
             from ultralytics import YOLO, settings
 

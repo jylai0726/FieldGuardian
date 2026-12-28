@@ -33,7 +33,11 @@ Thumbs.db
 /data/raw/
 /data/processed/
 /artifacts/
+/user_config/
 /runtime/
+/runtime/cache/
+/runtime/diagnostics/
+/runtime/exports/
 
 # FieldGuardian 本地业务数据、训练产物与交付资料（不随源码提交）
 /data/farmguard.sqlite3*

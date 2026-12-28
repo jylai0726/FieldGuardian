@@ -51,9 +51,23 @@ flowchart TD
 | `runs` | 是 | 是 | `start_run()` 运行目录（`run.json`/`run.log`/`perf.jsonl`） | `/runs/` |
 | `data/processed` | 是 | 是 | 数据格式转换产物与 `manifest.jsonl` | `/data/processed/` |
 | `artifacts` | 是 | 否 | 评测报告、导出包与测试临时目录 | `/artifacts/` |
-| `runtime` | 是 | 否 | WebView2 配置与网关运行时状态 | `/runtime/` |
+| `runtime/cache` | 是 | 否 | 运行时可重建缓存（YOLO/ONNX 临时缓存） | `/runtime/cache/` |
+| `runtime/diagnostics` | 是 | 否 | 桌面端一键导出的诊断 zip 快照 | `/runtime/diagnostics/` |
+| `runtime/exports` | 是 | 否 | 主动学习导出的临时数据集压缩包 | `/runtime/exports/` |
 | `.fg` | **否** | 否 | 平台元数据：回收区 `.fg/trash/` 与 `.fg/history.jsonl` | `/.fg/` |
 | `configs` | **否** | 否 | 人写的配置文件（如 `configs/datasets/wheat_lesion.yaml`），进 git | 进 git |
+| `user_config` | **否** | 否 | 本机用户持久化配置（`desktop_settings.json`、`llm_config.json`），永不清理、不进 git | `/user_config/` |
 | `data/raw` | **否** | 是 | 原始图像与标注，只读永不清理 | `/data/raw/` |
 
-> 第二道防线 `paths.PROTECTED` 额外保护 `fg-workspace.yaml`、`models`、`templates`、`static`、`data/farmguard.sqlite3`、`data/uploads` 及 `.git`，即使区域表被误改也绝不误删。
+> 第二道防线 `paths.PROTECTED` 额外保护 `fg-workspace.yaml`、`user_config`、`models`、`templates`、`static`、`data/farmguard.sqlite3`、`data/uploads`、旧版 `runtime/desktop_settings.json` / `runtime/llm_config.json` 及 `.git`，即使区域表被误改也绝不误删。
+
+## 3. 全入口统一路径解析规则（`resolve_app_workspace` / `resolve_resource_root`）
+
+所有入口（`fg` CLI、Flask Web、`DesktopServerManager`、AI Agent）严格分离 **只读资源根** 与 **可写工作区根**：
+
+- **只读资源根（`resolve_resource_root()`）**：存放随代码/安装包分发的 `templates/`、`static/`、`models/`、`datasets/`、`seed_data/`（PyInstaller 打包态取 `_MEIPASS`，源码态取仓库根）。
+- **可写工作区根（`resolve_app_workspace()`）**：存放 `data/`、`user_config/`、`runtime/`、`runs/`、`.fg/`，按以下严格优先顺序解析：
+  1. 显式 `FG_HOME` 环境变量（最高优先级；目录缺少 `fg-workspace.yaml` 时直接报 `WorkspaceError`，绝不静默回退到源码目录）；
+  2. `FARMGUARD_DATA_DIR` 环境变量（兼容旧脚本与 Inno Setup 桌面安装器；若末级为 `data` 则取其父目录）；
+  3. 打包桌面模式（`sys.frozen`）：程序目录可写时优先使用程序目录，否则回落到 `%LOCALAPPDATA%\FieldGuardian`；
+  4. 源码开发模式：向上定位含 `fg-workspace.yaml` 的工作区根目录。

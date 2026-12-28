@@ -276,11 +276,13 @@ def _load_yolo_plugin(model_row):
         cached = _LOADED_MODELS.get(model_id)
         if cached and cached[0] == model_row["weights_sha256"]:
             return cached[1]
-        root = Path(__file__).resolve().parents[3]
+        from fieldguardian.common.paths import resolve_resource_root, runtime_cache_dir
+
+        root = resolve_resource_root()
         vendor = root / ".vendor/ml"
         if vendor.is_dir() and str(vendor) not in sys.path:
             sys.path.insert(0, str(vendor))
-        os.environ.setdefault("YOLO_CONFIG_DIR", str(root / "runtime/yolo"))
+        os.environ.setdefault("YOLO_CONFIG_DIR", str(runtime_cache_dir() / "yolo"))
         os.environ["YOLO_AUTOINSTALL"] = "false"
         from ultralytics import YOLO, settings
 

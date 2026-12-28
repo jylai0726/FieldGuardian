@@ -12,6 +12,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
+from fieldguardian.common.fileio import write_json
+from fieldguardian.common.paths import resolve_app_workspace
+
 logger = logging.getLogger("fieldguardian.app.llm_router")
 
 LLM_PROVIDER_PRESETS: list[dict[str, str]] = [
@@ -48,14 +51,32 @@ LLM_PROVIDER_PRESETS: list[dict[str, str]] = [
 ]
 
 
-def _default_runtime_dir() -> Path:
-    return Path(__file__).resolve().parents[3] / "runtime"
+def _resolve_llm_paths(runtime_dir: str | Path | None = None) -> tuple[Path, Path | None]:
+    """Resolve (primary_path, legacy_path) for persistent LLM configuration.
+
+    Primary location lives under non-cleanable ``user_config/llm_config.json``;
+    legacy ``runtime/llm_config.json`` is honored for read-only fallback when primary does not exist yet.
+    """
+    if runtime_dir is None:
+        ws = resolve_app_workspace()
+        return ws / "user_config" / "llm_config.json", ws / "runtime" / "llm_config.json"
+    p = Path(runtime_dir)
+    if p.name == "runtime":
+        return p.parent / "user_config" / "llm_config.json", p / "llm_config.json"
+    if p.name == "user_config":
+        return p / "llm_config.json", p.parent / "runtime" / "llm_config.json"
+    return p / "llm_config.json", None
 
 
 def llm_config_path(runtime_dir: str | Path | None = None) -> Path:
-    base = Path(runtime_dir) if runtime_dir else _default_runtime_dir()
-    base.mkdir(parents=True, exist_ok=True)
-    return base / "llm_config.json"
+    primary, _ = _resolve_llm_paths(runtime_dir)
+    primary.parent.mkdir(parents=True, exist_ok=True)
+    return primary
+
+
+def legacy_llm_config_path(runtime_dir: str | Path | None = None) -> Path | None:
+    _, legacy = _resolve_llm_paths(runtime_dir)
+    return legacy
 
 
 def _mask_key(key: str) -> str:
@@ -69,12 +90,15 @@ def _mask_key(key: str) -> str:
 def load_llm_config(
     runtime_dir: str | Path | None = None, *, include_secret: bool = False
 ) -> dict[str, Any]:
-    """Load effective LLM configuration: persisted llm_config.json overridden by explicit env vars."""
+    """Load effective LLM configuration: prefer user_config/llm_config.json, fallback to legacy runtime/ path, overridden by explicit env vars."""
     file_cfg: dict[str, Any] = {}
-    path = llm_config_path(runtime_dir)
-    if path.is_file():
+    primary, legacy = _resolve_llm_paths(runtime_dir)
+    read_target = (
+        primary if primary.is_file() else (legacy if legacy and legacy.is_file() else None)
+    )
+    if read_target is not None:
         try:
-            raw = json.loads(path.read_text(encoding="utf-8"))
+            raw = json.loads(read_target.read_text(encoding="utf-8"))
             if isinstance(raw, dict):
                 file_cfg = raw
         except Exception:
@@ -157,7 +181,7 @@ def save_llm_config(runtime_dir: str | Path | None, payload: dict[str, Any]) -> 
         "temperature": temperature,
     }
     path = llm_config_path(runtime_dir)
-    path.write_text(json.dumps(saved, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_json(path, saved)
     return load_llm_config(runtime_dir, include_secret=False)
 
 
