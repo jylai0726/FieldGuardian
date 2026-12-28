@@ -422,7 +422,7 @@ class OpenMeteo:
                 headers={"User-Agent": "FarmGuardV2/2.0"},
             )
             try:
-                with urlopen(request, timeout=12) as response:
+                with urlopen(request, timeout=4) as response:
                     raw = response.read(1200001)
                 if len(raw) > 1200000:
                     raise WeatherUnavailable("天气服务响应过大")
