@@ -234,6 +234,7 @@ dependencies = [
     { name = "scikit-learn" },
     { name = "scipy" },
     { name = "waitress" },
+    { name = "werkzeug" },
 ]
 
 [package.optional-dependencies]
@@ -273,6 +274,7 @@ requires-dist = [
     { name = "ultralytics", marker = "extra == 'train'", specifier = "==8.3.162" },
     { name = "ultralytics-thop", marker = "extra == 'train'", specifier = "==2.0.14" },
     { name = "waitress", specifier = ">=3.0,<4" },
+    { name = "werkzeug", specifier = ">=3.0,<4" },
 ]
 provides-extras = ["train"]
 

@@ -77,7 +77,7 @@ def build_plan(*, dataset: str | None = None, all_areas: bool = False) -> Plan:
 
     items: list[PlanItem] = []
     for area, path in candidates:
-        if not os.path.lexists(path):
+        if not path.exists(follow_symlinks=False):
             continue
         reason = protected_reason(path)
         if reason is not None:
@@ -107,7 +107,7 @@ def _children(folder: Path) -> list[Path]:
 
 def _rel(path: Path, root: Path) -> str:
     """相对工作区根目录的路径，用正斜杠分隔。"""
-    return Path(os.path.relpath(path, root)).as_posix()
+    return path.relative_to(root).as_posix()
 
 
 def _measure(path: Path) -> tuple[int, int]:

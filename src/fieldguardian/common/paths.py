@@ -393,7 +393,7 @@ def protected_reason(path: Path) -> str | None:
             return f"是受保护的 {item}，或在它里面"
         if target in guarded.parents:
             return f"包含受保护的 {item}"
-    if ".git" in target.relative_to(root).parts or os.path.lexists(target / ".git"):
+    if ".git" in target.relative_to(root).parts or (target / ".git").exists(follow_symlinks=False):
         return "属于代码仓库（.git）"
     return None
 
@@ -403,9 +403,24 @@ def is_protected(path: Path) -> bool:
     return protected_reason(path) is not None
 
 
+def _norm_lexical(absolute: Path) -> Path:
+    """仅按词法折叠 . 与 ..，不解析任何软链接（等效于 os.path.normpath 的纯 pathlib 实现）。"""
+    parts: list[str] = []
+    anchor = absolute.anchor
+    for part in absolute.parts[1:] if anchor else absolute.parts:
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if parts:
+                parts.pop()
+        else:
+            parts.append(part)
+    return Path(anchor, *parts) if anchor else Path(*parts)
+
+
 def _location(path: Path) -> Path:
     """path 本身所在的绝对位置：规范化 . 和 ..，解析上级目录里的软链接，但不解析最后一级。"""
-    absolute = Path(os.path.normpath(Path(path).absolute()))
+    absolute = _norm_lexical(Path(path).absolute())
     if absolute.parent == absolute:
         return absolute
     return absolute.parent.resolve() / absolute.name

@@ -1,7 +1,6 @@
 """恢复：把回收区里的一批放回原处，与原位置的新内容合并，同名的不覆盖（ADR 0012）。"""
 
 import logging
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,7 +38,7 @@ def restore(key: str, *, command: str) -> RestoreResult:
     conflicts: list[str] = []
     for item in batch.items:
         stored = batch.stored(item["rel"])
-        if not os.path.lexists(stored):
+        if not stored.exists(follow_symlinks=False):
             continue
         before = len(conflicts)
         _merge_back(stored, root / item["rel"], root, conflicts)
@@ -69,7 +68,7 @@ def restore(key: str, *, command: str) -> RestoreResult:
 
 def _merge_back(stored: Path, target: Path, root: Path, conflicts: list[str]) -> None:
     """把回收区里的 stored 放回 target，绝不覆盖 target 已有的内容。"""
-    if not os.path.lexists(target):
+    if not target.exists(follow_symlinks=False):
         target.parent.mkdir(parents=True, exist_ok=True)
         trash.move_entry(stored, target)
         return

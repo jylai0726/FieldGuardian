@@ -1,7 +1,6 @@
 """执行清理：按计划把每一项移入回收区，中途出错就按清单放回（ADR 0012）。"""
 
 import logging
-import os
 from pathlib import Path
 
 from fieldguardian.common.paths import get_workspace, protected_reason
@@ -79,7 +78,7 @@ def _roll_back(batch: trash.TrashBatch, root: Path) -> bool:
     all_back = True
     for item in reversed(batch.items):
         stored = batch.stored(item["rel"])
-        if not os.path.lexists(stored):
+        if not stored.exists(follow_symlinks=False):
             continue
         try:
             trash.move_entry(stored, root / item["rel"])

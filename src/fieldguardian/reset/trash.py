@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import logging
-import os
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -184,6 +183,6 @@ def find_batch(key: str) -> TrashBatch:
 
 def move_entry(source: Path, target: Path) -> None:
     """把一个文件或目录搬到另一个位置（Path.replace，绝不覆盖已有目标）。"""
-    if os.path.lexists(target):
+    if target.exists(follow_symlinks=False):
         raise FileExistsError(f"{target} 已经存在，不覆盖")
     source.replace(target)

@@ -13,10 +13,10 @@ from uuid import uuid4
 
 from flask import Blueprint, g, jsonify, request
 
+from fieldguardian import __version__ as APP_VERSION
 from fieldguardian.app.db import get_db
 
 TZ = timezone(timedelta(hours=8))
-APP_VERSION = "2.4.0-enterprise"
 
 
 class _JsonLogFormatter(logging.Formatter):
