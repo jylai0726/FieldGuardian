@@ -21,14 +21,14 @@
   <link rel="stylesheet" href="/static/model-insights.css?v=20261127-readability-v1">
   <link rel="stylesheet" href="/static/desktop.css?v=20261208-v2.3.1">
   <link rel="stylesheet" href="/static/linear-theme.css?v=20261227-linear-v1">
-  <link rel="stylesheet" href="/static/agent.css?v=20261227-agent-v1">
-  <link rel="stylesheet" href="/static/stage-b.css?v=20261227-stageb-v1">
+  <link rel="stylesheet" href="/static/agent.css?v=20261228-v4.3">
+  <link rel="stylesheet" href="/static/stage-b.css?v=20261228-v4.3">
   <script defer src="/static/theme-toggle.js?v=20261227-linear-v1"></script>
   <script defer src="/static/vendor/echarts.min.js?v=5.6.0"></script>
   <script defer src="/static/model-insights.js?v=20261127-readability-v1"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
-  <script defer src="/static/agent.js?v=20261227-agent-v1"></script>
-  <script defer src="/static/stage-b.js?v=20261227-stageb-v1"></script>
+  <script defer src="/static/agent.js?v=20261228-v4.3"></script>
+  <script defer src="/static/stage-b.js?v=20261228-v4.3"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -36,8 +36,9 @@
     <button id="menu-toggle" class="icon-button mobile-menu" aria-label="展开导航" aria-expanded="false"></button>
     <a href="#showcase" class="brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><span class="brand-icon" id="brand-icon"></span><strong>农田卫士</strong><span class="brand-divider"></span><span class="brand-sub">河南农田监测工作台</span></a>
     <form id="global-search" class="global-search"><span id="search-icon"></span><input aria-label="搜索照片或任务" placeholder="搜索照片、任务名称…"><kbd>↵</kbd></form>
+    <button id="cmd-palette-toggle" class="topbar-kbd-btn" type="button" title="打开全局命令面板 (Ctrl+K)"><span>命令</span><kbd>Ctrl+K</kbd></button>
     <button id="command-toggle" class="topbar-cmd-btn" type="button" title="一键进入 16:9 汇报指挥大屏 (Alt+P)"><span>指挥大屏</span></button>
-    <button id="agent-toggle" class="topbar-agent-btn" type="button" title="打开 AI 农艺副驾驶 (Ctrl+J)"><span class="topbar-agent-dot"></span><span class="topbar-agent-label">AI 副驾驶</span></button>
+    <button id="agent-toggle" class="topbar-agent-btn" type="button" title="打开 AI 农艺副驾驶 (Ctrl+J)"><span class="topbar-agent-dot"></span><span class="topbar-agent-label">AI 副驾驶</span><span id="agent-alert-badge" class="topbar-alert-badge is-hidden" aria-label="主动预警数">0</span></button>
     <button id="theme-toggle" class="icon-button" type="button" aria-label="切换深浅主题" aria-pressed="false" title="切换为强光投影浅色主题"></button>
     <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏"></button>
     <button id="header-notifications" class="icon-button" aria-label="查看站内通知"></button>
@@ -53,7 +54,7 @@
     <div class="content-shell">
       <div class="contextbar"><div class="breadcrumb"><span>工作空间</span><span>/</span><strong id="breadcrumb-current">监测总览</strong></div><span id="system-date"></span></div>
       <main id="main" tabindex="-1"><div class="loading">正在读取本地工作台…</div></main>
-      <footer class="footer"><span>农田卫士 <span class="muted">/ v4.2 AI 副驾驶与指挥大屏企业版</span></span><span>Linear 双主题 · 电子农田热力图 · AI 副驾驶 · 16:9 指挥大屏 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
+      <footer class="footer"><span>农田卫士 <span class="muted">/ v4.3 AI 副驾驶全能企业版</span></span><span>SSE 流式副驾驶 · Ctrl+K 命令面板 · 语音问诊 · 主动巡检预警 · MCP 协议 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
     </div>
   </div>
   <dialog id="dialog"><div id="dialog-content"></div></dialog>

@@ -5,7 +5,7 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg" />
-  <img src="docs/assets/banner-light.svg" alt="农田卫士 FieldGuardian v4.2 Banner" width="100%" />
+  <img src="docs/assets/banner-light.svg" alt="农田卫士 FieldGuardian v4.3 Banner" width="100%" />
 </picture>
 
 <br /><br />
@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
   <img src="https://img.shields.io/badge/AI%20Agent-12%20Tools%20%C2%B7%2025%2F25%20Eval-10B981?style=flat-square" alt="AI Agent 12 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-122%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="122 Tests Passed" />
+  <img src="https://img.shields.io/badge/Pytest-129%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="129 Tests Passed" />
   <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
 </p>
 
@@ -43,7 +43,7 @@
 
 > **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端单仓统一架构）。
 >
-> 最新 **v4.2** 版本全面进化至 **Linear 精密农艺双主题 UI（深色/强光投影浅色一键切换）+ 双引擎 AI 农艺副驾驶（12 确定性工具 + HITL 安全审批 + 多模态拖图问诊）+ 电子农田矢量地块热力图 + 16:9 汇报指挥大屏 + 复检 Before/After 拉帘对比器**，并保持 **~139.6 MB 免 Python/PyTorch 纯 ONNX 桌面安装包**。
+> 最新 **v4.3** 版本在 **Linear 双主题 UI + 电子农田矢量热力图 + 16:9 指挥大屏 + 复检拉帘滑块** 的基础上，全面升级 **AI 农艺副驾驶（SSE 真流式推理 + 12 确定性工具 + HITL 安全审批 + PDF 嵌入 AI 研判摘要 + `Ctrl+K` 全局命令面板 + 语音问诊 + 主动巡检预警 Agent + 标准 MCP Server 桥接）**，并继续保持 **~139.6 MB 免 Python/PyTorch 纯 ONNX 桌面安装包**。
 
 ---
 
@@ -55,7 +55,7 @@
 | :--- | :---: | :--- | :---: |
 | **Windows 安装包（推荐）** | **~139.6 MB** | 免管理员权限向导安装，自动创建桌面与开始菜单快捷方式 | [⬇️ 前往 Releases 下载最新安装包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
 | **绿色免安装压缩包** | **~184.6 MB** | 解压即运行 `FieldGuardian.exe`（解压体积 ~397 MB），适合 U 盘与答辩演示 | [⬇️ 前往 Releases 获取绿色包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
-| **本地一键构建新版 v4.2.0** | — | 源码一键构建含 Stage B 全部新功能的 `Setup-4.2.0.exe` | 见 [源码开发与打包构建](#-源码开发与打包构建) |
+| **本地一键构建新版 v4.3.0** | — | 源码一键构建含 v4.3 全部 AI 副驾驶增强的 `Setup-4.3.0.exe` | 见 [源码开发与打包构建](#-源码开发与打包构建) |
 
 > **开箱说明**：默认本地演示账号 `404` / 密码 `123456`；首次启动自动释放内置示例数据至可写用户目录（`%LOCALAPPDATA%\FieldGuardian`），不污染安装目录。
 
@@ -66,8 +66,8 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🤖 双引擎 AI 农艺副驾驶（12 工具 + HITL 护栏）</h3>
-      <p>顶部栏与 <code>Ctrl+J</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong>（DeepSeek / 通义千问 / 本地 Ollama）与 <strong>零依赖离线确定性规划器</strong>无缝双引擎切换，支持直接拖入病叶图调用本地 ONNX 诊断、折叠核查工具轨迹，所有写操作强走 <strong>HITL 人工审批卡片</strong>与风速/降雨/健康红线拦截。</p>
+      <h3>🤖 双引擎 AI 农艺副驾驶（SSE 流式 · 12 工具 · 主动预警 · MCP）</h3>
+      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>、拖图 ONNX 诊病、浏览器原生中文语音问诊、<strong>主动巡检预警扫描</strong>（气象红线/重度病害/摄像头/逾期复检）、<strong>PDF 嵌入 AI 研判摘要</strong>，并提供零依赖 <code>scripts/fieldguardian_mcp.py</code> 标准 MCP Server 桥接；所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
     </td>
     <td width="50%" valign="top">
       <h3>🗺️ Linear 双主题 · 电子农田热力图 · 16:9 指挥大屏</h3>
@@ -301,7 +301,7 @@ FieldGuardian/
 | [docs/thesis/evaluation-and-benchmarks.md](docs/thesis/evaluation-and-benchmarks.md) | 视觉分类、温度校准、OOD 拒识、适飞消融与高并发压测完整论文级数据 |
 | [README_DESKTOP.md](README_DESKTOP.md) | 桌面端专属能力说明、快捷键、拖拽上传与故障排查 |
 | [docs/model-contract.md](docs/model-contract.md) / [docs/reproduce.md](docs/reproduce.md) | 模型契约、两阶段重训、ONNX 导出与评测复现步骤 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.2.0） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.3.0） |
 
 ---
 

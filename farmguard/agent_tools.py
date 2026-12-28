@@ -713,10 +713,17 @@ def create_hitl_action(
         if not rx:
             return {"error": "当前尚无已生成的配药处方记录，请先生成处方后再导出 PDF 报告"}
         clean_args["prescription_id"] = rx["id"]
+        custom_note = str(clean_args.get("agent_summary") or "").strip()[:480]
+        if custom_note:
+            clean_args["agent_summary"] = custom_note
         title = f"📄 导出诊断与处方 PDF 报告（处方 #{rx['id']}）"
-        summary = f"导出监测区 `{rx['zone_id']}` 处方 #{rx['id']} 的完整可打印 PDF 审计报告（含病害标注图与配药方案）。"
-        safety_notes.append("只读导出操作，生成后可直接下载归档。")
-        preview = {"prescription_id": rx["id"], "zone_id": rx["zone_id"], "pdf_url": f"/api/prescriptions/{rx['id']}/report.pdf"}
+        summary = f"导出监测区 `{rx['zone_id']}` 处方 #{rx['id']} 的完整可打印 PDF 审计报告（含病害标注图、配药方案与 AI 副驾驶农艺研判摘要）。"
+        safety_notes.append("只读导出操作，生成后自动附带 AI 农艺副驾驶研判与安全复核摘要。")
+        preview = {
+            "prescription_id": rx["id"],
+            "zone_id": rx["zone_id"],
+            "pdf_url": f"/api/prescriptions/{rx['id']}/report.pdf?include_agent=1",
+        }
 
     now = _now_iso()
     status = "blocked" if blocked else "pending"
@@ -818,7 +825,11 @@ def execute_confirmed_action(db, app, action_row, *, username: str, user_role: s
 
     elif tool_name == "propose_export_pdf_report":
         rx_id = int(args["prescription_id"])
-        result = {"prescription_id": rx_id, "pdf_url": f"/api/prescriptions/{rx_id}/report.pdf", "ready": True}
+        pdf_url = f"/api/prescriptions/{rx_id}/report.pdf?include_agent=1"
+        if args.get("agent_summary"):
+            from urllib.parse import quote
+            pdf_url += "&agent_summary=" + quote(str(args["agent_summary"])[:480])
+        result = {"prescription_id": rx_id, "pdf_url": pdf_url, "ready": True, "includes_agent_summary": True}
         refresh_hint = "closedloop"
 
     now = _now_iso()

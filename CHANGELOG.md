@@ -2,6 +2,15 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.3.0] - 2026-12-28
+
+### Added
+- **SSE 真流式推理与实时工具进度推送（`POST /api/agent/chat/stream`）**：新增 `text/event-stream` 流式接口与 `stream_openai_chat`，实时推送 `session` / `tool_start` / `tool_result` / `action_card` / `token` / `done` 事件；离线确定性引擎与在线 LLM Function Calling 均支持流式呈现与零依赖自动降级。
+- **AI 农艺副驾驶摘要嵌入 A4 中文 PDF 处方报告**：[pdf_report.py](farmguard/pdf_report.py) 新增「五、AI 农艺副驾驶综合研判与复检建议」独立专章，自动融合实时气象适飞校核、严重度分级优先级、MoA 轮换与近期副驾驶会诊摘要（支持 `?include_agent=0/1` 与 `?agent_summary=...`）。
+- **`Ctrl+K` 全局命令面板 + 浏览器原生语音问诊**：顶栏与 `Ctrl+K` 一键唤起全键盘命令面板（支持 9 大工作台跳转、监测地块 AI 直达、演示控制与高频指令检索）；副驾驶输入框接入零体积 Web Speech API（`zh-CN`）中文语音转写。
+- **主动巡检预警 Agent（`GET /api/agent/alerts`）**：自动扫描多区气象适飞红线、未处置重度病害（≥3 级）、实时摄像头重度检出与 24h 内到期复检工单，在顶栏显示告警角标并在副驾驶抽屉内支持一键交由 AI 处置。
+- **零依赖标准 MCP Server 桥接脚本（[fieldguardian_mcp.py](scripts/fieldguardian_mcp.py)）**：纯 Python JSON-RPC 2.0 over stdio 暴露 12 个确定性农田工具与主动巡检预警工具（共 13 个工具），严格保持写操作 HITL 审批与物理安全红线不可绕过。
+
 ## [4.2.0] - 2026-12-27
 
 ### Added

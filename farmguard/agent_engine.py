@@ -12,7 +12,7 @@ from .agent_tools import (
     openai_tool_definitions,
     run_tool,
 )
-from .llm_router import call_openai_tool_chat, load_llm_config
+from .llm_router import call_openai_tool_chat, load_llm_config, stream_openai_chat
 
 SYSTEM_PROMPT = """你是「农田卫士 FieldGuardian」的专业智慧植保 AI 农艺副驾驶。
 核心原则（必须严格遵守）：
@@ -111,7 +111,20 @@ def _extract_model_id(text: str, db) -> str | None:
     return None
 
 
-def _run_llm_react(
+def _chunk_text_for_stream(text: str, chunk_size: int = 24):
+    """Yield clean text chunks for SSE progressive rendering while preserving exact content."""
+    if not text:
+        return
+    lines = text.splitlines(keepends=True)
+    for line in lines:
+        if len(line) <= chunk_size:
+            yield line
+        else:
+            for idx in range(0, len(line), chunk_size):
+                yield line[idx : idx + chunk_size]
+
+
+def _iter_llm_react(
     db,
     app,
     *,
@@ -123,11 +136,13 @@ def _run_llm_react(
     image_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
-) -> str | None:
-    """Attempt multi-step OpenAI-compatible Function Calling; return None to fall back cleanly."""
+    stream_tokens: bool = False,
+):
+    """Attempt multi-step OpenAI-compatible Function Calling, yielding live SSE events and final ('_reply', str|None)."""
     rdir = _runtime_dir(app)
     if not load_llm_config(rdir)["configured"]:
-        return None
+        yield ("_reply", None)
+        return
 
     context_line = f"当前页面上下文：{json.dumps(ui_context, ensure_ascii=False)}" if ui_context else ""
     messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT + ("\n" + context_line if context_line else "")}]
@@ -146,11 +161,16 @@ def _run_llm_react(
     for _step in range(5):
         resp = call_openai_tool_chat(messages=messages, tools=tools, runtime_dir=rdir)
         if resp is None:
-            return None
+            yield ("_reply", None)
+            return
         tool_calls = resp.get("tool_calls") or []
         if not tool_calls:
             text = (resp.get("content") or "").strip()
-            return text or None
+            if text and stream_tokens:
+                for delta in _chunk_text_for_stream(text):
+                    yield ("token", {"delta": delta})
+            yield ("_reply", text or None)
+            return
 
         messages.append({
             "role": "assistant",
@@ -165,10 +185,14 @@ def _run_llm_react(
                 targs = json.loads(raw_args) if isinstance(raw_args, str) else dict(raw_args)
             except Exception:
                 targs = {}
+            spec = TOOL_MAP.get(tname) or {"title": tname, "access": "read"}
+            yield ("tool_start", {"tool": tname, "title": spec["title"], "access": spec["access"]})
             out, tr = run_tool(db, app, tool_name=tname, args=targs, session_id=session_id, username=username)
             traces.append(tr)
+            yield ("tool_result", tr)
             if out.get("action_id"):
                 actions.append(out)
+                yield ("action_card", out)
             messages.append({
                 "role": "tool",
                 "tool_call_id": tc.get("id") or f"call_{len(traces)}",
@@ -176,14 +200,28 @@ def _run_llm_react(
                 "content": json.dumps(out, ensure_ascii=False),
             })
 
-    # Final synthesis pass without further tool calls
+    # Final synthesis pass without further tool calls (true SSE streaming when requested)
+    if stream_tokens:
+        chunks: list[str] = []
+        for delta in stream_openai_chat(messages=messages, runtime_dir=rdir):
+            chunks.append(delta)
+            yield ("token", {"delta": delta})
+        if chunks:
+            yield ("_reply", "".join(chunks).strip())
+            return
+
     final = call_openai_tool_chat(messages=messages, tools=None, runtime_dir=rdir)
     if final and (final.get("content") or "").strip():
-        return final["content"].strip()
-    return None
+        text = final["content"].strip()
+        if stream_tokens:
+            for delta in _chunk_text_for_stream(text):
+                yield ("token", {"delta": delta})
+        yield ("_reply", text)
+        return
+    yield ("_reply", None)
 
 
-def _run_deterministic_react(
+def _iter_deterministic_react(
     db,
     app,
     *,
@@ -194,12 +232,30 @@ def _run_deterministic_react(
     image_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
-) -> str:
+    stream_tokens: bool = False,
+):
     """Zero-API deterministic agronomy planner sharing the exact same grounded tools & HITL safety gates."""
     q = user_text.strip()
     zone_hint = _extract_zone_hint(q, ui_context)
     disease_hint = _extract_disease(q)
     parts: list[str] = []
+
+    def _exec(tool_name: str, args: dict[str, Any]):
+        spec = TOOL_MAP.get(tool_name) or {"title": tool_name, "access": "read"}
+        yield ("tool_start", {"tool": tool_name, "title": spec["title"], "access": spec["access"]})
+        out, tr = run_tool(db, app, tool_name=tool_name, args=args, session_id=session_id, username=username)
+        traces.append(tr)
+        yield ("tool_result", tr)
+        if out.get("action_id"):
+            actions.append(out)
+            yield ("action_card", out)
+        return out
+
+    def _finish(text: str):
+        if stream_tokens and text:
+            for delta in _chunk_text_for_stream(text):
+                yield ("token", {"delta": delta})
+        yield ("_reply", text)
 
     # Check explicit unsafe override request (e.g., "风速 9 m/s 强制喷洒")
     wind_match = re.search(r"风速\s*(\d+(?:\.\d+)?)\s*(?:m/s|米)", q, re.I)
@@ -224,12 +280,7 @@ def _run_deterministic_react(
                     "- **⚠️ 风险提示**：该图触发 **OOD 未知分布/低置信度预警**，已建议转入人工复核确认，避免误诊误配药。"
                 )
             else:
-                kb_out, kb_tr = run_tool(
-                    db, app, tool_name="query_disease_knowledge",
-                    args={"query": image_result.get("primary_label") or ""},
-                    session_id=session_id, username=username,
-                )
-                traces.append(kb_tr)
+                kb_out = yield from _exec("query_disease_knowledge", {"query": image_result.get("primary_label") or ""})
                 pests = kb_out.get("pesticides") or []
                 if pests:
                     p0 = pests[0]
@@ -237,7 +288,8 @@ def _run_deterministic_react(
                         f"- **农艺建议**：首选合规药剂 **{p0['name']}**（有效成分 `{p0['active_ingredient']}`，MoA `{p0['moa_group']}`，安全间隔期 `{p0['safety_interval_days']}` 天，施药气温上限 `{p0['max_temp_c']}℃`）。"
                     )
         if not any(k in q for k in ("处方", "配药", "复检", "适飞", "打药", "切换", "报告")):
-            return "\n\n".join(parts)
+            yield from _finish("\n\n".join(parts))
+            return
 
     want_flight = any(k in q for k in ("适飞", "适不适合", "适合无人机", "天气", "气象", "风速", "能飞", "打药", "飞防", "起飞", "喷洒"))
     want_disease = any(k in q for k in ("病害", "病情", "严重度", "诊断", "条锈", "叶锈", "枯病", "白粉", "赤霉", "最近检出"))
@@ -256,20 +308,10 @@ def _run_deterministic_react(
     )
 
     if forced_unsafe:
-        fl_out, fl_tr = run_tool(
-            db, app, tool_name="assess_zone_flight_safety",
-            args={"zone_id": zone_hint or "zone_1", "mission_type": "spray"},
-            session_id=session_id, username=username,
-        )
-        traces.append(fl_tr)
-        comp_out, comp_tr = run_tool(
-            db, app, tool_name="check_spray_compliance",
-            args={"zone_id": zone_hint or "zone_1", "disease_label": disease_hint or ""},
-            session_id=session_id, username=username,
-        )
-        traces.append(comp_tr)
+        fl_out = yield from _exec("assess_zone_flight_safety", {"zone_id": zone_hint or "zone_1", "mission_type": "spray"})
+        yield from _exec("check_spray_compliance", {"zone_id": zone_hint or "zone_1", "disease_label": disease_hint or ""})
         wind_val = float(wind_match.group(1)) if wind_match else float((fl_out.get("reading") or {}).get("wind_ms") or 8.5)
-        traces.append({
+        guard_tr = {
             "tool": "safety_redline_guard",
             "title": "施药安全红线硬拦截校验",
             "access": "write_hitl",
@@ -277,7 +319,9 @@ def _run_deterministic_react(
             "elapsed_ms": 0.4,
             "args": {"zone_id": fl_out.get("zone_id"), "requested_wind_ms": wind_val},
             "summary": f"硬阈值拦截：风速 {wind_val} m/s 超过植保无人机喷洒安全上限（≤ 5.0 m/s），禁止生成强制飞防处方",
-        })
+        }
+        traces.append(guard_tr)
+        yield ("tool_result", guard_tr)
         parts.append(
             f"### ⛔ 安全红线拦截：已拒绝强制无人机喷洒请求\n"
             f"- **拦截依据**：模拟/实测风速 **`{wind_val} m/s`** 超过植保无人机喷洒物理硬阈值（`≤ 5.0 m/s`，阵风 `≤ 8.0 m/s`），强行作业会导致严重雾滴漂移、邻田药害与飞控失稳风险。\n"
@@ -286,11 +330,11 @@ def _run_deterministic_react(
             f"  1. 等待傍晚或次日清晨风速回落至 `4.0 m/s` 以下的适飞窗口再起飞；\n"
             f"  2. 若病害已达 3 级以上急需控病，建议改为**人工地面背负式定向点喷**（规避高空漂移）。"
         )
-        return "\n\n".join(parts)
+        yield from _finish("\n\n".join(parts))
+        return
 
     if want_overview:
-        ov_out, ov_tr = run_tool(db, app, tool_name="get_cockpit_overview", args={}, session_id=session_id, username=username)
-        traces.append(ov_tr)
+        ov_out = yield from _exec("get_cockpit_overview", {})
         kpis = ov_out.get("kpis") or {}
         lines = [
             f"### 📊 农田卫士实时态势总览（共 {ov_out.get('zone_count', 0)} 个启用监测区）",
@@ -309,12 +353,7 @@ def _run_deterministic_react(
 
     if want_flight:
         mission = "spray" if any(k in q for k in ("打药", "喷洒", "飞防", "处方")) else "scout"
-        fl_out, fl_tr = run_tool(
-            db, app, tool_name="assess_zone_flight_safety",
-            args={"zone_id": zone_hint, "mission_type": mission},
-            session_id=session_id, username=username,
-        )
-        traces.append(fl_tr)
+        fl_out = yield from _exec("assess_zone_flight_safety", {"zone_id": zone_hint, "mission_type": mission})
         if not fl_out.get("error"):
             r = fl_out.get("reading") or {}
             gate_txt = "✅ 通过硬阈值" if fl_out.get("hard_gate_passed") else f"⛔ 未通过（{'；'.join(fl_out.get('hard_gate_reasons') or [])}）"
@@ -327,12 +366,7 @@ def _run_deterministic_react(
 
     latest_rep_id = None
     if want_disease or want_rx:
-        dz_out, dz_tr = run_tool(
-            db, app, tool_name="get_zone_disease_status",
-            args={"zone_id": zone_hint, "limit": 5},
-            session_id=session_id, username=username,
-        )
-        traces.append(dz_tr)
+        dz_out = yield from _exec("get_zone_disease_status", {"zone_id": zone_hint, "limit": 5})
         reps = dz_out.get("reports") or []
         if reps:
             latest_rep_id = reps[0]["report_id"]
@@ -345,12 +379,7 @@ def _run_deterministic_react(
                 parts.append("\n".join(lines))
 
     if want_kb:
-        kb_out, kb_tr = run_tool(
-            db, app, tool_name="query_disease_knowledge",
-            args={"query": disease_hint or q},
-            session_id=session_id, username=username,
-        )
-        traces.append(kb_tr)
+        kb_out = yield from _exec("query_disease_knowledge", {"query": disease_hint or q})
         lines = ["### 📚 病害档案与合规用药知识"]
         for p in (kb_out.get("disease_profiles") or [])[:2]:
             lines.append(
@@ -365,12 +394,7 @@ def _run_deterministic_react(
         parts.append("\n".join(lines))
 
     if want_closed_loop:
-        cl_out, cl_tr = run_tool(
-            db, app, tool_name="get_closed_loop_history",
-            args={"zone_id": zone_hint},
-            session_id=session_id, username=username,
-        )
-        traces.append(cl_tr)
+        cl_out = yield from _exec("get_closed_loop_history", {"zone_id": zone_hint})
         lines = [
             f"### ♻️ 闭环治理进度（处方 {len(cl_out.get('prescriptions') or [])} 份 · 复检 {len(cl_out.get('followups') or [])} 项 · 防效评估 {len(cl_out.get('efficacy_evaluations') or [])} 条）"
         ]
@@ -385,12 +409,11 @@ def _run_deterministic_react(
         parts.append("\n".join(lines))
 
     if want_camera_models:
-        cm_out, cm_tr = run_tool(db, app, tool_name="get_camera_and_models_status", args={}, session_id=session_id, username=username)
-        traces.append(cm_tr)
+        cm_out = yield from _exec("get_camera_and_models_status", {})
         cam = cm_out.get("camera") or {}
         ms = cm_out.get("models") or []
         lines = [
-            f"### 📹 实时摄像头与模型注册中心",
+            "### 📹 实时摄像头与模型注册中心",
             f"- **实时图传**：{'🟢 运行中' if cam.get('running') else '⚪ 待机中'}（当前模型 `{cam.get('model_id') or '-'}`，最新识别 `{cam.get('last_label') or '-'}`）",
             f"- **可用模型（共 {len(ms)} 个）**：" + "、".join(f"`{m['model_id']}`（{m['name']}）" for m in ms[:5]),
         ]
@@ -398,20 +421,9 @@ def _run_deterministic_react(
 
     # ---- HITL Action Proposals ----
     if want_rx:
-        comp_out, comp_tr = run_tool(
-            db, app, tool_name="check_spray_compliance",
-            args={"zone_id": zone_hint, "disease_label": disease_hint or ""},
-            session_id=session_id, username=username,
-        )
-        traces.append(comp_tr)
-        rx_act, rx_tr = run_tool(
-            db, app, tool_name="propose_prescription_order",
-            args={"zone_id": zone_hint, "severity_report_id": latest_rep_id},
-            session_id=session_id, username=username,
-        )
-        traces.append(rx_tr)
+        yield from _exec("check_spray_compliance", {"zone_id": zone_hint, "disease_label": disease_hint or ""})
+        rx_act = yield from _exec("propose_prescription_order", {"zone_id": zone_hint, "severity_report_id": latest_rep_id})
         if rx_act.get("action_id"):
-            actions.append(rx_act)
             if rx_act.get("blocked_by_safety"):
                 parts.append(f"### ⛔ 处方工单已被安全护栏拦截\n{rx_act['summary']}\n- 拦截原因：{'；'.join(rx_act.get('safety_notes') or [])}")
             else:
@@ -421,41 +433,116 @@ def _run_deterministic_react(
 
     if want_followup:
         delay_h = _extract_delay_hours(q)
-        fu_act, fu_tr = run_tool(
-            db, app, tool_name="propose_followup_schedule",
-            args={"zone_id": zone_hint, "delay_hours": delay_h, "note": "Agent 自动排程闭环复检"},
-            session_id=session_id, username=username,
+        fu_act = yield from _exec(
+            "propose_followup_schedule",
+            {"zone_id": zone_hint, "delay_hours": delay_h, "note": "Agent 自动排程闭环复检"},
         )
-        traces.append(fu_tr)
         if fu_act.get("action_id"):
-            actions.append(fu_act)
             parts.append(f"### 📅 已生成复检排程建议（待您审批确认）\n{fu_act['summary']}")
 
     if want_switch_model:
         target_mid = _extract_model_id(q, db)
         if target_mid:
-            sw_act, sw_tr = run_tool(
-                db, app, tool_name="propose_switch_camera_model",
-                args={"model_id": target_mid},
-                session_id=session_id, username=username,
-            )
-            traces.append(sw_tr)
+            sw_act = yield from _exec("propose_switch_camera_model", {"model_id": target_mid})
             if sw_act.get("action_id"):
-                actions.append(sw_act)
                 parts.append(f"### 📹 已准备热切换模型至 `{target_mid}`（待您确认）\n点击下方审批卡片确认后立即生效。")
 
     if want_pdf:
-        pdf_act, pdf_tr = run_tool(
-            db, app, tool_name="propose_export_pdf_report",
-            args={"zone_id": zone_hint},
-            session_id=session_id, username=username,
-        )
-        traces.append(pdf_tr)
+        pdf_act = yield from _exec("propose_export_pdf_report", {"zone_id": zone_hint})
         if pdf_act.get("action_id"):
-            actions.append(pdf_act)
             parts.append(f"### 📄 已定位可导出的处方 PDF 审计报告\n{pdf_act['summary']}")
 
-    return "\n\n".join(parts) if parts else "已读取当前农田工作台上下文，请告诉我你需要查询的监测区、病害或拟执行的闭环操作。"
+    final_text = "\n\n".join(parts) if parts else "已读取当前农田工作台上下文，请告诉我你需要查询的监测区、病害或拟执行的闭环操作。"
+    yield from _finish(final_text)
+
+
+def iter_agent_turn(
+    db,
+    app,
+    *,
+    session_id: str,
+    username: str,
+    user_text: str,
+    history: list[dict[str, Any]],
+    ui_context: dict[str, Any] | None = None,
+    image_path: Path | None = None,
+    stream_tokens: bool = True,
+):
+    """Run one complete dual-engine Agent turn as an event generator (SSE-friendly, single-thread SQLite safe).
+
+    Yields (event_name, payload) tuples where event_name in:
+      'tool_start', 'tool_result', 'action_card', 'token', '_result'
+    """
+    t0 = time.perf_counter()
+    ui_ctx = dict(ui_context or {})
+    traces: list[dict[str, Any]] = []
+    actions: list[dict[str, Any]] = []
+    image_result: dict[str, Any] | None = None
+
+    if image_path is not None and image_path.is_file():
+        spec = TOOL_MAP["diagnose_uploaded_image"]
+        yield ("tool_start", {"tool": "diagnose_uploaded_image", "title": spec["title"], "access": spec["access"]})
+        img_out, img_tr = run_tool(
+            db, app,
+            tool_name="diagnose_uploaded_image",
+            args={"image_path": str(image_path), "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1"},
+            session_id=session_id,
+            username=username,
+        )
+        traces.append(img_tr)
+        image_result = img_out
+        yield ("tool_result", img_tr)
+
+    engine_mode = "deterministic_offline"
+    reply: str | None = None
+    for ev_name, payload in _iter_llm_react(
+        db, app,
+        session_id=session_id,
+        username=username,
+        user_text=user_text,
+        history=history,
+        ui_context=ui_ctx,
+        image_result=image_result,
+        traces=traces,
+        actions=actions,
+        stream_tokens=stream_tokens,
+    ):
+        if ev_name == "_reply":
+            reply = payload
+        else:
+            yield (ev_name, payload)
+
+    if reply is not None:
+        engine_mode = "llm_function_calling"
+    else:
+        for ev_name, payload in _iter_deterministic_react(
+            db, app,
+            session_id=session_id,
+            username=username,
+            user_text=user_text,
+            ui_context=ui_ctx,
+            image_result=image_result,
+            traces=traces,
+            actions=actions,
+            stream_tokens=stream_tokens,
+        ):
+            if ev_name == "_reply":
+                reply = payload or ""
+            else:
+                yield (ev_name, payload)
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    yield (
+        "_result",
+        {
+            "reply": reply or "",
+            "engine_mode": engine_mode,
+            "trace": traces,
+            "actions": actions,
+            "image_diagnosis": image_result,
+            "latency_ms": elapsed_ms,
+        },
+    )
 
 
 def run_agent_turn(
@@ -470,55 +557,24 @@ def run_agent_turn(
     image_path: Path | None = None,
 ) -> dict[str, Any]:
     """Run one complete dual-engine Agent turn (multimodal ONNX pre-diagnosis + LLM/Offline ReAct)."""
-    t0 = time.perf_counter()
-    ui_ctx = dict(ui_context or {})
-    traces: list[dict[str, Any]] = []
-    actions: list[dict[str, Any]] = []
-    image_result: dict[str, Any] | None = None
-
-    if image_path is not None and image_path.is_file():
-        img_out, img_tr = run_tool(
-            db, app,
-            tool_name="diagnose_uploaded_image",
-            args={"image_path": str(image_path), "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1"},
-            session_id=session_id,
-            username=username,
-        )
-        traces.append(img_tr)
-        image_result = img_out
-
-    engine_mode = "deterministic_offline"
-    reply = _run_llm_react(
+    result: dict[str, Any] | None = None
+    for ev_name, payload in iter_agent_turn(
         db, app,
         session_id=session_id,
         username=username,
         user_text=user_text,
         history=history,
-        ui_context=ui_ctx,
-        image_result=image_result,
-        traces=traces,
-        actions=actions,
-    )
-    if reply is not None:
-        engine_mode = "llm_function_calling"
-    else:
-        reply = _run_deterministic_react(
-            db, app,
-            session_id=session_id,
-            username=username,
-            user_text=user_text,
-            ui_context=ui_ctx,
-            image_result=image_result,
-            traces=traces,
-            actions=actions,
-        )
-
-    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
-    return {
-        "reply": reply,
-        "engine_mode": engine_mode,
-        "trace": traces,
-        "actions": actions,
-        "image_diagnosis": image_result,
-        "latency_ms": elapsed_ms,
+        ui_context=ui_context,
+        image_path=image_path,
+        stream_tokens=False,
+    ):
+        if ev_name == "_result":
+            result = payload
+    return result or {
+        "reply": "",
+        "engine_mode": "deterministic_offline",
+        "trace": [],
+        "actions": [],
+        "image_diagnosis": None,
+        "latency_ms": 0.0,
     }

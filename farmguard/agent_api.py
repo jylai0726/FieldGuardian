@@ -6,9 +6,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
 
-from flask import Blueprint, g, jsonify, request
+from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
-from .agent_engine import QUICK_PROMPTS, run_agent_turn
+from .agent_alerts import scan_proactive_alerts
+from .agent_engine import QUICK_PROMPTS, iter_agent_turn, run_agent_turn
 from .agent_tools import TOOL_SPECS, execute_confirmed_action
 from .audit import record_audit
 from .db import get_db
@@ -85,8 +86,10 @@ def setup_agent(app) -> None:
         pending_actions = db.execute(
             "SELECT COUNT(*) c FROM agent_pending_actions WHERE status='pending'"
         ).fetchone()["c"]
+        alerts_info = scan_proactive_alerts(db, app)
         return jsonify({
             "ready": True,
+            "sse_stream": True,
             "engine_mode": "llm_function_calling" if cfg["configured"] else "deterministic_offline",
             "llm": {
                 "configured": cfg["configured"],
@@ -100,7 +103,16 @@ def setup_agent(app) -> None:
             "quick_prompts": QUICK_PROMPTS,
             "session_count": session_count,
             "pending_actions": pending_actions,
+            "alerts_summary": {
+                "total": alerts_info["total"],
+                "critical_count": alerts_info["critical_count"],
+                "high_count": alerts_info["high_count"],
+            },
         })
+
+    @bp.get("/api/agent/alerts")
+    def agent_alerts():
+        return jsonify(scan_proactive_alerts(get_db(), app))
 
     @bp.get("/api/agent/sessions")
     def list_sessions():
@@ -163,12 +175,9 @@ def setup_agent(app) -> None:
             })
         return jsonify({"session": dict(sess), "messages": items})
 
-    @bp.post("/api/agent/chat")
-    def agent_chat():
-        db = get_db()
+    def _parse_chat_input():
         tmp_path: Path | None = None
         attachment_name: str | None = None
-
         if request.content_type and "multipart/form-data" in request.content_type:
             user_text = (request.form.get("message") or "").strip()
             session_id = (request.form.get("session_id") or "").strip() or None
@@ -178,13 +187,13 @@ def setup_agent(app) -> None:
                 attachment_name = Path(upload.filename).name[:120]
                 ext = Path(attachment_name).suffix.lower()
                 if ext not in (".jpg", ".jpeg", ".png", ".webp", ".bmp"):
-                    return jsonify({"error": "仅支持 JPG / PNG / WebP / BMP 农田影像文件"}), 400
+                    return None, (jsonify({"error": "仅支持 JPG / PNG / WebP / BMP 农田影像文件"}), 400)
                 tmp_dir = Path(app.config["UPLOAD_DIR"]) / ".agent_tmp"
                 tmp_dir.mkdir(parents=True, exist_ok=True)
                 tmp_path = tmp_dir / f"{uuid4().hex}{ext}"
                 raw = upload.stream.read(20 * 1024 * 1024)
                 if not raw:
-                    return jsonify({"error": "上传的图片内容为空"}), 400
+                    return None, (jsonify({"error": "上传的图片内容为空"}), 400)
                 tmp_path.write_bytes(raw)
                 if not user_text:
                     user_text = f"请帮我诊断这张叶片图片（{attachment_name}），给出病害判断、严重度分级与防治建议。"
@@ -195,9 +204,26 @@ def setup_agent(app) -> None:
             ui_context = data.get("context") if isinstance(data.get("context"), dict) else {}
 
         if not user_text:
-            return jsonify({"error": "请输入问题或拖入一张农田叶片图片"}), 400
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            return None, (jsonify({"error": "请输入问题或拖入一张农田叶片图片"}), 400)
         if len(user_text) > 2000:
-            return jsonify({"error": "单条消息请控制在 2000 字以内"}), 400
+            if tmp_path is not None:
+                tmp_path.unlink(missing_ok=True)
+            return None, (jsonify({"error": "单条消息请控制在 2000 字以内"}), 400)
+
+        return (user_text, session_id, ui_context, tmp_path, attachment_name), None
+
+    def _sse(event_name: str, data: dict) -> str:
+        return f"event: {event_name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+    @bp.post("/api/agent/chat")
+    def agent_chat():
+        db = get_db()
+        parsed, err_resp = _parse_chat_input()
+        if err_resp is not None:
+            return err_resp
+        user_text, session_id, ui_context, tmp_path, attachment_name = parsed
 
         sid = _ensure_session(db, session_id, g.user["username"], user_text[:36], ui_context)
         prior_rows = db.execute(
@@ -254,6 +280,107 @@ def setup_agent(app) -> None:
             "attachment_name": attachment_name,
             "latency_ms": turn["latency_ms"],
         })
+
+    @bp.post("/api/agent/chat/stream")
+    def agent_chat_stream():
+        """Server-Sent Events streaming endpoint for real-time tool trace, HITL cards & progressive tokens."""
+        db = get_db()
+        parsed, err_resp = _parse_chat_input()
+        if err_resp is not None:
+            return err_resp
+        user_text, session_id, ui_context, tmp_path, attachment_name = parsed
+        username = g.user["username"]
+
+        sid = _ensure_session(db, session_id, username, user_text[:36], ui_context)
+        prior_rows = db.execute(
+            "SELECT role, content FROM agent_messages WHERE session_id=? ORDER BY id ASC LIMIT 20", (sid,)
+        ).fetchall()
+        history = [{"role": r["role"], "content": r["content"]} for r in prior_rows]
+        db.execute(
+            """INSERT INTO agent_messages(session_id, role, content, engine_mode, attachment_name, created_at)
+               VALUES (?, 'user', ?, 'user', ?, ?)""",
+            (sid, user_text, attachment_name, _now_iso()),
+        )
+        db.commit()
+
+        @stream_with_context
+        def _generate():
+            turn: dict | None = None
+            try:
+                yield _sse("session", {"session_id": sid, "attachment_name": attachment_name})
+                for ev_name, payload in iter_agent_turn(
+                    db, app,
+                    session_id=sid,
+                    username=username,
+                    user_text=user_text,
+                    history=history,
+                    ui_context=ui_context,
+                    image_path=tmp_path,
+                    stream_tokens=True,
+                ):
+                    if ev_name == "_result":
+                        turn = payload
+                    else:
+                        yield _sse(ev_name, payload)
+
+                if turn is None:
+                    turn = {
+                        "reply": "",
+                        "engine_mode": "deterministic_offline",
+                        "trace": [],
+                        "actions": [],
+                        "image_diagnosis": None,
+                        "latency_ms": 0.0,
+                    }
+
+                action_ids = [a["action_id"] for a in turn["actions"] if a.get("action_id")]
+                cur = db.execute(
+                    """INSERT INTO agent_messages(
+                         session_id, role, content, engine_mode, trace_json, action_ids_json, latency_ms, created_at
+                       ) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)""",
+                    (
+                        sid,
+                        turn["reply"],
+                        turn["engine_mode"],
+                        json.dumps(turn["trace"], ensure_ascii=False),
+                        json.dumps(action_ids, ensure_ascii=False),
+                        turn["latency_ms"],
+                        _now_iso(),
+                    ),
+                )
+                db.execute("UPDATE agent_sessions SET updated_at=? WHERE id=?", (_now_iso(), sid))
+                db.commit()
+
+                yield _sse(
+                    "done",
+                    {
+                        "session_id": sid,
+                        "message_id": cur.lastrowid,
+                        "reply": turn["reply"],
+                        "engine_mode": turn["engine_mode"],
+                        "trace": turn["trace"],
+                        "actions": turn["actions"],
+                        "image_diagnosis": turn["image_diagnosis"],
+                        "attachment_name": attachment_name,
+                        "latency_ms": turn["latency_ms"],
+                    },
+                )
+            except Exception as exc:
+                db.rollback()
+                yield _sse("error", {"error": str(exc)})
+            finally:
+                if tmp_path is not None:
+                    tmp_path.unlink(missing_ok=True)
+
+        return Response(
+            _generate(),
+            mimetype="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache, no-transform",
+                "X-Accel-Buffering": "no",
+                "Connection": "keep-alive",
+            },
+        )
 
     @bp.post("/api/agent/actions/<aid>/confirm")
     def confirm_action(aid):

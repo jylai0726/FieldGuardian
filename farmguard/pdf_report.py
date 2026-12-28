@@ -111,7 +111,80 @@ def _esc(val) -> str:
     return str(val if val is not None else "-").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def generate_prescription_pdf(db, rx_id: int, upload_dir: Path) -> tuple[bytes, str]:
+def _build_agent_pdf_summary(db, rx: dict, explicit_summary: str | None = None) -> dict[str, object]:
+    """Build structured AI agronomy copilot summary & safety checklist for embedding in A4 PDF reports."""
+    zone_id = rx.get("zone_id")
+    zone_name = rx.get("zone_name") or zone_id or "-"
+    target = rx.get("primary_target") or "病虫害"
+    sev_lvl = int(rx.get("severity_level") or 0)
+    di_val = float(rx.get("disease_index") or 0.0)
+
+    bullets: list[str] = []
+    # Latest sensor weather / safety window check
+    reading = db.execute(
+        "SELECT air_temp_c, air_humidity_pct, wind_speed_ms, wind_gust_ms, rainfall_mm, recorded_at FROM sensor_readings WHERE zone_id=? ORDER BY id DESC LIMIT 1",
+        (zone_id,),
+    ).fetchone()
+    if reading:
+        wind = float(reading["wind_speed_ms"] or 0.0)
+        rain = float(reading["rainfall_mm"] or 0.0)
+        temp = float(reading["air_temp_c"] or 0.0)
+        if wind > 5.0 or rain > 0.15 or temp > 32.0:
+            bullets.append(
+                f"气象安全拦截提示：当前监测区实测风速 {wind:.1f} m/s、降雨 {rain:.1f} mm、气温 {temp:.1f}℃，存在超限风险，建议待低风无雨窗口再执行无人机喷洒。"
+            )
+        else:
+            bullets.append(
+                f"气象适飞校核：最新传感风速 {wind:.1f} m/s、降雨 {rain:.1f} mm、气温 {temp:.1f}℃，满足植保无人机低空雾化喷洒物理安全窗口。"
+            )
+
+    # Disease severity & MoA rotation guidance
+    if sev_lvl >= 3:
+        bullets.append(
+            f"病情处置优先级：{zone_name} 检出 {target}（{sev_lvl} 级 · DI {di_val:.1f}），属高风险扩散阶段，建议优先完成 {rx.get('pesticide_name') or '合规药剂'}（MoA {rx.get('moa_group') or '-'}）精准施药，并于 T+24h 与 T+7d 闭环复检。"
+        )
+    elif sev_lvl >= 1:
+        bullets.append(
+            f"病情精准控害：{zone_name} 当前 {target}（{sev_lvl} 级 · DI {di_val:.1f}），建议按处方稀释比 {rx.get('dilution_ratio') or '-'} 实施变量控害，并在下轮轮换不同 MoA 机理药剂延缓抗性。"
+        )
+    else:
+        bullets.append("当前地块处于 0 级健康或极低风险状态，禁止预防性盲目施药，保持常规巡检即可。")
+
+    # Pull latest AI Copilot session insight if present and no explicit override given
+    copilot_note = (explicit_summary or "").strip()
+    if not copilot_note:
+        try:
+            row_msg = db.execute(
+                """SELECT content, created_at FROM agent_messages
+                   WHERE role='assistant' AND (content LIKE ? OR content LIKE ?)
+                   ORDER BY id DESC LIMIT 1""",
+                (f"%{zone_name}%", f"%{target}%"),
+            ).fetchone()
+            if row_msg and row_msg["content"]:
+                cleaned = " ".join(
+                    ln.strip().lstrip("#-*0123456789. ").replace("**", "").replace("`", "")
+                    for ln in str(row_msg["content"]).splitlines()
+                    if ln.strip()
+                )
+                copilot_note = cleaned[:260] + ("…" if len(cleaned) > 260 else "")
+        except Exception:
+            copilot_note = ""
+
+    return {
+        "bullets": bullets,
+        "copilot_note": copilot_note,
+        "generated_at": datetime.now(TZ).strftime("%Y-%m-%d %H:%M"),
+    }
+
+
+def generate_prescription_pdf(
+    db,
+    rx_id: int,
+    upload_dir: Path,
+    *,
+    agent_summary: str | None = None,
+    include_agent_summary: bool = True,
+) -> tuple[bytes, str]:
     """Generate a standardized A4 PDF agronomic diagnosis & prescription work order."""
     row = db.execute(
         """SELECT pr.*,
@@ -284,7 +357,32 @@ def generate_prescription_pdf(db, rx_id: int, upload_dir: Path) -> tuple[bytes, 
     for idx, note in enumerate(notes[:6], start=1):
         story.append(Paragraph(f"  {idx}. {_esc(note)}", s_body))
 
-    # Section 5: Sign-off & 24h Verification QR Code
+    # Section 5: AI Agronomy Copilot Synthesis & Safety Review
+    if include_agent_summary:
+        agent_info = _build_agent_pdf_summary(db, rx, explicit_summary=agent_summary)
+        story.append(Spacer(1, 3 * mm))
+        story.append(Paragraph("五、AI 农艺副驾驶综合研判与复检建议", s_h2))
+        agent_lines = [
+            f"<b>研判引擎</b>：FieldGuardian 双引擎农艺副驾驶（确定性安全红线 + 抗性轮换校核 · {_esc(agent_info['generated_at'])}）"
+        ]
+        for b in agent_info["bullets"]:
+            agent_lines.append(f"• {_esc(b)}")
+        if agent_info["copilot_note"]:
+            agent_lines.append(f"<b>近期副驾驶会诊摘要</b>：{_esc(agent_info['copilot_note'])}")
+        agent_box = Table([[Paragraph("<br/>".join(agent_lines), s_body)]], colWidths=[178 * mm])
+        agent_box.setStyle(
+            TableStyle([
+                ("BOX", (0, 0), (-1, -1), 0.7, colors.HexColor("#10b981")),
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#ecfdf5")),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("TOPPADDING", (0, 0), (-1, -1), 6),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+            ])
+        )
+        story.append(agent_box)
+
+    # Section 6: Sign-off & 24h Verification QR Code
     story.append(Spacer(1, 5 * mm))
     qr_payload = json.dumps(
         {
@@ -340,11 +438,24 @@ def setup_pdf_reports(app) -> None:
     def prescription_report_pdf(rx_id: int):
         """Export a standardized A4 PDF agronomic diagnosis & prescription work order."""
         db = get_db()
+        include_agent = request.args.get("include_agent", "1").strip().lower() not in ("0", "false", "no")
+        custom_summary = (request.args.get("agent_summary") or "").strip()[:480] or None
         try:
-            pdf_bytes, filename = generate_prescription_pdf(db, rx_id, Path(current_app.config["UPLOAD_DIR"]))
+            pdf_bytes, filename = generate_prescription_pdf(
+                db,
+                rx_id,
+                Path(current_app.config["UPLOAD_DIR"]),
+                agent_summary=custom_summary,
+                include_agent_summary=include_agent,
+            )
         except KeyError:
             abort(404, description="处方单不存在")
-        record_audit("prescription.export_pdf", "prescription", rx_id, detail={"filename": filename})
+        record_audit(
+            "prescription.export_pdf",
+            "prescription",
+            rx_id,
+            detail={"filename": filename, "include_agent": include_agent},
+        )
         db.commit()
         disp = "attachment" if request.args.get("download") == "1" else "inline"
         return Response(

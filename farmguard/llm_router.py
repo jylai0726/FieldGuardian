@@ -198,6 +198,59 @@ def call_openai_tool_chat(
         return None
 
 
+def stream_openai_chat(
+    *,
+    messages: list[dict[str, Any]],
+    runtime_dir: str | Path | None = None,
+    timeout: float | None = None,
+    temperature: float | None = None,
+):
+    """Stream text deltas from an OpenAI-compatible /chat/completions endpoint (`stream: true`).
+
+    Yields non-empty string deltas. Returns silently if unconfigured or fails before yielding.
+    """
+    cfg = load_llm_config(runtime_dir, include_secret=True)
+    if not cfg["configured"]:
+        return
+    req_body: dict[str, Any] = {
+        "model": cfg["model"],
+        "temperature": cfg["temperature"] if temperature is None else temperature,
+        "messages": messages,
+        "stream": True,
+    }
+    data = json.dumps(req_body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        _chat_endpoint(cfg["base_url"]),
+        data=data,
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "text/event-stream",
+            "Authorization": f"Bearer {cfg['api_key']}",
+        },
+        method="POST",
+    )
+    eff_timeout = float(timeout or cfg["timeout_sec"])
+    try:
+        with urllib.request.urlopen(req, timeout=eff_timeout) as resp:
+            for raw_line in resp:
+                line = raw_line.decode("utf-8", errors="ignore").strip()
+                if not line or not line.startswith("data:"):
+                    continue
+                payload = line[5:].strip()
+                if payload == "[DONE]":
+                    break
+                try:
+                    chunk = json.loads(payload)
+                except ValueError:
+                    continue
+                delta = ((chunk.get("choices") or [{}])[0].get("delta") or {}).get("content")
+                if delta:
+                    yield str(delta)
+    except (urllib.error.URLError, TimeoutError, KeyError, ValueError, OSError) as exc:
+        logger.warning("OpenAI-compatible stream call failed (%s); falling back", exc)
+        return
+
+
 def test_llm_connection(runtime_dir: str | Path | None = None, override: dict[str, Any] | None = None) -> dict[str, Any]:
     """Quickly test LLM connectivity with a tiny ping prompt."""
     cfg = load_llm_config(runtime_dir, include_secret=True)

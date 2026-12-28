@@ -75,8 +75,12 @@ def check_rbac_access(role: str, method: str, path: str) -> tuple[bool, str | No
     if path in ("/api/auth/logout", "/api/auth/password", "/api/auth/me"):
         return True, None
 
-    # Agent chat & session management allowed for all roles (actual DB writes are strictly checked at HITL confirm time)
-    if path in ("/api/agent/chat", "/api/agent/sessions") or re.match(r"^/api/agent/actions/[^/]+/(?:confirm|reject)$", path):
+    # Agent chat, SSE stream, proactive alerts & session management allowed for all roles
+    # (actual DB writes are strictly checked at HITL confirm time)
+    if (
+        path in ("/api/agent/chat", "/api/agent/chat/stream", "/api/agent/sessions", "/api/agent/alerts")
+        or re.match(r"^/api/agent/actions/[^/]+/(?:confirm|reject)$", path)
+    ):
         return True, None
 
     # Read-level restrictions for sensitive governance routes
