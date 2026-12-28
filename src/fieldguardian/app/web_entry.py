@@ -93,7 +93,7 @@ def run_web_server(
             phone_server = ManagedWSGIServer(
                 PhoneGateway(app), "0.0.0.0", p_port, threads=8, name="fg-phone-waitress"
             )
-            phone_server.start_in_thread()
+            phone_server.start()
             logger.info("局域网手机扫码补拍网关已同步监听端口 %d", p_port)
         else:
             logger.warning("手机网关端口 %d 已被占用，跳过重复启动", p_port)
