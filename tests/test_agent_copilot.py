@@ -1,36 +1,42 @@
 """Phase A Tests: Dual-Engine Agronomy Agent, HITL Safety Guardrails, Multimodal Diagnosis & Linear Dual-Theme."""
+
 from __future__ import annotations
 
 import io
-import json
 import re
 from unittest.mock import patch
 
 from PIL import Image
 
-from farmguard.db import get_db
-from farmguard.web import create_app
+from fieldguardian.app.db import get_db
+from fieldguardian.app.web import create_app
 
 
 def _make_app(tmp_path, autoload=False):
-    return create_app({
-        "TESTING": True,
-        "DATABASE": str(tmp_path / "agent.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "REGISTRY_DIR": str(tmp_path / "registry"),
-        "BACKUP_DIR": str(tmp_path / "backups"),
-        "RUNTIME_DIR": str(tmp_path / "runtime"),
-        "MODEL_AUTOLOAD": autoload,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    return create_app(
+        {
+            "TESTING": True,
+            "DATABASE": str(tmp_path / "agent.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "REGISTRY_DIR": str(tmp_path / "registry"),
+            "BACKUP_DIR": str(tmp_path / "backups"),
+            "RUNTIME_DIR": str(tmp_path / "runtime"),
+            "MODEL_AUTOLOAD": autoload,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
 
 
 def _login(c, username="404", password="123456"):
-    tok = re.search(r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)).group(1)
+    tok = re.search(
+        r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)
+    ).group(1)
     r = c.post("/login", data={"username": username, "password": password, "csrf_token": tok})
     assert r.status_code == 303
-    csrf = re.search(r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)).group(1)
+    csrf = re.search(
+        r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)
+    ).group(1)
     return {"X-CSRF-Token": csrf}
 
 
@@ -69,7 +75,14 @@ def test_agent_status_and_dual_theme_html_assets(tmp_path):
     _login(c)
 
     html = c.get("/").get_data(as_text=True)
-    for asset in ("linear-theme.css", "agent.css", "theme-toggle.js", "agent.js", 'id="agent-toggle"', 'id="theme-toggle"'):
+    for asset in (
+        "linear-theme.css",
+        "agent.css",
+        "theme-toggle.js",
+        "agent.js",
+        'id="agent-toggle"',
+        'id="theme-toggle"',
+    ):
         assert asset in html
 
     resp = c.get("/")
@@ -108,7 +121,9 @@ def test_agent_multistep_offline_react_and_hitl_approval_flow(tmp_path):
     res = c.post(
         "/api/agent/chat",
         headers=hdr,
-        json={"message": "帮我查一下 1 号小麦田今天适不适合飞防打药，如果存在病害就起草配药处方并安排 7 天后复检。"},
+        json={
+            "message": "帮我查一下 1 号小麦田今天适不适合飞防打药，如果存在病害就起草配药处方并安排 7 天后复检。"
+        },
     )
     assert res.status_code == 200
     data = res.get_json()
@@ -136,7 +151,12 @@ def test_agent_multistep_offline_react_and_hitl_approval_flow(tmp_path):
     assert conf_data["result"]["prescription_id"] >= 1
 
     # Re-confirming must fail with 400
-    assert c.post(f"/api/agent/actions/{rx_act['action_id']}/confirm", headers=hdr, json={}).status_code == 400
+    assert (
+        c.post(
+            f"/api/agent/actions/{rx_act['action_id']}/confirm", headers=hdr, json={}
+        ).status_code
+        == 400
+    )
 
     # Reject followup HITL card
     rej = c.post(f"/api/agent/actions/{fu_act['action_id']}/reject", headers=hdr, json={})
@@ -200,16 +220,26 @@ def test_agent_rbac_viewer_can_read_chat_but_cannot_confirm_writes_or_edit_llm(t
     admin_hdr = _login(c, "404", "123456")
 
     # Create viewer user
-    assert c.post(
-        "/api/users",
-        headers=admin_hdr,
-        json={"username": "guest_v", "password": "Password123!", "role": "viewer", "display_name": "访客"},
-    ).status_code == 201
+    assert (
+        c.post(
+            "/api/users",
+            headers=admin_hdr,
+            json={
+                "username": "guest_v",
+                "password": "Password123!",
+                "role": "viewer",
+                "display_name": "访客",
+            },
+        ).status_code
+        == 201
+    )
     c.post("/api/auth/logout", headers=admin_hdr)
 
     v_hdr = _login(c, "guest_v", "Password123!")
     # Viewer CAN ask read-only questions & get proposals
-    r = c.post("/api/agent/chat", headers=v_hdr, json={"message": "汇总监测区态势并安排 1 号田 7 天后复检"})
+    r = c.post(
+        "/api/agent/chat", headers=v_hdr, json={"message": "汇总监测区态势并安排 1 号田 7 天后复检"}
+    )
     assert r.status_code == 200
     acts = r.get_json()["actions"]
     assert len(acts) == 1
@@ -219,7 +249,9 @@ def test_agent_rbac_viewer_can_read_chat_but_cannot_confirm_writes_or_edit_llm(t
     assert conf.status_code == 403
 
     # Viewer CANNOT update LLM config
-    cfg_r = c.put("/api/agent/llm-config", headers=v_hdr, json={"base_url": "http://127.0.0.1:11434/v1"})
+    cfg_r = c.put(
+        "/api/agent/llm-config", headers=v_hdr, json={"base_url": "http://127.0.0.1:11434/v1"}
+    )
     assert cfg_r.status_code == 403
 
 
@@ -236,7 +268,12 @@ def test_agent_llm_config_persistence_and_mocked_function_calling(tmp_path):
     saved = c.put(
         "/api/agent/llm-config",
         headers=hdr,
-        json={"enabled": True, "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat", "api_key": "sk-test-1234567890"},
+        json={
+            "enabled": True,
+            "base_url": "https://api.deepseek.com/v1",
+            "model": "deepseek-chat",
+            "api_key": "sk-test-1234567890",
+        },
     )
     assert saved.status_code == 200
     cfg = saved.get_json()
@@ -249,7 +286,11 @@ def test_agent_llm_config_persistence_and_mocked_function_calling(tmp_path):
         {
             "content": "",
             "tool_calls": [
-                {"id": "call_1", "type": "function", "function": {"name": "get_cockpit_overview", "arguments": "{}"}}
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "get_cockpit_overview", "arguments": "{}"},
+                }
             ],
             "model": "deepseek-chat",
         },
@@ -259,7 +300,7 @@ def test_agent_llm_config_persistence_and_mocked_function_calling(tmp_path):
             "model": "deepseek-chat",
         },
     ]
-    with patch("farmguard.agent_engine.call_openai_tool_chat", side_effect=responses):
+    with patch("fieldguardian.app.agent_engine.call_openai_tool_chat", side_effect=responses):
         chat_r = c.post("/api/agent/chat", headers=hdr, json={"message": "巡检一下今天所有田块"})
     assert chat_r.status_code == 200
     body = chat_r.get_json()
@@ -287,11 +328,16 @@ def test_agent_multimodal_photo_upload_diagnosis(tmp_path):
         "ood_flag": False,
         "needs_review": False,
     }
-    with patch("farmguard.agent_tools.predict_with_registered_model", return_value=fake_pred):
+    with patch(
+        "fieldguardian.app.agent_tools.predict_with_registered_model", return_value=fake_pred
+    ):
         resp = c.post(
             "/api/agent/chat",
             headers=hdr,
-            data={"message": "帮我看看这张麦叶是什么病", "file": (io.BytesIO(_leaf_png()), "wheat_leaf.png")},
+            data={
+                "message": "帮我看看这张麦叶是什么病",
+                "file": (io.BytesIO(_leaf_png()), "wheat_leaf.png"),
+            },
             content_type="multipart/form-data",
         )
     assert resp.status_code == 200

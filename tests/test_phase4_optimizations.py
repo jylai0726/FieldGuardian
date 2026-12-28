@@ -1,8 +1,8 @@
 """Phase 4 Optimization Tests: ONNX Runtime, Calibration, OOD, Active Learning, Camera MP4/Smoothing, Desktop UX & Flight v3."""
+
 from __future__ import annotations
 
 import io
-import json
 import os
 import re
 import time
@@ -12,20 +12,22 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from farmguard.camera_service import PredictionSmoother
-from farmguard.desktop_config import load_desktop_settings, save_desktop_settings
-from farmguard.desktop_runtime import DesktopBridge, DesktopServerManager, detect_webview2_runtime
-from farmguard.desktop_tray import DesktopTrayController
-from farmguard.flight_ml import load_flight_model, load_flight_report
-from farmguard.onnx_engine import (
+from fieldguardian.app.camera_service import PredictionSmoother
+from fieldguardian.app.desktop_config import load_desktop_settings, save_desktop_settings
+from fieldguardian.app.desktop_runtime import (
+    detect_webview2_runtime,
+)
+from fieldguardian.app.desktop_tray import DesktopTrayController
+from fieldguardian.app.flight_ml import load_flight_model, load_flight_report
+from fieldguardian.app.onnx_engine import (
     apply_temperature_scaling,
     coerce_rgb_pil,
     compute_ood_metrics,
     onnx_runtime_available,
 )
-from farmguard.severity import analyze_lesions_from_image
-from farmguard.web import create_app
-from farmguard.yolo_adapter import YoloCropAdapter
+from fieldguardian.app.severity import analyze_lesions_from_image
+from fieldguardian.app.web import create_app
+from fieldguardian.app.yolo_adapter import YoloCropAdapter
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -73,7 +75,10 @@ def test_in_memory_ndarray_coercion_and_lesion_severity():
 
 
 def test_onnx_runtime_inference_and_warmup():
-    if not onnx_runtime_available() or not (ROOT / "models" / "onnx" / "manifest.onnx.json").is_file():
+    if (
+        not onnx_runtime_available()
+        or not (ROOT / "models" / "onnx" / "manifest.onnx.json").is_file()
+    ):
         return
     prev = os.environ.get("FARMGUARD_INFER_BACKEND")
     try:
@@ -105,13 +110,23 @@ def test_onnx_runtime_inference_and_warmup():
 
 def test_prediction_smoother_prevents_single_frame_flicker():
     smoother = PredictionSmoother(window_size=5)
-    base = {"primary_label": "条锈病", "severity_level": 3, "lesion_area_ratio": 0.25, "disease_confidence": 0.90}
+    base = {
+        "primary_label": "条锈病",
+        "severity_level": 3,
+        "lesion_area_ratio": 0.25,
+        "disease_confidence": 0.90,
+    }
     r1 = smoother.update(base)
     assert r1["primary_label"] == "条锈病"
     smoother.update(base)
     smoother.update(base)
     # Single noisy frame should not flip the stabilized label
-    flicker = {"primary_label": "健康", "severity_level": 0, "lesion_area_ratio": 0.0, "disease_confidence": 0.52}
+    flicker = {
+        "primary_label": "健康",
+        "severity_level": 0,
+        "lesion_area_ratio": 0.0,
+        "disease_confidence": 0.52,
+    }
     r4 = smoother.update(flicker)
     assert r4["smoothed"] is True
     assert r4["primary_label"] == "条锈病"
@@ -120,14 +135,16 @@ def test_prediction_smoother_prevents_single_frame_flicker():
 
 
 def test_active_learning_stats_export_and_rbac(tmp_path):
-    app = create_app({
-        "DATABASE": str(tmp_path / "al.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    app = create_app(
+        {
+            "DATABASE": str(tmp_path / "al.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
     c = app.test_client()
     hdrs = _login(c)
 
@@ -137,7 +154,9 @@ def test_active_learning_stats_export_and_rbac(tmp_path):
     assert "onnx_runtime_installed" in rt.get_json()
 
     # Upload a photo, insert a mock review correction, and export active learning zip
-    t = c.post("/api/tasks", json={"name": "AL任务", "crop": "wheat", "is_demo": False}, headers=hdrs).get_json()
+    t = c.post(
+        "/api/tasks", json={"name": "AL任务", "crop": "wheat", "is_demo": False}, headers=hdrs
+    ).get_json()
     buf = io.BytesIO()
     Image.new("RGB", (200, 200), (60, 140, 50)).save(buf, format="JPEG")
     buf.seek(0)
@@ -150,13 +169,17 @@ def test_active_learning_stats_export_and_rbac(tmp_path):
     assert up.status_code == 201
     photo_id = up.get_json()["id"]
 
-    rev = c.post(f"/api/photos/{photo_id}/reviews", json={
-        "action": "corrected",
-        "crop": "wheat",
-        "label": "条锈病",
-        "reviewer": "李农艺师",
-        "note": "人工复核确认为条锈病",
-    }, headers=hdrs)
+    rev = c.post(
+        f"/api/photos/{photo_id}/reviews",
+        json={
+            "action": "corrected",
+            "crop": "wheat",
+            "label": "条锈病",
+            "reviewer": "李农艺师",
+            "note": "人工复核确认为条锈病",
+        },
+        headers=hdrs,
+    )
     assert rev.status_code == 201
 
     st = c.get("/api/ml/active-learning/stats").get_json()
@@ -177,7 +200,11 @@ def test_active_learning_stats_export_and_rbac(tmp_path):
         assert any(n.startswith("train/wheat/") for n in names)
 
     # Operator should be blocked from exporting active learning dataset
-    c.post("/api/users", json={"username": "op_al", "password": "password123", "role": "operator"}, headers=hdrs)
+    c.post(
+        "/api/users",
+        json={"username": "op_al", "password": "password123", "role": "operator"},
+        headers=hdrs,
+    )
     c.post("/api/auth/logout", headers=hdrs)
     op_hdrs = _login(c, "op_al", "password123")
     blocked = c.post("/api/ml/active-learning/export", json={}, headers=op_hdrs)
@@ -185,23 +212,29 @@ def test_active_learning_stats_export_and_rbac(tmp_path):
 
 
 def test_camera_mp4_recording_and_auto_capture_options(tmp_path):
-    app = create_app({
-        "DATABASE": str(tmp_path / "cam.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    app = create_app(
+        {
+            "DATABASE": str(tmp_path / "cam.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
     c = app.test_client()
     hdrs = _login(c)
 
-    st = c.post("/api/camera/start", json={
-        "source": "demo:samples",
-        "zone_id": "zone_1",
-        "infer_enabled": False,
-        "auto_capture_severity": 3,
-    }, headers=hdrs)
+    st = c.post(
+        "/api/camera/start",
+        json={
+            "source": "demo:samples",
+            "zone_id": "zone_1",
+            "infer_enabled": False,
+            "auto_capture_severity": 3,
+        },
+        headers=hdrs,
+    )
     assert st.status_code == 200
     assert st.get_json()["auto_capture_severity"] == 3
     time.sleep(0.35)
@@ -227,13 +260,16 @@ def test_camera_mp4_recording_and_auto_capture_options(tmp_path):
 
 
 def test_desktop_geometry_settings_and_webview2_detection(tmp_path):
-    saved = save_desktop_settings(tmp_path, {
-        "window_width": 1600,
-        "window_height": 960,
-        "window_x": 80,
-        "window_y": 40,
-        "notify_on_alerts": False,
-    })
+    saved = save_desktop_settings(
+        tmp_path,
+        {
+            "window_width": 1600,
+            "window_height": 960,
+            "window_x": 80,
+            "window_y": 40,
+            "notify_on_alerts": False,
+        },
+    )
     assert saved["window_width"] == 1600
     assert saved["notify_on_alerts"] is False
     loaded = load_desktop_settings(tmp_path)
@@ -260,7 +296,12 @@ def test_upgraded_flight_ml_v3_artifact():
     assert art["version"] == "flight-hgb-mlp-v3.0"
     assert rep["test_accuracy"] >= 0.92
     assert rep["test_macro_f1"] >= 0.88
-    probs = art["model"].predict_proba(np.array([[22, 55, 2.0, 3.0, 45000, 35, 20, 0.0, 2.2, 3.2, 0.0, 18000, 1.0, 0.0]], dtype=np.float32))[0]
+    probs = art["model"].predict_proba(
+        np.array(
+            [[22, 55, 2.0, 3.0, 45000, 35, 20, 0.0, 2.2, 3.2, 0.0, 18000, 1.0, 0.0]],
+            dtype=np.float32,
+        )
+    )[0]
     assert len(probs) == 4 and np.isclose(np.sum(probs), 1.0, atol=1e-4)
 
 
@@ -268,16 +309,18 @@ def test_wheat_lesion_det_onnx_plugin(tmp_path):
     plugin_onnx = ROOT / "models" / "registry" / "wheat_lesion_det_v1" / "wheat_lesion_det_v1.onnx"
     if not plugin_onnx.is_file() or not onnx_runtime_available():
         return
-    from farmguard.db import get_db
-    from farmguard.registry import predict_with_registered_model
+    from fieldguardian.app.db import get_db
+    from fieldguardian.app.registry import predict_with_registered_model
 
-    app = create_app({
-        "DATABASE": str(tmp_path / "det.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    app = create_app(
+        {
+            "DATABASE": str(tmp_path / "det.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
     with app.app_context():
         db = get_db()
         demo_img = next((ROOT / "training" / "demo" / "wheat").rglob("*.jpg"))
@@ -286,4 +329,3 @@ def test_wheat_lesion_det_onnx_plugin(tmp_path):
         assert res["inference_backend"] == "onnx_runtime"
         assert res["severity_method"] == "yolo_detect_onnx"
         assert 0 <= res["severity_level"] <= 4
-

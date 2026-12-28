@@ -23,7 +23,8 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
   <img src="https://img.shields.io/badge/AI%20Agent-12%20Tools%20%C2%B7%2025%2F25%20Eval-10B981?style=flat-square" alt="AI Agent 12 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-132%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="132 Tests Passed" />
+  <img src="https://img.shields.io/badge/Pytest-151%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="151 Tests Passed" />
+  <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
   <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
 </p>
 
@@ -41,9 +42,9 @@
 
 ---
 
-> **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端单仓统一架构）。
+> **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端 + 统一 `fg` 命令行平台）。
 >
-> 最新 **v4.3** 版本在 **Linear 双主题 UI + 电子农田矢量热力图 + 16:9 指挥大屏 + 复检拉帘滑块** 的基础上，全面升级 **AI 农艺副驾驶（SSE 真流式推理 + 12 确定性工具 + HITL 安全审批 + PDF 嵌入 AI 研判摘要 + `Ctrl+K` 全局命令面板 + 语音问诊 + 主动巡检预警 Agent + 标准 MCP Server 桥接）**，并继续保持 **~139.6 MB 免 Python/PyTorch 纯 ONNX 桌面安装包**。
+> 最新 **v4.4.0** 在完整保留 **Linear 双主题 UI + 电子农田热力图 + 16:9 指挥大屏 + 复检拉帘滑块 + 双引擎 SSE AI 农艺副驾驶（12 工具 + 主动预警 + MCP）** 全部业务能力的基础上，全面按 **ODPlatform 工程规范**完成三层包架构重构（`src/fieldguardian/{common,reset,data,app,cli}` + `uv`/`pyproject.toml`/`uv.lock` + 统一 `fg` CLI + 安全回收区 `reset`/`trash` + VOC/YOLO/COCO/LabelMe 统一转换引擎 + 自动化架构适应度测试）。
 
 ---
 
@@ -67,7 +68,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>🤖 双引擎 AI 农艺副驾驶（SSE 流式 · 12 工具 · 主动预警 · MCP）</h3>
-      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>、拖图 ONNX 诊病、浏览器原生中文语音问诊、<strong>主动巡检预警扫描</strong>（气象红线/重度病害/摄像头/逾期复检）、<strong>PDF 嵌入 AI 研判摘要</strong>，并提供零依赖 <code>scripts/fieldguardian_mcp.py</code> 标准 MCP Server 桥接；所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
+      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>、拖图 ONNX 诊病、浏览器原生中文语音问诊、<strong>主动巡检预警扫描</strong>（气象红线/重度病害/摄像头/逾期复检）、<strong>PDF 嵌入 AI 研判摘要</strong>，并提供零依赖 <code>uv run fg agent mcp</code> 标准 MCP Server 桥接；所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
     </td>
     <td width="50%" valign="top">
       <h3>🗺️ Linear 双主题 · 电子农田热力图 · 16:9 指挥大屏</h3>
@@ -225,67 +226,78 @@ flowchart LR
 
 ## 🚀 源码开发与打包构建
 
-### 1. 环境准备与本地启动
+### 1. 环境准备与统一 `fg` 命令行（`uv` 工作流）
 
-> 推荐 **Windows 10 / 11（64 位）+ Python 3.12**。若仅运行纯 ONNX 桌面/Web 推理与 AI 副驾驶，无需安装 PyTorch（安装 `requirements-desktop.txt` 即可）；如需重训模型再安装 `requirements-ml.txt`。
+> 推荐 **Windows 10 / 11（64 位）+ [uv](https://docs.astral.sh/uv/) + Python 3.12**。默认 `uv sync` 安装纯 ONNX 桌面/Web/数据转换运行时，无需 PyTorch；如需重训模型再安装 `--extra train`。
 
 ```powershell
-# 1. 克隆仓库并创建虚拟环境
+# 1. 克隆仓库并通过 uv 同步锁定环境
 git clone https://github.com/jylai0726/FieldGuardian.git
 cd FieldGuardian
-py -3.12 -m venv .venv
+uv sync
 
-# 2. 安装轻量运行时依赖（含 ONNX Runtime + PyWebView + Flask + Waitress）
-.\.venv\Scripts\python.exe -m pip install -r requirements-desktop.txt
+# 2. 初始化/补齐工作区并执行环境与权重一键体检（记录入 runs/_workspace/）
+uv run fg init
+uv run fg check
 
-# 3. 执行启动前环境与权重自检（22 项校验）
-.\.venv\Scripts\python.exe desktop_app.py --check
-
-# 4. 启动原生桌面应用（或运行 python app.py 启动纯 Web 模式）
-.\.venv\Scripts\python.exe desktop_app.py
+# 3. 启动原生桌面应用，或启动 Web / 手机扫码网关
+uv run fg desktop
+uv run fg serve
+uv run fg serve --phone-gateway
 ```
 
 - 默认演示账号：`404` / 密码：`123456`
-- 快捷操作：**`Ctrl+J`** 打开 AI 农艺副驾驶 · **`Alt+P`** 进入 16:9 汇报指挥大屏 · 顶部日/月图标一键切换深/浅双主题
+- 快捷操作：**`Ctrl+J`** 打开 AI 农艺副驾驶 · **`Ctrl+K`** 全局命令面板 · **`Alt+P`** 进入 16:9 汇报指挥大屏 · 顶部日/月图标一键切换深/浅双主题
 
-### 2. 测试验证、Agent 评测与一键打包
+### 2. 数据集转换、安全清理、质量闸门与打包构建
 
 ```powershell
-# 运行 122 项全量自动化测试
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest -q
+# 多格式数据集配置初稿生成与 VOC / YOLO / COCO / LabelMe 统一转换
+uv run fg data new wheat_lesion --format yolo
+uv run fg data convert wheat_lesion --to coco
 
-# 运行 25 题农田 Agent 评测基准（自动生成 docs/benchmarks/agent_benchmark_report.*）
-.\.venv\Scripts\python.exe scripts/eval_agent_benchmark.py
+# 运行记录追踪 & 安全清理（默认 dry-run；--yes 移入 .fg/trash/ 可随时恢复）
+uv run fg runs list
+uv run fg reset --all
+uv run fg trash list
+
+# AI 副驾驶 MCP 服务、主动巡检预警与 25 题评测基准
+uv run fg agent alerts
+uv run fg agent eval
+uv run fg agent mcp
+
+# 完整 ODPlatform 质量闸门（格式化 + 11 项严格 ruff 规则 + 151 项测试含架构适应度测试）
+uv run ruff format --check
+uv run ruff check
+uv run pytest
 
 # 一键构建纯 ONNX 轻量绿色包 + Windows Inno Setup 安装包（输出至 dist/）
 powershell -ExecutionPolicy Bypass -File scripts/build_desktop_lite.ps1 -CompileInstaller
 ```
 
 <details>
-<summary><strong>📂 展开查看仓库目录结构</strong></summary>
+<summary><strong>📂 展开查看仓库目录结构（ODPlatform 三层包布局）</strong></summary>
 
 ```text
 FieldGuardian/
-├── desktop_app.py                  # 原生 Windows 桌面端入口（PyWebView + 托盘 + 单实例 + 几何持久化）
-├── app.py                          # Flask Web 应用与 Waitress 服务入口
-├── phone_gateway.py                # 手机扫码上传网关入口
-├── farmguard/                      # 核心后端包
-│   ├── agent_engine.py             # 双引擎农田 Agent（OpenAI Function Calling + 离线确定性 ReAct）
-│   ├── agent_tools.py              # 12 个分级领域工具（8 只读 + 4 HITL 人工审批写工具）与安全红线
-│   ├── agent_api.py                # Agent REST API（会话、多模态传图、HITL 审批、LLM 配置）
-│   ├── llm_router.py               # 持久化多模型配置（Ollama / DeepSeek / 通义千问 / OpenAI）
-│   ├── onnx_engine.py              # 纯 ONNX Runtime CPU 推理、温度缩放与 OOD 熵拒识引擎
-│   ├── flight_ml.py                # HGB + MLP v3.0 无人机适飞集成模型与硬阈值决策
-│   ├── camera_service.py           # 零拷贝内存直推摄像头、RTSP 断线退避重连、MP4 录像与抓拍
-│   ├── desktop_runtime.py          # 冻结模式可写目录策略、首次启动种子数据释放与 22 项预检
-│   └── closed_loop.py / db.py      # 分级配药处方、7/14 天复检闭环、RBAC 与 SQLite WAL 迁移
-├── static/                         # Linear 双主题、AI 副驾驶抽屉、GIS 热力图、16:9 指挥大屏、Before/After 滑块、Three.js 3D
-├── scripts/                        # ONNX 打包（build_desktop_lite.ps1）、25 题 Agent 评测、训练与压测脚本
+├── pyproject.toml                  # PEP 621 项目声明、uv 依赖与严格 ruff/pytest 配置
+├── uv.lock                         # 全平台精确依赖锁文件
+├── fg-workspace.yaml               # 工作区根目录标记文件（支持 FG_HOME 覆盖）
+├── AGENTS.md                       # 开发规范与自动化检查约束
+├── configs/datasets/               # 人写的数据集配置（进 git，程序只读）
+├── src/fieldguardian/
+│   ├── __init__.py / __main__.py   # 版本号与 python -m fieldguardian 入口
+│   ├── common/                     # 基础层：errors / naming / fileio / paths / logs / run / runs / perf / registry
+│   ├── reset/                      # 安全清理与回收区：plan / trash / clean / restore / empty / history
+│   ├── data/                       # 数据统一表示（core/）+ VOC/YOLO/COCO/LabelMe 转换器（convert/）
+│   ├── app/                        # 全闭环农田卫士业务：Web / Desktop / ONNX / Flight ML / Agent / MCP / frame_source
+│   └── cli/                        # 唯一 Click 命令行入口 fg（按需加载 9 组子命令）
+├── static/ & templates/            # Linear 双主题、AI 副驾驶、GIS 热力图、16:9 指挥大屏、Three.js 3D
+├── scripts/                        # ONNX 打包（build_desktop_lite.ps1）、启动辅助与训练评测脚本
 ├── installer/FieldGuardian.iss     # Inno Setup 6 Windows 安装程序脚本
-├── tests/                          # 122 项单元、Agent 安全红线、Stage B 与集成回归测试
-├── docs/                           # 架构 ER 图、评测基准报告、复现指南与新版 2K 实机截图
-└── .github/                        # Enterprise CI 工作流与 Issue/PR 规范模板
+├── tests/                          # 架构适应度测试 + ODP 基础/清理/数据/CLI 单测 + 132 项原有业务回归（共 151 项）
+├── docs/                           # 工程架构 docs/architecture.md、docs/adr/、评测基准与 2K 实机截图
+└── .github/                        # uv + ruff + pytest CI 质量门禁与 Issue/PR 规范模板
 ```
 
 </details>
@@ -296,6 +308,8 @@ FieldGuardian/
 
 | 文档 | 内容摘要 |
 | :--- | :--- |
+| [docs/architecture.md](docs/architecture.md) / [docs/adr/README.md](docs/adr/README.md) | ODPlatform 三层工程架构、工作区区域表与 15 项架构决策记录（ADR） |
+| [AGENTS.md](AGENTS.md) | 仓库开发规范、`uv` 依赖治理、依赖方向与质量闸门清单 |
 | [docs/benchmarks/agent_benchmark_report.md](docs/benchmarks/agent_benchmark_report.md) | 25 题农田领域智能体评测报告（100% 工具命中、100% 安全拦截、延迟分位数） |
 | [docs/thesis/architecture-and-er.md](docs/thesis/architecture-and-er.md) | 系统分层架构、闭环时序与数据库 E-R 模型设计 |
 | [docs/thesis/evaluation-and-benchmarks.md](docs/thesis/evaluation-and-benchmarks.md) | 视觉分类、温度校准、OOD 拒识、适飞消融与高并发压测完整论文级数据 |

@@ -1,4 +1,5 @@
 """Unit & integration tests for Scheme A Desktop Runtime (pywebview + frame_source)."""
+
 from __future__ import annotations
 
 import socket
@@ -6,7 +7,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-from farmguard.desktop_runtime import (
+from fieldguardian.app.desktop_runtime import (
     DesktopBridge,
     DesktopServerManager,
     find_free_port,
@@ -90,20 +91,28 @@ def test_desktop_server_lifecycle_releases_camera_and_ports(tmp_path):
 
 def test_workflow_new_and_legacy_compare_routes(tmp_path):
     import re
-    from farmguard.web import create_app
 
-    app = create_app({
-        "DATABASE": str(tmp_path / "wf.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    from fieldguardian.app.web import create_app
+
+    app = create_app(
+        {
+            "DATABASE": str(tmp_path / "wf.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
     c = app.test_client()
     login_html = c.get("/login").get_data(as_text=True)
     tok = re.search(r'name="csrf_token" value="([^"]+)"', login_html).group(1)
-    assert c.post("/login", data={"username": "404", "password": "123456", "csrf_token": tok}).status_code == 303
+    assert (
+        c.post(
+            "/login", data={"username": "404", "password": "123456", "csrf_token": tok}
+        ).status_code
+        == 303
+    )
 
     r_new = c.get("/workflow-scene")
     assert r_new.status_code == 200
@@ -119,4 +128,3 @@ def test_workflow_new_and_legacy_compare_routes(tmp_path):
     assert 'href="/workflow-scene"' in old_html
     assert "切换新版" in old_html
     assert "/static/legacy-scene.js" in old_html
-

@@ -2,6 +2,16 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.4.0] - 2026-12-28
+
+### Changed & Added (ODPlatform 工程架构全面升级 · 方案 A)
+- **`src/fieldguardian/` 三层单向包布局与 `uv` 现代工具链**：建立 `pyproject.toml` + `uv.lock` + `.python-version`（Python 3.12）+ `.editorconfig` + `.gitattributes` + `fg-workspace.yaml`，移除全部旧 `requirements*.txt` 与顶层零散入口脚本（`app.py` / `desktop_app.py` / `phone_gateway.py` / `farmguard/`）。
+- **基础层 `fieldguardian.common`（9 模块）**：统一落地错误与退出码契约（`FgError`）、跨平台安全命名与运行编号、原子落盘与严格 YAML 1.2（`fileio.py`）、工作区唯一定位与受保护资产防线（`paths.py`）、分级彩色日志（`logs.py`）、`start_run()` 运行目录与无索引查询（`run.py` / `runs.py`）、统一计时基准（`perf.py`）和通用装饰器注册表（`registry.py`）。
+- **安全清理与回收区 `fieldguardian.reset`**：实现 `fg reset`（默认 dry-run，`--yes` 清单先行移入 `.fg/trash/`，异常/Ctrl+C 自动回滚）与 `fg trash list|restore|empty`（非覆盖合并恢复、先加 `.deleting` 再删除、`.fg/history.jsonl` 操作审计），并保护 `models`/`templates`/`static`/`data/farmguard.sqlite3`/`data/uploads`。
+- **数据核心与多格式转换 `fieldguardian.data`**：落地不可变绝对像素统一表示（含 EXIF 显示方向自动对齐）与任务推断，并通过注册表插件化支持 **VOC / YOLO / LabelMe / COCO** 读取与 **VOC / YOLO / COCO** 写出及零漂移往返转换，新增 `configs/datasets/wheat_lesion.yaml`。
+- **全业务迁入 `fieldguardian.app` 与统一 `fg` CLI**：将原 `farmguard/` 61 个业务模块及 Web/桌面/手机网关/MCP/评测基准全部迁移至绝对导入架构，收敛到单一 Click 入口 `fg`（`init` / `runs` / `reset` / `trash` / `data` / `serve` / `desktop` / `agent` / `check`），同步修复 Flask 3.1 SSE 流式上下文数据库复用问题。
+- **架构适应度测试与文档体系**：新增 [tests/test_architecture.py](tests/test_architecture.py) 自动守护三层依赖方向与 `.gitignore` 规则，新增 [AGENTS.md](AGENTS.md)、[docs/architecture.md](docs/architecture.md) 与 [docs/adr/](docs/adr/README.md)；全仓库通过 `uv run ruff format --check`、`uv run ruff check` 及全量 **151 项** `uv run pytest` 回归。
+
 ## [4.3.1] - 2026-12-28
 
 ### Fixed

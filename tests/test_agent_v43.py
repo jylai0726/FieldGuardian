@@ -1,4 +1,5 @@
 """v4.3.0 Agent Enhancements Tests: SSE Streaming, PDF Agent Summary, Proactive Alerts, MCP Bridge & Ctrl+K UI."""
+
 from __future__ import annotations
 
 import io
@@ -9,32 +10,38 @@ from unittest.mock import patch
 
 from PIL import Image
 
-from farmguard.db import get_db
-from farmguard.pdf_report import _build_agent_pdf_summary, generate_prescription_pdf
-from farmguard.prescription import generate_prescription
-from farmguard.web import create_app
-from scripts.fieldguardian_mcp import handle_mcp_request
+from fieldguardian.app.db import get_db
+from fieldguardian.app.mcp_server import handle_mcp_request
+from fieldguardian.app.pdf_report import _build_agent_pdf_summary, generate_prescription_pdf
+from fieldguardian.app.prescription import generate_prescription
+from fieldguardian.app.web import create_app
 
 
 def _make_app(tmp_path):
-    return create_app({
-        "TESTING": True,
-        "DATABASE": str(tmp_path / "agent_v43.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "REGISTRY_DIR": str(tmp_path / "registry"),
-        "BACKUP_DIR": str(tmp_path / "backups"),
-        "RUNTIME_DIR": str(tmp_path / "runtime"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    return create_app(
+        {
+            "TESTING": True,
+            "DATABASE": str(tmp_path / "agent_v43.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "REGISTRY_DIR": str(tmp_path / "registry"),
+            "BACKUP_DIR": str(tmp_path / "backups"),
+            "RUNTIME_DIR": str(tmp_path / "runtime"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
 
 
 def _login(c, username="404", password="123456"):
-    tok = re.search(r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)).group(1)
+    tok = re.search(
+        r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)
+    ).group(1)
     r = c.post("/login", data={"username": username, "password": password, "csrf_token": tok})
     assert r.status_code == 303
-    csrf = re.search(r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)).group(1)
+    csrf = re.search(
+        r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)
+    ).group(1)
     return {"X-CSRF-Token": csrf}
 
 
@@ -108,7 +115,9 @@ def test_agent_sse_stream_offline_multistep_and_hitl(tmp_path):
     resp = c.post(
         "/api/agent/chat/stream",
         headers=hdr,
-        json={"message": "帮我查一下 1 号小麦田今天适不适合飞防打药，如果存在病害就起草配药处方并安排 7 天后复检。"},
+        json={
+            "message": "帮我查一下 1 号小麦田今天适不适合飞防打药，如果存在病害就起草配药处方并安排 7 天后复检。"
+        },
     )
     assert resp.status_code == 200
     assert "text/event-stream" in resp.content_type
@@ -132,7 +141,13 @@ def test_agent_sse_stream_offline_multistep_and_hitl(tmp_path):
     with app.app_context():
         db = get_db()
         assert db.execute("SELECT COUNT(*) c FROM prescriptions").fetchone()["c"] == 0
-        assert db.execute("SELECT COUNT(*) c FROM agent_messages WHERE session_id=?", (done_payload["session_id"],)).fetchone()["c"] == 2
+        assert (
+            db.execute(
+                "SELECT COUNT(*) c FROM agent_messages WHERE session_id=?",
+                (done_payload["session_id"],),
+            ).fetchone()["c"]
+            == 2
+        )
 
 
 def test_agent_sse_stream_llm_mocked_streaming(tmp_path):
@@ -140,22 +155,37 @@ def test_agent_sse_stream_llm_mocked_streaming(tmp_path):
     c = app.test_client()
     hdr = _login(c)
 
-    assert c.put(
-        "/api/agent/llm-config",
-        headers=hdr,
-        json={"enabled": True, "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat", "api_key": "sk-test-stream-999"},
-    ).status_code == 200
+    assert (
+        c.put(
+            "/api/agent/llm-config",
+            headers=hdr,
+            json={
+                "enabled": True,
+                "base_url": "https://api.deepseek.com/v1",
+                "model": "deepseek-chat",
+                "api_key": "sk-test-stream-999",
+            },
+        ).status_code
+        == 200
+    )
 
     # Mock tool-calling step followed by final streaming synthesis via stream_openai_chat
     tool_step = {
         "content": "",
         "tool_calls": [
-            {"id": "call_1", "type": "function", "function": {"name": "get_cockpit_overview", "arguments": "{}"}},
+            {
+                "id": "call_1",
+                "type": "function",
+                "function": {"name": "get_cockpit_overview", "arguments": "{}"},
+            },
         ],
     }
 
     # 5 steps reach final synthesis pass, OR 1 tool step + 1 text step
-    with patch("farmguard.agent_engine.call_openai_tool_chat", side_effect=[tool_step, {"content": "已汇总全局态势。", "tool_calls": []}]):
+    with patch(
+        "fieldguardian.app.agent_engine.call_openai_tool_chat",
+        side_effect=[tool_step, {"content": "已汇总全局态势。", "tool_calls": []}],
+    ):
         resp = c.post("/api/agent/chat/stream", headers=hdr, json={"message": "总结农田全局态势"})
         assert resp.status_code == 200
         raw_sse_1 = resp.get_data(as_text=True)
@@ -168,8 +198,11 @@ def test_agent_sse_stream_llm_mocked_streaming(tmp_path):
     # Verify true stream_openai_chat path when tool loop completes 5 iterations
     five_calls = [tool_step] * 5
     with (
-        patch("farmguard.agent_engine.call_openai_tool_chat", side_effect=five_calls),
-        patch("farmguard.agent_engine.stream_openai_chat", return_value=iter(["流式", "农艺", "研判完成。"])),
+        patch("fieldguardian.app.agent_engine.call_openai_tool_chat", side_effect=five_calls),
+        patch(
+            "fieldguardian.app.agent_engine.stream_openai_chat",
+            return_value=iter(["流式", "农艺", "研判完成。"]),
+        ),
     ):
         resp2 = c.post("/api/agent/chat/stream", headers=hdr, json={"message": "多步汇总"})
         assert resp2.status_code == 200
@@ -186,11 +219,19 @@ def test_agent_sse_stream_multimodal_and_viewer_rbac(tmp_path):
     c = app.test_client()
     admin_hdr = _login(c)
 
-    assert c.post(
-        "/api/users",
-        headers=admin_hdr,
-        json={"username": "stream_viewer", "password": "Password123!", "role": "viewer", "display_name": "流式访客"},
-    ).status_code == 201
+    assert (
+        c.post(
+            "/api/users",
+            headers=admin_hdr,
+            json={
+                "username": "stream_viewer",
+                "password": "Password123!",
+                "role": "viewer",
+                "display_name": "流式访客",
+            },
+        ).status_code
+        == 201
+    )
     c.post("/api/auth/logout", headers=admin_hdr)
 
     v_hdr = _login(c, "stream_viewer", "Password123!")
@@ -211,7 +252,9 @@ def test_agent_sse_stream_multimodal_and_viewer_rbac(tmp_path):
     assert al.status_code == 200
     if done_payload["actions"]:
         aid = done_payload["actions"][0]["action_id"]
-        assert c.post(f"/api/agent/actions/{aid}/confirm", headers=v_hdr, json={}).status_code == 403
+        assert (
+            c.post(f"/api/agent/actions/{aid}/confirm", headers=v_hdr, json={}).status_code == 403
+        )
 
 
 def test_pdf_report_embeds_agent_summary_and_hitl_export(tmp_path):
@@ -225,14 +268,26 @@ def test_pdf_report_embeds_agent_summary_and_hitl_export(tmp_path):
 
         summary_info = _build_agent_pdf_summary(
             db,
-            {"zone_id": "zone_1", "zone_name": "区域1-郑州东区小麦示范区", "primary_target": "条锈病", "severity_level": 3, "disease_index": 62.0, "pesticide_name": "戊唑醇", "moa_group": "G1"},
+            {
+                "zone_id": "zone_1",
+                "zone_name": "区域1-郑州东区小麦示范区",
+                "primary_target": "条锈病",
+                "severity_level": 3,
+                "disease_index": 62.0,
+                "pesticide_name": "戊唑醇",
+                "moa_group": "G1",
+            },
             explicit_summary="副驾驶建议清晨低风窗口施药并于7天后复检。",
         )
         assert summary_info["copilot_note"] == "副驾驶建议清晨低风窗口施药并于7天后复检。"
         assert len(summary_info["bullets"]) >= 1
 
-        pdf_with, fname_with = generate_prescription_pdf(db, rx_id, tmp_path / "uploads", include_agent_summary=True)
-        pdf_without, _ = generate_prescription_pdf(db, rx_id, tmp_path / "uploads", include_agent_summary=False)
+        pdf_with, fname_with = generate_prescription_pdf(
+            db, rx_id, tmp_path / "uploads", include_agent_summary=True
+        )
+        pdf_without, _ = generate_prescription_pdf(
+            db, rx_id, tmp_path / "uploads", include_agent_summary=False
+        )
         assert pdf_with.startswith(b"%PDF-1.")
         assert pdf_without.startswith(b"%PDF-1.")
         assert fname_with.endswith(".pdf")
@@ -240,13 +295,17 @@ def test_pdf_report_embeds_agent_summary_and_hitl_export(tmp_path):
 
     c = app.test_client()
     hdr = _login(c)
-    r_pdf = c.get(f"/api/prescriptions/{rx_id}/report.pdf?include_agent=1&agent_summary=副驾驶复核通过")
+    r_pdf = c.get(
+        f"/api/prescriptions/{rx_id}/report.pdf?include_agent=1&agent_summary=副驾驶复核通过"
+    )
     assert r_pdf.status_code == 200
     assert r_pdf.mimetype == "application/pdf"
     assert r_pdf.data.startswith(b"%PDF-1.")
 
     # Export proposal via Agent includes include_agent=1 in result URL
-    chat_r = c.post("/api/agent/chat", headers=hdr, json={"message": "导出最新处方 PDF 审计报告"}).get_json()
+    chat_r = c.post(
+        "/api/agent/chat", headers=hdr, json={"message": "导出最新处方 PDF 审计报告"}
+    ).get_json()
     assert len(chat_r["actions"]) == 1
     aid = chat_r["actions"][0]["action_id"]
     conf = c.post(f"/api/agent/actions/{aid}/confirm", headers=hdr, json={}).get_json()
@@ -291,7 +350,9 @@ def test_proactive_field_alerts_scan_weather_disease_camera_followup(tmp_path):
                VALUES ('zone_1', ?, ?, 'completed', 100, '2026-12-27T09:00:00+08:00')""",
             (rx["id"], cur_d.lastrowid),
         )
-        overdue_iso = (datetime.now(timezone(timedelta(hours=8))) - timedelta(hours=3)).isoformat(timespec="seconds")
+        overdue_iso = (datetime.now(timezone(timedelta(hours=8))) - timedelta(hours=3)).isoformat(
+            timespec="seconds"
+        )
         db.execute(
             """INSERT INTO followup_schedules(spray_mission_id, zone_id, delay_hours, due_at, status, created_at)
                VALUES (?, 'zone_1', 24, ?, 'scheduled', '2026-12-27T09:00:00+08:00')""",
@@ -327,10 +388,16 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
     _seed_severity_report(app, zone_id="zone_1", target="条锈病", level=3)
 
     # initialize & ping
-    r_init = handle_mcp_request(app, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+    r_init = handle_mcp_request(
+        app, {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}}
+    )
     assert r_init["result"]["serverInfo"]["name"] == "fieldguardian-mcp"
-    assert r_init["result"]["serverInfo"]["version"] == "4.3.0"
-    assert handle_mcp_request(app, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+    from fieldguardian import __version__
+
+    assert r_init["result"]["serverInfo"]["version"] == __version__
+    assert (
+        handle_mcp_request(app, {"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
+    )
     assert handle_mcp_request(app, {"jsonrpc": "2.0", "id": 2, "method": "ping"})["result"] == {}
 
     # tools/list returns all 12 domain tools + proactive alerts = 13 tools
@@ -338,12 +405,21 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
     tools = r_list["result"]["tools"]
     names = {t["name"] for t in tools}
     assert len(tools) == 13
-    assert {"get_cockpit_overview", "propose_prescription_order", "get_proactive_field_alerts"}.issubset(names)
+    assert {
+        "get_cockpit_overview",
+        "propose_prescription_order",
+        "get_proactive_field_alerts",
+    }.issubset(names)
 
     # Read tool call works directly
     r_ov = handle_mcp_request(
         app,
-        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "get_cockpit_overview", "arguments": {}}},
+        {
+            "jsonrpc": "2.0",
+            "id": 4,
+            "method": "tools/call",
+            "params": {"name": "get_cockpit_overview", "arguments": {}},
+        },
     )
     assert r_ov["result"]["isError"] is False
     ov_data = json.loads(r_ov["result"]["content"][0]["text"])
@@ -352,7 +428,12 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
     # Proactive alerts tool works via MCP
     r_al = handle_mcp_request(
         app,
-        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "get_proactive_field_alerts", "arguments": {}}},
+        {
+            "jsonrpc": "2.0",
+            "id": 5,
+            "method": "tools/call",
+            "params": {"name": "get_proactive_field_alerts", "arguments": {}},
+        },
     )
     assert r_al["result"]["isError"] is False
     al_data = json.loads(r_al["result"]["content"][0]["text"])
@@ -365,7 +446,10 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
             "jsonrpc": "2.0",
             "id": 6,
             "method": "tools/call",
-            "params": {"name": "propose_followup_schedule", "arguments": {"zone_id": "zone_1", "delay_hours": 168}},
+            "params": {
+                "name": "propose_followup_schedule",
+                "arguments": {"zone_id": "zone_1", "delay_hours": 168},
+            },
         },
     )
     assert r_wr["result"]["isError"] is False
@@ -374,7 +458,13 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
     with app.app_context():
         db = get_db()
         assert db.execute("SELECT COUNT(*) c FROM followup_schedules").fetchone()["c"] == 0
-        assert db.execute("SELECT COUNT(*) c FROM agent_pending_actions WHERE id=?", (wr_data["output"]["action_id"],)).fetchone()["c"] == 1
+        assert (
+            db.execute(
+                "SELECT COUNT(*) c FROM agent_pending_actions WHERE id=?",
+                (wr_data["output"]["action_id"],),
+            ).fetchone()["c"]
+            == 1
+        )
 
 
 def test_v43_ui_html_and_csp_compliance(tmp_path):
@@ -396,6 +486,7 @@ def test_agent_sse_stream_waitress_pep3333_compliance(tmp_path):
     import threading
     import urllib.request
     from wsgiref.util import is_hop_by_hop
+
     from waitress.server import create_server
 
     app = _make_app(tmp_path)
@@ -404,7 +495,7 @@ def test_agent_sse_stream_waitress_pep3333_compliance(tmp_path):
 
     resp = c.post("/api/agent/chat/stream", headers=hdr, json={"message": "汇总监测区态势"})
     assert resp.status_code == 200
-    for header_name in resp.headers.keys():
+    for header_name, _ in resp.headers:
         assert not is_hop_by_hop(header_name), f"Forbidden WSGI hop-by-hop header: {header_name}"
     assert "event: done" in resp.get_data(as_text=True)
 
@@ -419,8 +510,10 @@ def test_agent_sse_stream_waitress_pep3333_compliance(tmp_path):
         opener = urllib.request.build_opener(jar)
         login_html = opener.open(f"{base}/login", timeout=5).read().decode("utf-8")
         tok = re.search(r'name="csrf_token" value="([^"]+)"', login_html).group(1)
-        form = f"username=404&password=123456&csrf_token={tok}".encode("utf-8")
-        opener.open(urllib.request.Request(f"{base}/login", data=form, method="POST"), timeout=5).read()
+        form = f"username=404&password=123456&csrf_token={tok}".encode()
+        opener.open(
+            urllib.request.Request(f"{base}/login", data=form, method="POST"), timeout=5
+        ).read()
         idx_html = opener.open(f"{base}/", timeout=5).read().decode("utf-8")
         csrf = re.search(r'name="csrf-token" content="([^"]+)"', idx_html).group(1)
 
@@ -475,4 +568,3 @@ def test_light_theme_css_and_echarts_theme_sync():
         assert sel in css
     assert "fg:theme-change" in js
     assert "function mlTheme()" in js
-

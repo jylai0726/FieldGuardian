@@ -1,30 +1,42 @@
 """Stage B Tests: GIS Farmland Heatmap API fields, Before/After Efficacy fields, Command Center & 25-Case Agent Benchmark."""
+
 from __future__ import annotations
 
 import re
 
-from farmguard.web import create_app
-from scripts.eval_agent_benchmark import run_benchmark
+from fieldguardian.app.agent_benchmark import run_benchmark
+from fieldguardian.app.web import create_app
 
 
 def _make_app(tmp_path):
-    return create_app({
-        "TESTING": True,
-        "DATABASE": str(tmp_path / "stage_b.sqlite3"),
-        "UPLOAD_DIR": str(tmp_path / "uploads"),
-        "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
-        "REGISTRY_DIR": str(tmp_path / "registry"),
-        "BACKUP_DIR": str(tmp_path / "backups"),
-        "RUNTIME_DIR": str(tmp_path / "runtime"),
-        "MODEL_AUTOLOAD": False,
-        "ANALYSIS_BACKGROUND": False,
-    })
+    return create_app(
+        {
+            "TESTING": True,
+            "DATABASE": str(tmp_path / "stage_b.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "REGISTRY_DIR": str(tmp_path / "registry"),
+            "BACKUP_DIR": str(tmp_path / "backups"),
+            "RUNTIME_DIR": str(tmp_path / "runtime"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
 
 
 def _login(c):
-    tok = re.search(r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)).group(1)
-    assert c.post("/login", data={"username": "404", "password": "123456", "csrf_token": tok}).status_code == 303
-    csrf = re.search(r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)).group(1)
+    tok = re.search(
+        r'name="csrf_token" value="([^"]+)"', c.get("/login").get_data(as_text=True)
+    ).group(1)
+    assert (
+        c.post(
+            "/login", data={"username": "404", "password": "123456", "csrf_token": tok}
+        ).status_code
+        == 303
+    )
+    csrf = re.search(
+        r'name="csrf-token" content="([^"]+)"', c.get("/").get_data(as_text=True)
+    ).group(1)
     return {"X-CSRF-Token": csrf}
 
 

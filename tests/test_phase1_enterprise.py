@@ -1,13 +1,14 @@
 """Phase 1 Enterprise Hardening Regression Tests (Unified Web + Desktop Monorepo)."""
+
 from __future__ import annotations
 
 import io
 import re
 from pathlib import Path
 
-from farmguard.desktop_runtime import DesktopServerManager, is_port_available
-from farmguard.lifecycle import shutdown_app
-from farmguard.web import create_app, fail
+from fieldguardian.app.desktop_runtime import DesktopServerManager, is_port_available
+from fieldguardian.app.lifecycle import shutdown_app
+from fieldguardian.app.web import create_app, fail
 
 
 def _make_app(tmp_path, extra=None):
