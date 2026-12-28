@@ -53,7 +53,8 @@ if ($RefreshSeedData) {
 
 foreach ($seedReq in @(
     "seed_data\farmguard.sqlite3",
-    "seed_data\uploads"
+    "seed_data\uploads",
+    "seed_data\manifest.json"
 )) {
     if (-not (Test-Path (Join-Path $Root $seedReq))) {
         throw "Curated seed data missing: $seedReq. Live data/ is intentionally NOT packaged directly. Run 'uv run python scripts/prepare_seed_data.py' (or pass -RefreshSeedData) to build and inspect seed_data/ first."
@@ -78,9 +79,10 @@ if (-not $SkipVenvInstall -or -not (Test-Path $VenvPy)) {
     }
 }
 
-Write-Host "  Checking version metadata, sklearn compatibility, and lean ONNX-only boundary..." -ForegroundColor Cyan
-$AppVersion = (& $VenvPy -c "import importlib.util, json, tomllib, sklearn, fieldguardian
+Write-Host "  Checking version metadata, sklearn compatibility, lean ONNX-only boundary, and seed_data release integrity..." -ForegroundColor Cyan
+$AppVersion = (& $VenvPy -c "import contextlib, hashlib, importlib.util, json, sqlite3, tomllib, sklearn, fieldguardian
 from pathlib import Path
+from fieldguardian.app.auth import DEFAULT_PASSWORD_HASH, DEFAULT_USERNAME
 root = Path(r'$Root')
 pyproj_ver = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
 pkg_ver = fieldguardian.__version__
@@ -93,13 +95,41 @@ if expected_sk and sklearn.__version__ != expected_sk:
 forbidden = [m for m in ('torch', 'ultralytics', 'pytest', 'playwright', 'fitz') if importlib.util.find_spec(m) is not None]
 if forbidden:
     raise SystemExit(f'Unexpected heavy/dev dependencies in build env: {forbidden}')
+seed_dir = root / 'seed_data'
+manifest = json.loads((seed_dir / 'manifest.json').read_text(encoding='utf-8'))
+if manifest.get('include_non_demo'):
+    raise SystemExit('Release check blocked: seed_data manifest has include_non_demo=true')
+if manifest.get('upload_files_missing'):
+    raise SystemExit(f'Release check blocked: missing demo uploads {manifest[\"upload_files_missing\"]}')
+seed_db = seed_dir / 'farmguard.sqlite3'
+actual_sha = hashlib.sha256(seed_db.read_bytes()).hexdigest()
+if actual_sha != manifest.get('db_sha256'):
+    raise SystemExit(f'Release check blocked: seed_data db_sha256 mismatch ({actual_sha} != {manifest.get(\"db_sha256\")})')
+with contextlib.closing(sqlite3.connect(seed_db.as_uri() + '?mode=ro', uri=True)) as db:
+    if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
+        raise SystemExit('Release check blocked: seed_data integrity_check failed')
+    fk = db.execute('PRAGMA foreign_key_check').fetchall()
+    if fk:
+        raise SystemExit(f'Release check blocked: seed_data foreign_key_check failed ({len(fk)} rows)')
+    for tbl in ('auth_sessions', 'agent_messages', 'audit_logs', 'phone_pairings'):
+        cnt = db.execute(f'SELECT COUNT(*) FROM {tbl}').fetchone()[0]
+        if cnt != 0:
+            raise SystemExit(f'Release check blocked: seed_data table {tbl} has {cnt} non-zero rows')
+    users = db.execute('SELECT username, password_hash FROM users').fetchall()
+    if users != [(DEFAULT_USERNAME, DEFAULT_PASSWORD_HASH)]:
+        raise SystemExit('Release check blocked: seed_data users table does not match independent demo factory account')
+    refs = [r[0] for r in db.execute(\"SELECT DISTINCT storage_key FROM photos WHERE storage_key IS NOT NULL AND storage_key != ''\")]
+    missing_disk = [k for k in refs if not (seed_dir / 'uploads' / k).is_file()]
+    if missing_disk:
+        raise SystemExit(f'Release check blocked: {len(missing_disk)} referenced photos missing in seed_data/uploads')
 print(pkg_ver)").Trim()
 if ($LASTEXITCODE -ne 0 -or -not $AppVersion) {
-    throw "Pre-pack environment verification failed."
+    throw "Pre-pack environment or seed_data release verification failed."
 }
 
 $PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v$AppVersion-win64-portable.zip"
-Write-Host "  Verified FieldGuardian v$AppVersion (locked uv.lock, sklearn matches flight model, ONNX-only)." -ForegroundColor Green
+Write-Host "  Verified FieldGuardian v$AppVersion (locked uv.lock, sklearn matches flight model, ONNX-only, seed_data SHA256/FK/demo account OK)." -ForegroundColor Green
+Write-Host "  [Reminder] Automated read-only checks cannot replace manual sign-off on demo image content and distribution licensing." -ForegroundColor Yellow
 
 Write-Host "[3/6] Generating Windows .ico brand icon..." -ForegroundColor Cyan
 $IconPath = Join-Path $Root "build\fieldguardian.ico"

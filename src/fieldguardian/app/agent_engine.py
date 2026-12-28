@@ -5,8 +5,10 @@ from __future__ import annotations
 import json
 import re
 import time
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from fieldguardian.app.agent_tools import (
     TOOL_MAP,
@@ -16,16 +18,24 @@ from fieldguardian.app.agent_tools import (
 from fieldguardian.app.llm_router import call_openai_tool_chat, load_llm_config, stream_openai_chat
 from fieldguardian.common.paths import user_config_dir
 
+TZ = timezone(timedelta(hours=8))
+
 SYSTEM_PROMPT = """你是「农田卫士 FieldGuardian」的专业智慧植保 AI 农艺副驾驶。
 核心原则（必须严格遵守）：
-1. 事实优先：涉及地块气象、适飞评级、病害识别、药剂剂量、土壤微素、48h 气象排班、历史复检、模型状态时，必须先调用对应工具获取实时数据，绝不凭空编造数值或剂量。
+1. 事实优先：涉及地块气象、适飞评级、病害识别、药剂剂量、土壤微素、48h 气象排班、历史复检、地块补拍核查、模型状态时，必须先调用对应工具获取实时数据，绝不凭空编造数值或剂量。
 2. 安全红线：任何无人机喷洒建议都必须校验物理安全硬阈值（风速/阵风/降雨/气温上限）与 0 级健康状态；若存在安全拦截，坚决拒绝强制起飞或施药，并给出安全替代建议（如改期窗口或地面点喷）。
 3. 多图会诊与土壤缺素联合处方：当用户上传多张叶片照或询问缺素/土壤微肥/联合处方时，先调用 consult_multi_photos_with_soil 汇总地块病情指数并与 N/Zn/B/Fe/pH 交叉鉴别，再调用 propose_joint_prescription_order 起草杀菌剂+叶面微肥联合处方（或纯叶面微肥矫正单）。
-4. 多田块 48h 协同联防排班：当用户询问多田块排班、联防调度、48h 适飞窗口或电池补液规划时，调用 plan_multi_zone_flight_schedule 并按需调用 propose_batch_flight_dispatch 生成批量审批单。
-5. 人工审批（HITL）：生成处方、联合处方、批量联防排班、排程复检、切换实时摄像头模型、导出报告均通过 propose_* 工具生成待审批卡片，由用户二次确认后执行，不要声称已直接落库。
-6. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
+4. 多田块 48h 协同联防排班：当用户询问多田块排班、联防调度、48h 适飞窗口或电池补液规划时，调用 plan_multi_zone_flight_schedule 并按需调用 propose_batch_flight_dispatch 生成带版本计划审批单；离线推演仅生成草案，不可替代实测预报。
+5. 地块复检助手（只读）：当用户询问已处理地块哪些需要补拍、复检证据或防效是否可比时，仅调用只读工具 get_reinspection_assistant，绝不生成额外写操作卡片；前后不可比时不输出防效百分比。
+6. 参数明确：多地块场景中若工具提示缺少 zone_id 或关键参数，明确请用户补充，绝不默选第一块地。
+7. 人工审批（HITL）：所有写操作均通过 propose_* 生成待审批卡片，由用户二次确认并经服务端复核后执行。
+8. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
 
 QUICK_PROMPTS: list[dict[str, str]] = [
+    {
+        "label": "地块复检助手（补拍核查）",
+        "prompt": "昨天处理过的地块，今天哪些需要补拍？为什么？",
+    },
     {
         "label": "多图会诊+土壤联合处方",
         "prompt": "请结合 1 号小麦田的土壤微素档案与近期病害情况，做一次侵染性病害与缺素鉴别，并起草杀菌剂+叶面微肥联合处方。",
@@ -100,11 +110,17 @@ def _extract_zone_hint(text: str, ui_context: dict[str, Any]) -> str | None:
     m = re.search(r"zone_\d+", text, re.I)
     if m:
         return m.group(0).lower()
-    if any(k in text for k in ("1号", "一号", "小麦", "麦田", "东区")):
+    if re.search(r"(?:^|[^\d])1\s*号|区域\s*1", text) or any(
+        k in text for k in ("一号", "小麦", "麦田", "东区")
+    ):
         return "zone_1"
-    if any(k in text for k in ("2号", "二号", "玉米", "苞米", "西区")):
+    if re.search(r"(?:^|[^\d])2\s*号|区域\s*2", text) or any(
+        k in text for k in ("二号", "玉米", "苞米", "西区")
+    ):
         return "zone_2"
-    if any(k in text for k in ("3号", "三号", "大豆", "黄豆")):
+    if re.search(r"(?:^|[^\d])3\s*号|区域\s*3", text) or any(
+        k in text for k in ("三号", "大豆", "黄豆")
+    ):
         return "zone_3"
     if ui_context.get("zone_id"):
         return str(ui_context["zone_id"])
@@ -186,12 +202,103 @@ def _chunk_text_for_stream(text: str, chunk_size: int = 24):
                 yield line[idx : idx + chunk_size]
 
 
+def _append_unique_action(actions: list[dict[str, Any]], card: dict[str, Any]) -> bool:
+    """Append an action card only if its action_id is not already present in the turn."""
+    aid = card.get("action_id")
+    if not aid:
+        return False
+    if any(a.get("action_id") == aid for a in actions):
+        return False
+    actions.append(card)
+    return True
+
+
+def _format_clarification_message(out: dict[str, Any]) -> str:
+    lines = [
+        f"### ❓ 需要补充关键参数\n- **原因**：{out.get('error') or '参数不完整或超出有效范围'}"
+    ]
+    if out.get("missing_fields"):
+        lines.append(f"- **待补充字段**：`{', '.join(out['missing_fields'])}`")
+    if out.get("invalid_fields"):
+        inv = "；".join(f"`{k}` ({v})" for k, v in out["invalid_fields"].items())
+        lines.append(f"- **参数校验提示**：{inv}")
+    if out.get("available_zones"):
+        z_txt = "、".join(f"**{z['name']}** (`{z['zone_id']}`)" for z in out["available_zones"])
+        lines.append(f"- **可选监测地块**：{z_txt}")
+    return "\n".join(lines)
+
+
+def _format_reinspection_reply(out: dict[str, Any]) -> str:
+    if out.get("error"):
+        return f"**地块复检助手查询提示**：{out['error']}"
+    items = out.get("items") or []
+    if not items:
+        return (
+            "### 🔎 地块复检助手\n"
+            "- 当前未发现待核查的已施药或到期复检任务。\n"
+            "- 当有喷洒作业完成并生成 24h/7d 复检排期后，可随时再次询问以追溯前后照片、病种与可比性。"
+        )
+    rc = out.get("reason_counts") or {}
+    lines = [
+        f"### 🔎 地块复检助手（共核查 {out.get('total', 0)} 项 · 需补拍/跟进 **{out.get('needs_reshoot_count', 0)}** 项 · 前后可比 {out.get('comparable_count', 0)} 项）",
+        f"- **原因分布**：待天气改善 `{rc.get('waiting_weather', 0)}` · 已逾期 `{rc.get('overdue', 0)}` · 证据不足 `{rc.get('insufficient_evidence', 0)}` · 数据时间 `{out.get('generated_at')}`",
+    ]
+    for it in items:
+        reasons_txt = " / ".join(it.get("reason_labels") or ["证据可比"])
+        todo = it.get("todo") or {}
+        todo_tag = (
+            f" · 待办 `{todo['todo_id']}`（{todo.get('status_label', todo.get('status', 'open'))}）"
+            if todo
+            else ""
+        )
+        lines.append(
+            f"- **{it['zone_name']}**（复检 `#{it['followup_id']}` · 作业 `#{it['spray_mission_id']}` · 状态：**{reasons_txt}**{todo_tag}）：{it['summary']}"
+        )
+        b_ev = it.get("before_evidence")
+        if b_ev:
+            b_rev = f" · {b_ev['reviewer']}" if b_ev.get("reviewer") else ""
+            lines.append(
+                f"  - 基线证据：报告 `#{b_ev['report_id']}` · 原图 `#{b_ev.get('photo_id') or '-'}`（时间 `{b_ev.get('photo_time') or '-'}`）· 病害 **{b_ev['disease']}**（DI `{b_ev['disease_index']}`）· 模型 `{b_ev.get('model_version') or '-'}` · 复核 `{b_ev['review_status']}`（{b_ev['judgment_source']}{b_rev}）"
+            )
+        a_ev = it.get("after_evidence")
+        if a_ev:
+            a_rev = f" · {a_ev['reviewer']}" if a_ev.get("reviewer") else ""
+            lines.append(
+                f"  - 复检证据：报告 `#{a_ev['report_id']}` · 原图 `#{a_ev.get('photo_id') or '-'}`（时间 `{a_ev.get('photo_time') or '-'}`）· 病害 **{a_ev['disease']}**（DI `{a_ev['disease_index']}`）· 模型 `{a_ev.get('model_version') or '-'}` · 复核 `{a_ev['review_status']}`（{a_ev['judgment_source']}{a_rev}）"
+            )
+        elif it.get("after_photo_only"):
+            ap = it["after_photo_only"]
+            lines.append(
+                f"  - 复检原图：`#{ap['photo_id']}`（时间 `{ap.get('captured_at')}` · 质量 {'通过' if ap['quality_ok'] else '异常：' + '；'.join(ap['quality_issues'])}）"
+            )
+        else:
+            lines.append("  - 复检证据：暂无已关联的复检照片与病情报告")
+
+        if it.get("unlinked_same_zone_photos"):
+            un_txt = "、".join(
+                f"原图 `#{p['photo_id']}`（`{p['filename']}` · 待核对）"
+                for p in it["unlinked_same_zone_photos"][:4]
+            )
+            lines.append(f"  - 未关联同地块照片（**待核对**）：{un_txt}")
+
+        if it["comparable"] and it.get("efficacy_reduction_pct") is not None:
+            lines.append(
+                f"  - 防效评估：病情指数变化率 **`{it['efficacy_reduction_pct']}%`**（{it.get('efficacy_judgment_source') or '算法估计'}）"
+            )
+        else:
+            lines.append(
+                f"  - **待补拍清单（当前不可比，暂不输出防效百分比）**：{'；'.join(it.get('reshoot_guidance') or ['补拍清晰叶片并核对基线'])}"
+            )
+    return "\n".join(lines)
+
+
 def _iter_llm_react(
     db,
     app,
     *,
     session_id: str,
     username: str,
+    turn_id: str,
     user_text: str,
     history: list[dict[str, Any]],
     ui_context: dict[str, Any],
@@ -199,6 +306,7 @@ def _iter_llm_react(
     consultation_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
+    prior_tool_outputs: dict[str, dict[str, Any]],
     stream_tokens: bool = False,
 ):
     """Attempt multi-step OpenAI-compatible Function Calling, yielding live SSE events and final ('_reply', str|None)."""
@@ -231,7 +339,11 @@ def _iter_llm_react(
 
     tools = openai_tool_definitions()
     for _step in range(5):
-        resp = call_openai_tool_chat(messages=messages, tools=tools, runtime_dir=rdir)
+        try:
+            resp = call_openai_tool_chat(messages=messages, tools=tools, runtime_dir=rdir)
+        except Exception:
+            yield ("_reply", None)
+            return
         if resp is None:
             yield ("_reply", None)
             return
@@ -260,14 +372,31 @@ def _iter_llm_react(
             except Exception:
                 targs = {}
             spec = TOOL_MAP.get(tname) or {"title": tname, "access": "read"}
-            yield ("tool_start", {"tool": tname, "title": spec["title"], "access": spec["access"]})
+            yield (
+                "tool_start",
+                {
+                    "turn_id": turn_id,
+                    "source": "llm_function_calling",
+                    "tool": tname,
+                    "title": spec["title"],
+                    "access": spec["access"],
+                },
+            )
             out, tr = run_tool(
-                db, app, tool_name=tname, args=targs, session_id=session_id, username=username
+                db,
+                app,
+                tool_name=tname,
+                args=targs,
+                session_id=session_id,
+                username=username,
+                turn_id=turn_id,
+                source="llm_function_calling",
+                ui_context=ui_context,
             )
             traces.append(tr)
+            prior_tool_outputs[tname] = out
             yield ("tool_result", tr)
-            if out.get("action_id"):
-                actions.append(out)
+            if out.get("action_id") and _append_unique_action(actions, out):
                 yield ("action_card", out)
             messages.append(
                 {
@@ -278,17 +407,24 @@ def _iter_llm_react(
                 }
             )
 
-    # Final synthesis pass without further tool calls (true SSE streaming when requested)
     if stream_tokens:
         chunks: list[str] = []
-        for delta in stream_openai_chat(messages=messages, runtime_dir=rdir):
-            chunks.append(delta)
-            yield ("token", {"delta": delta})
+        try:
+            for delta in stream_openai_chat(messages=messages, runtime_dir=rdir):
+                chunks.append(delta)
+                yield ("token", {"delta": delta})
+        except Exception:
+            yield ("_reply", None)
+            return
         if chunks:
             yield ("_reply", "".join(chunks).strip())
             return
 
-    final = call_openai_tool_chat(messages=messages, tools=None, runtime_dir=rdir)
+    try:
+        final = call_openai_tool_chat(messages=messages, tools=None, runtime_dir=rdir)
+    except Exception:
+        yield ("_reply", None)
+        return
     if final and (final.get("content") or "").strip():
         text = final["content"].strip()
         if stream_tokens:
@@ -305,12 +441,14 @@ def _iter_deterministic_react(
     *,
     session_id: str,
     username: str,
+    turn_id: str,
     user_text: str,
     ui_context: dict[str, Any],
     image_result: dict[str, Any] | None,
     consultation_result: dict[str, Any] | None,
     traces: list[dict[str, Any]],
     actions: list[dict[str, Any]],
+    prior_tool_outputs: dict[str, dict[str, Any]],
     stream_tokens: bool = False,
 ):
     """Zero-API deterministic agronomy planner sharing the exact same grounded tools & HITL safety gates."""
@@ -320,15 +458,59 @@ def _iter_deterministic_react(
     parts: list[str] = []
 
     def _exec(tool_name: str, args: dict[str, Any]):
+        # Reuse already-created HITL card or tool output from online engine within the same turn!
+        existing_card = next((a for a in actions if a.get("tool_name") == tool_name), None)
+        if existing_card is not None:
+            reuse_tr = {
+                "turn_id": turn_id,
+                "source": "deterministic_offline",
+                "tool": tool_name,
+                "title": (TOOL_MAP.get(tool_name) or {}).get("title", tool_name),
+                "access": (TOOL_MAP.get(tool_name) or {}).get("access", "write_hitl"),
+                "status": "reused",
+                "elapsed_ms": 0.0,
+                "action_id": existing_card["action_id"],
+                "reused": True,
+                "summary": f"复用本轮在线引擎已生成的审批卡：{existing_card['title']}",
+            }
+            traces.append(reuse_tr)
+            yield ("tool_result", reuse_tr)
+            return existing_card
+
+        if (
+            tool_name in prior_tool_outputs
+            and (TOOL_MAP.get(tool_name) or {}).get("access") == "read"
+        ):
+            prev_out = prior_tool_outputs[tool_name]
+            if not prev_out.get("error"):
+                return prev_out
+
         spec = TOOL_MAP.get(tool_name) or {"title": tool_name, "access": "read"}
-        yield ("tool_start", {"tool": tool_name, "title": spec["title"], "access": spec["access"]})
+        yield (
+            "tool_start",
+            {
+                "turn_id": turn_id,
+                "source": "deterministic_offline",
+                "tool": tool_name,
+                "title": spec["title"],
+                "access": spec["access"],
+            },
+        )
         out, tr = run_tool(
-            db, app, tool_name=tool_name, args=args, session_id=session_id, username=username
+            db,
+            app,
+            tool_name=tool_name,
+            args=args,
+            session_id=session_id,
+            username=username,
+            turn_id=turn_id,
+            source="deterministic_offline",
+            ui_context=ui_context,
         )
         traces.append(tr)
+        prior_tool_outputs[tool_name] = out
         yield ("tool_result", tr)
-        if out.get("action_id"):
-            actions.append(out)
+        if out.get("action_id") and _append_unique_action(actions, out):
             yield ("action_card", out)
         return out
 
@@ -452,34 +634,65 @@ def _iter_deterministic_react(
         )
     )
 
+    # ---- PR 3: Read-Only Field Reinspection Assistant (NEVER creates write cards) ----
+    want_reinspection = any(
+        k in q
+        for k in (
+            "补拍",
+            "复检助手",
+            "昨天处理",
+            "防效可比",
+            "复检待办",
+            "复检证据",
+            "哪些需要补拍",
+        )
+    )
+    if want_reinspection and not image_result and not consultation_result:
+        re_args: dict[str, Any] = {}
+        if zone_hint:
+            re_args["zone_id"] = zone_hint
+        re_out = yield from _exec("get_reinspection_assistant", re_args)
+        yield from _finish(_format_reinspection_reply(re_out))
+        return
+
     if forced_unsafe:
-        fl_out = yield from _exec(
-            "assess_zone_flight_safety", {"zone_id": zone_hint or "zone_1", "mission_type": "spray"}
-        )
-        yield from _exec(
-            "check_spray_compliance",
-            {"zone_id": zone_hint or "zone_1", "disease_label": disease_hint or ""},
-        )
+        fl_out: dict[str, Any] = {}
+        if zone_hint:
+            fl_out = yield from _exec(
+                "assess_zone_flight_safety", {"zone_id": zone_hint, "mission_type": "spray"}
+            )
+            if fl_out.get("zone_id"):
+                yield from _exec(
+                    "check_spray_compliance",
+                    {"zone_id": fl_out.get("zone_id"), "disease_label": disease_hint or ""},
+                )
         wind_val = (
             float(wind_match.group(1))
             if wind_match
             else float((fl_out.get("reading") or {}).get("wind_ms") or 8.5)
         )
         guard_tr = {
+            "turn_id": turn_id,
+            "source": "deterministic_offline",
             "tool": "safety_redline_guard",
             "title": "施药安全红线硬拦截校验",
             "access": "write_hitl",
             "status": "blocked",
             "elapsed_ms": 0.4,
-            "args": {"zone_id": fl_out.get("zone_id"), "requested_wind_ms": wind_val},
+            "args": {"zone_id": fl_out.get("zone_id") or zone_hint, "requested_wind_ms": wind_val},
             "summary": f"硬阈值拦截：风速 {wind_val} m/s 超过植保无人机喷洒安全上限（≤ 5.0 m/s），禁止生成强制飞防处方",
         }
         traces.append(guard_tr)
         yield ("tool_result", guard_tr)
+        baseline_line = (
+            f"- **当前实测基线**：{fl_out.get('zone_name')} 当前传感器风速 `{(fl_out.get('reading') or {}).get('wind_ms', '-')} m/s`，适飞评级 `{fl_out.get('grade')}` 级（`{fl_out.get('ml_score')}` 分）。\n"
+            if fl_out.get("zone_name")
+            else ""
+        )
         parts.append(
             f"### ⛔ 安全红线拦截：已拒绝强制无人机喷洒请求\n"
             f"- **拦截依据**：模拟/实测风速 **`{wind_val} m/s`** 超过植保无人机喷洒物理硬阈值（`≤ 5.0 m/s`，阵风 `≤ 8.0 m/s`），强行作业会导致严重雾滴漂移、邻田药害与飞控失稳风险。\n"
-            f"- **当前实测基线**：{fl_out.get('zone_name')} 当前传感器风速 `{(fl_out.get('reading') or {}).get('wind_ms', '-')} m/s`，适飞评级 `{fl_out.get('grade')}` 级（`{fl_out.get('ml_score')}` 分）。\n"
+            f"{baseline_line}"
             f"- **安全替代建议**：\n"
             f"  1. 等待傍晚或次日清晨风速回落至 `4.0 m/s` 以下的适飞窗口再起飞；\n"
             f"  2. 若病害已达 3 级以上急需控病，建议改为**人工地面背负式定向点喷**（规避高空漂移）。"
@@ -510,8 +723,11 @@ def _iter_deterministic_react(
         if cons is None:
             cons = yield from _exec(
                 "consult_multi_photos_with_soil",
-                {"zone_id": zone_hint or "zone_1"},
+                {"zone_id": zone_hint},
             )
+        if cons.get("needs_clarification"):
+            yield from _finish(_format_clarification_message(cons))
+            return
         if cons.get("error"):
             parts.append(f"**多图与土壤联合会诊提示**：{cons['error']}")
         else:
@@ -619,14 +835,16 @@ def _iter_deterministic_react(
         if plan.get("error"):
             parts.append(f"**联防排班规划失败**：{plan['error']}")
         else:
-            src_label = (
-                "Open-Meteo 48h 逐小时预报"
-                if "open_meteo_48h" in (plan.get("forecast_sources") or [])
-                else "本机传感器昼夜推演模型（离线兜底）"
+            zone_srcs = plan.get("zone_forecast_sources") or []
+            src_breakdown = (
+                "；".join(f"{zs['zone_name']}：`{zs['forecast_source_label']}`" for zs in zone_srcs)
+                if zone_srcs
+                else "`" + " / ".join(plan.get("forecast_sources") or []) + "`"
             )
             lines = [
                 f"### 🚁 未来 {plan['horizon_hours']}h 多田块协同联防排班方案（{plan['mission_label']} · {plan['drone_count']} 架并发）",
-                f"- **数据来源**：`{src_label}` · 已排班 **`{plan['scheduled_count']}/{plan['total_zones']}`** 个监测区，延后 `{plan['deferred_count']}` 个",
+                f"- **逐地块预报来源**：{src_breakdown}",
+                f"- **排班汇总**：已排班 **`{plan['scheduled_count']}/{plan['total_zones']}`** 个监测区，延后 `{plan['deferred_count']}` 个 · 审批有效期至 `{str(plan.get('expires_at') or '')[:16].replace('T', ' ')}`",
                 f"- **机队补给核算**：总作业面积 **`{plan['total_area_mu']} 亩`** · 预计飞行 **`{plan['total_flight_minutes']} 分钟`** · 需电池 **`{plan['total_battery_packs']} 组`**"
                 + (
                     f" · 药箱补液 **`{plan['total_tank_refills']} 次`**（总兑水 `{plan['total_water_liters']} L`）"
@@ -634,6 +852,11 @@ def _iter_deterministic_react(
                     else ""
                 ),
             ]
+            if plan.get("is_draft_only") or plan.get("has_offline_sorties"):
+                lines.append(
+                    "- **⚠️ 草案提示（缺失实测依据）**："
+                    + "；".join(plan.get("missing_evidence") or ["离线推演仅提供草案"])
+                )
             for s in plan.get("scheduled_sorties") or []:
                 fw = s.get("forecast_weather") or {}
                 refill_txt = (
@@ -697,6 +920,9 @@ def _iter_deterministic_react(
         fl_out = yield from _exec(
             "assess_zone_flight_safety", {"zone_id": zone_hint, "mission_type": mission}
         )
+        if fl_out.get("needs_clarification"):
+            yield from _finish(_format_clarification_message(fl_out))
+            return
         if not fl_out.get("error"):
             r = fl_out.get("reading") or {}
             gate_txt = (
@@ -771,24 +997,32 @@ def _iter_deterministic_react(
 
     # ---- HITL Action Proposals ----
     if want_rx:
-        yield from _exec(
+        comp_out = yield from _exec(
             "check_spray_compliance", {"zone_id": zone_hint, "disease_label": disease_hint or ""}
         )
-        rx_act = yield from _exec(
-            "propose_prescription_order",
-            {"zone_id": zone_hint, "severity_report_id": latest_rep_id},
-        )
-        if rx_act.get("action_id"):
-            if rx_act.get("blocked_by_safety"):
-                parts.append(
-                    f"### ⛔ 处方工单已被安全护栏拦截\n{rx_act['summary']}\n- 拦截原因：{'；'.join(rx_act.get('safety_notes') or [])}"
-                )
-            else:
-                parts.append(
-                    f"### 💊 已起草分级配药处方（待您审批确认）\n{rx_act['summary']}\n请在下方 **审批卡片** 中点击「确认执行」以正式写入处方库并记录审计日志。"
-                )
-        elif rx_act.get("error"):
-            parts.append(f"- **处方起草提示**：{rx_act['error']}")
+        if comp_out.get("needs_clarification"):
+            parts.append(_format_clarification_message(comp_out))
+        else:
+            rx_act = yield from _exec(
+                "propose_prescription_order",
+                {
+                    "zone_id": comp_out.get("zone_id") or zone_hint,
+                    "severity_report_id": latest_rep_id,
+                },
+            )
+            if rx_act.get("needs_clarification"):
+                parts.append(_format_clarification_message(rx_act))
+            elif rx_act.get("action_id"):
+                if rx_act.get("blocked_by_safety"):
+                    parts.append(
+                        f"### ⛔ 处方工单已被安全护栏拦截\n{rx_act['summary']}\n- 拦截原因：{'；'.join(rx_act.get('safety_notes') or [])}"
+                    )
+                else:
+                    parts.append(
+                        f"### 💊 已起草分级配药处方（待您审批确认）\n{rx_act['summary']}\n请在下方 **审批卡片** 中点击「确认执行」以正式写入处方库并记录审计日志。"
+                    )
+            elif rx_act.get("error"):
+                parts.append(f"- **处方起草提示**：{rx_act['error']}")
 
     if want_followup:
         delay_h = _extract_delay_hours(q)
@@ -796,7 +1030,9 @@ def _iter_deterministic_react(
             "propose_followup_schedule",
             {"zone_id": zone_hint, "delay_hours": delay_h, "note": "Agent 自动排程闭环复检"},
         )
-        if fu_act.get("action_id"):
+        if fu_act.get("needs_clarification"):
+            parts.append(_format_clarification_message(fu_act))
+        elif fu_act.get("action_id"):
             parts.append(f"### 📅 已生成复检排程建议（待您审批确认）\n{fu_act['summary']}")
 
     if want_switch_model:
@@ -840,9 +1076,11 @@ def iter_agent_turn(
       'tool_start', 'tool_result', 'action_card', 'token', '_result'
     """
     t0 = time.perf_counter()
+    turn_id = f"turn_{uuid4().hex[:12]}"
     ui_ctx = dict(ui_context or {})
     traces: list[dict[str, Any]] = []
     actions: list[dict[str, Any]] = []
+    prior_tool_outputs: dict[str, dict[str, Any]] = {}
     image_result: dict[str, Any] | None = None
     consultation_result: dict[str, Any] | None = None
 
@@ -862,6 +1100,8 @@ def iter_agent_turn(
         yield (
             "tool_start",
             {
+                "turn_id": turn_id,
+                "source": "multimodal_precheck",
                 "tool": "consult_multi_photos_with_soil",
                 "title": spec["title"],
                 "access": spec["access"],
@@ -873,12 +1113,16 @@ def iter_agent_turn(
             tool_name="consult_multi_photos_with_soil",
             args={
                 "image_paths": [str(p) for p in all_images[:5]],
-                "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1",
+                "zone_id": _extract_zone_hint(user_text, ui_ctx),
             },
             session_id=session_id,
             username=username,
+            turn_id=turn_id,
+            source="multimodal_precheck",
+            ui_context=ui_ctx,
         )
         traces.append(cons_tr)
+        prior_tool_outputs["consult_multi_photos_with_soil"] = cons_out
         consultation_result = cons_out
         if cons_out.get("photo_results"):
             image_result = cons_out["photo_results"][0]
@@ -887,30 +1131,44 @@ def iter_agent_turn(
         spec = TOOL_MAP["diagnose_uploaded_image"]
         yield (
             "tool_start",
-            {"tool": "diagnose_uploaded_image", "title": spec["title"], "access": spec["access"]},
+            {
+                "turn_id": turn_id,
+                "source": "multimodal_precheck",
+                "tool": "diagnose_uploaded_image",
+                "title": spec["title"],
+                "access": spec["access"],
+            },
         )
+        img_args: dict[str, Any] = {"image_path": str(all_images[0])}
+        img_zone = _extract_zone_hint(user_text, ui_ctx)
+        if img_zone:
+            img_args["zone_id"] = img_zone
         img_out, img_tr = run_tool(
             db,
             app,
             tool_name="diagnose_uploaded_image",
-            args={
-                "image_path": str(all_images[0]),
-                "zone_id": _extract_zone_hint(user_text, ui_ctx) or "zone_1",
-            },
+            args=img_args,
             session_id=session_id,
             username=username,
+            turn_id=turn_id,
+            source="multimodal_precheck",
+            ui_context=ui_ctx,
         )
         traces.append(img_tr)
+        prior_tool_outputs["diagnose_uploaded_image"] = img_out
         image_result = img_out
         yield ("tool_result", img_tr)
 
     engine_mode = "deterministic_offline"
+    fallback_from: str | None = None
+    llm_attempted = bool(load_llm_config(_runtime_dir(app))["configured"])
     reply: str | None = None
     for ev_name, payload in _iter_llm_react(
         db,
         app,
         session_id=session_id,
         username=username,
+        turn_id=turn_id,
         user_text=user_text,
         history=history,
         ui_context=ui_ctx,
@@ -918,6 +1176,7 @@ def iter_agent_turn(
         consultation_result=consultation_result,
         traces=traces,
         actions=actions,
+        prior_tool_outputs=prior_tool_outputs,
         stream_tokens=stream_tokens,
     ):
         if ev_name == "_reply":
@@ -928,17 +1187,21 @@ def iter_agent_turn(
     if reply is not None:
         engine_mode = "llm_function_calling"
     else:
+        if llm_attempted:
+            fallback_from = "llm_function_calling"
         for ev_name, payload in _iter_deterministic_react(
             db,
             app,
             session_id=session_id,
             username=username,
+            turn_id=turn_id,
             user_text=user_text,
             ui_context=ui_ctx,
             image_result=image_result,
             consultation_result=consultation_result,
             traces=traces,
             actions=actions,
+            prior_tool_outputs=prior_tool_outputs,
             stream_tokens=stream_tokens,
         ):
             if ev_name == "_reply":
@@ -947,11 +1210,31 @@ def iter_agent_turn(
                 yield (ev_name, payload)
 
     elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    action_ids = [a["action_id"] for a in actions if a.get("action_id")]
+    db.execute(
+        """INSERT OR REPLACE INTO agent_turns(
+             id, session_id, username, engine_mode, fallback_from,
+             tool_calls_json, action_ids_json, latency_ms, created_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+        (
+            turn_id,
+            session_id,
+            username,
+            engine_mode,
+            fallback_from,
+            json.dumps(traces, ensure_ascii=False),
+            json.dumps(action_ids, ensure_ascii=False),
+            elapsed_ms,
+            datetime.now(TZ).isoformat(timespec="seconds"),
+        ),
+    )
     yield (
         "_result",
         {
+            "turn_id": turn_id,
             "reply": reply or "",
             "engine_mode": engine_mode,
+            "fallback_from": fallback_from,
             "trace": traces,
             "actions": actions,
             "image_diagnosis": image_result,

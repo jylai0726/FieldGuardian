@@ -12,7 +12,17 @@ from flask import Blueprint, Response, g, jsonify, request, stream_with_context
 
 from fieldguardian.app.agent_alerts import scan_proactive_alerts
 from fieldguardian.app.agent_engine import QUICK_PROMPTS, iter_agent_turn, run_agent_turn
-from fieldguardian.app.agent_tools import TOOL_SPECS, execute_confirmed_action
+from fieldguardian.app.agent_extensions import validate_dispatch_on_site_execution
+from fieldguardian.app.agent_reinspection import (
+    analyze_reinspection_needs,
+    update_reinspection_todo,
+)
+from fieldguardian.app.agent_tools import (
+    TOOL_SPECS,
+    ActionConflictError,
+    execute_confirmed_action,
+    reject_pending_action,
+)
 from fieldguardian.app.audit import record_audit
 from fieldguardian.app.db import get_db
 from fieldguardian.app.llm_router import load_llm_config, save_llm_config, test_llm_connection
@@ -42,10 +52,19 @@ def _runtime_dir(app) -> Path:
     return user_config_dir()
 
 
+def _row_val(row, key: str, default=None):
+    try:
+        v = row[key]
+        return default if v is None else v
+    except (KeyError, IndexError, TypeError):
+        return default
+
+
 def _serialize_action(row) -> dict:
     return {
         "action_id": row["id"],
         "session_id": row["session_id"],
+        "turn_id": _row_val(row, "turn_id"),
         "tool_name": row["tool_name"],
         "title": row["title"],
         "summary": row["summary"],
@@ -54,6 +73,11 @@ def _serialize_action(row) -> dict:
         "safety_notes": _safe_json(row["safety_notes_json"], []),
         "blocked_by_safety": bool(row["blocked_by_safety"]),
         "status": row["status"],
+        "plan_id": _row_val(row, "plan_id"),
+        "plan_version": _row_val(row, "plan_version", 1),
+        "expires_at": _row_val(row, "expires_at"),
+        "revalidation_diff": _safe_json(_row_val(row, "revalidation_diff_json"), None),
+        "execution_status": _row_val(row, "execution_status", "idle"),
         "created_by": row["created_by"],
         "decided_by": row["decided_by"],
         "result": _safe_json(row["result_json"], None),
@@ -139,7 +163,100 @@ def setup_agent(app) -> None:
 
     @bp.get("/api/agent/alerts")
     def agent_alerts():
-        return jsonify(scan_proactive_alerts(get_db(), app))
+        page = request.args.get("page", 1, type=int) or 1
+        page_size = request.args.get("page_size", 20, type=int) or 20
+        include_all = str(request.args.get("include_all", "")).lower() in ("1", "true", "yes")
+        db = get_db()
+        res = scan_proactive_alerts(
+            db, app, page=page, page_size=page_size, include_all=include_all
+        )
+        db.commit()
+        return jsonify(res)
+
+    @bp.get("/api/agent/reinspection")
+    def agent_reinspection():
+        db = get_db()
+        zone_id = (request.args.get("zone_id") or "").strip() or None
+        window_hours = request.args.get("window_hours", 72, type=int) or 72
+        page = request.args.get("page", 1, type=int) or 1
+        page_size = request.args.get("page_size", 20, type=int) or 20
+        include_completed = str(request.args.get("include_completed", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        res = analyze_reinspection_needs(
+            db,
+            app,
+            zone_id=zone_id,
+            window_hours=window_hours,
+            sync_todos=True,
+            page=page,
+            page_size=page_size,
+            include_completed=include_completed,
+        )
+        db.commit()
+        return jsonify(res)
+
+    @bp.post("/api/agent/reinspection/todos/<tid>/<action>")
+    def agent_reinspection_todo_action(tid, action):
+        db = get_db()
+        data = request.get_json(silent=True) or {}
+        try:
+            res = update_reinspection_todo(
+                db,
+                tid,
+                action,
+                username=g.user["username"],
+                snooze_hours=int(data.get("snooze_hours") or 4),
+            )
+            db.commit()
+            return jsonify(res)
+        except ValueError as exc:
+            db.rollback()
+            return jsonify({"error": str(exc)}), 400
+
+    @bp.get("/api/agent/plans/<pid>")
+    def get_agent_plan(pid):
+        row = get_db().execute("SELECT * FROM agent_flight_plans WHERE id=?", (pid,)).fetchone()
+        if not row:
+            return jsonify({"error": "排班计划不存在"}), 404
+        return jsonify(
+            {
+                "plan_id": row["id"],
+                "version": row["version"],
+                "session_id": row["session_id"],
+                "mission_type": row["mission_type"],
+                "horizon_hours": row["horizon_hours"],
+                "drone_count": row["drone_count"],
+                "is_draft_only": bool(row["is_draft_only"]),
+                "missing_evidence": _safe_json(row["missing_evidence_json"], []),
+                "plan": _safe_json(row["plan_json"], {}),
+                "status": row["status"],
+                "created_by": row["created_by"],
+                "created_at": row["created_at"],
+                "expires_at": row["expires_at"],
+            }
+        )
+
+    @bp.post("/api/agent/dispatches/<int:did>/execute")
+    def execute_scheduled_dispatch(did):
+        db = get_db()
+        data = request.get_json(silent=True) or {}
+        try:
+            res = validate_dispatch_on_site_execution(
+                db,
+                app,
+                did,
+                operator=g.user["username"],
+                force_override=bool(data.get("force_override", False)),
+            )
+            db.commit()
+            status_code = 200 if res.get("can_execute", True) else 409
+            return jsonify(res), status_code
+        except ValueError as exc:
+            db.rollback()
+            return jsonify({"error": str(exc)}), 400
 
     @bp.get("/api/agent/sessions")
     def list_sessions():
@@ -332,8 +449,8 @@ def setup_agent(app) -> None:
         action_ids = [a["action_id"] for a in turn["actions"] if a.get("action_id")]
         cur = db.execute(
             """INSERT INTO agent_messages(
-                 session_id, role, content, engine_mode, trace_json, action_ids_json, latency_ms, created_at
-               ) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)""",
+                 session_id, role, content, engine_mode, trace_json, action_ids_json, latency_ms, turn_id, created_at
+               ) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?, ?)""",
             (
                 sid,
                 turn["reply"],
@@ -341,6 +458,7 @@ def setup_agent(app) -> None:
                 json.dumps(turn["trace"], ensure_ascii=False),
                 json.dumps(action_ids, ensure_ascii=False),
                 turn["latency_ms"],
+                turn.get("turn_id"),
                 _now_iso(),
             ),
         )
@@ -350,9 +468,11 @@ def setup_agent(app) -> None:
         return jsonify(
             {
                 "session_id": sid,
+                "turn_id": turn.get("turn_id"),
                 "message_id": cur.lastrowid,
                 "reply": turn["reply"],
                 "engine_mode": turn["engine_mode"],
+                "fallback_from": turn.get("fallback_from"),
                 "trace": turn["trace"],
                 "actions": turn["actions"],
                 "image_diagnosis": turn["image_diagnosis"],
@@ -421,8 +541,8 @@ def setup_agent(app) -> None:
                 action_ids = [a["action_id"] for a in turn["actions"] if a.get("action_id")]
                 cur = stream_db.execute(
                     """INSERT INTO agent_messages(
-                         session_id, role, content, engine_mode, trace_json, action_ids_json, latency_ms, created_at
-                       ) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?)""",
+                         session_id, role, content, engine_mode, trace_json, action_ids_json, latency_ms, turn_id, created_at
+                       ) VALUES (?, 'assistant', ?, ?, ?, ?, ?, ?, ?)""",
                     (
                         sid,
                         turn["reply"],
@@ -430,6 +550,7 @@ def setup_agent(app) -> None:
                         json.dumps(turn["trace"], ensure_ascii=False),
                         json.dumps(action_ids, ensure_ascii=False),
                         turn["latency_ms"],
+                        turn.get("turn_id"),
                         _now_iso(),
                     ),
                 )
@@ -442,9 +563,11 @@ def setup_agent(app) -> None:
                     "done",
                     {
                         "session_id": sid,
+                        "turn_id": turn.get("turn_id"),
                         "message_id": cur.lastrowid,
                         "reply": turn["reply"],
                         "engine_mode": turn["engine_mode"],
+                        "fallback_from": turn.get("fallback_from"),
                         "trace": turn["trace"],
                         "actions": turn["actions"],
                         "image_diagnosis": turn["image_diagnosis"],
@@ -453,6 +576,9 @@ def setup_agent(app) -> None:
                         "latency_ms": turn["latency_ms"],
                     },
                 )
+            except GeneratorExit:
+                stream_db.rollback()
+                return
             except Exception as exc:
                 stream_db.rollback()
                 yield _sse("error", {"error": str(exc)})
@@ -481,38 +607,55 @@ def setup_agent(app) -> None:
             )
             db.commit()
             return jsonify(res)
+        except ActionConflictError as exc:
+            # Note: needs_reapproval state was already persisted cleanly; do not rollback that marker
+            if exc.code != "revalidation_failed":
+                db.rollback()
+            return (
+                jsonify(
+                    {
+                        "error": exc.message,
+                        "code": exc.code,
+                        "action_id": exc.action_id or aid,
+                        "requires_reapproval": exc.code == "revalidation_failed",
+                        "diff": exc.diff,
+                    }
+                ),
+                409,
+            )
         except PermissionError as exc:
             db.rollback()
             return jsonify({"error": str(exc)}), 403
         except ValueError as exc:
             db.rollback()
             return jsonify({"error": str(exc)}), 400
+        except Exception as exc:
+            db.rollback()
+            app.logger.exception("HITL action %s execution failed and rolled back: %s", aid, exc)
+            return jsonify({"error": f"审批执行失败，已原子回滚且未产生部分写入：{exc}"}), 500
 
     @bp.post("/api/agent/actions/<aid>/reject")
     def reject_action(aid):
         db = get_db()
-        row = db.execute("SELECT * FROM agent_pending_actions WHERE id=?", (aid,)).fetchone()
-        if not row:
-            return jsonify({"error": "审批动作不存在"}), 404
-        if row["status"] != "pending":
-            return jsonify({"error": f"当前状态为 {row['status']}，无需重复取消"}), 400
-        now = _now_iso()
-        db.execute(
-            "UPDATE agent_pending_actions SET status='rejected', decided_by=?, decided_at=? WHERE id=?",
-            (g.user["username"], now, aid),
-        )
-        record_audit(
-            "agent.action.rejected", "agent_action", aid, status="ok", detail=row["tool_name"]
-        )
-        db.commit()
-        return jsonify(
-            {
-                "action_id": aid,
-                "status": "rejected",
-                "decided_by": g.user["username"],
-                "decided_at": now,
-            }
-        )
+        try:
+            res = reject_pending_action(db, aid, username=g.user["username"])
+            db.commit()
+            return jsonify(res)
+        except ActionConflictError as exc:
+            db.rollback()
+            return (
+                jsonify(
+                    {
+                        "error": exc.message,
+                        "code": exc.code,
+                        "action_id": exc.action_id or aid,
+                    }
+                ),
+                409,
+            )
+        except ValueError as exc:
+            db.rollback()
+            return jsonify({"error": str(exc)}), 404 if "不存在" in str(exc) else 400
 
     @bp.get("/api/agent/llm-config")
     def get_llm_config():

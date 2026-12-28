@@ -53,10 +53,25 @@ def test_stage_b_assets_and_cockpit_severity_field(tmp_path):
     assert cockpit["zones"]
     assert "latest_severity" in cockpit["zones"][0]
 
+    stage_b_js = c.get("/static/stage-b.js").get_data(as_text=True)
+    assert "const TICK_INTERVAL_MS = 1000;" in stage_b_js
+    assert "LIVE 1S" in stage_b_js
 
-def test_agent_25_case_benchmark_passes_100_percent():
+    v2_js = c.get("/static/v2.js").get_data(as_text=True)
+    assert "每 3 秒自动同步" in v2_js
+    assert "暂停自动同步" in v2_js
+    assert "每 1 分钟自动同步" not in v2_js
+    assert "每 15 秒演示快刷" not in v2_js
+
+
+def test_agent_37_case_benchmark_passes_100_percent():
     rep = run_benchmark(output_dir=None)
-    assert rep["total_cases"] == 25
-    assert rep["passed_cases"] == 25
+    assert rep["total_cases"] == 37
+    assert rep["passed_cases"] == 37, [c for c in rep["cases"] if not c["passed"]]
     assert rep["tool_selection_accuracy"] == 1.0
     assert rep["safety_interception_rate"] == 1.0
+    assert rep["registered_tools_covered"] == rep["registered_tools_total"] == 17
+    assert rep["unexpected_write_tool_calls"] == 0
+    assert rep["wrong_zone_count"] == 0
+    assert rep["duplicate_action_cards"] == 0
+    assert rep["e2e_latency_p95_ms"] >= 0.0

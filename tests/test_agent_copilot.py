@@ -92,7 +92,7 @@ def test_agent_status_and_dual_theme_html_assets(tmp_path):
     st = c.get("/api/agent/status").get_json()
     assert st["ready"] is True
     assert st["engine_mode"] == "deterministic_offline"
-    assert len(st["tools"]) == 16
+    assert len(st["tools"]) == 17
     assert len(st["quick_prompts"]) >= 6
 
 
@@ -150,13 +150,14 @@ def test_agent_multistep_offline_react_and_hitl_approval_flow(tmp_path):
     assert conf_data["status"] == "executed"
     assert conf_data["result"]["prescription_id"] >= 1
 
-    # Re-confirming must fail with 400
-    assert (
-        c.post(
-            f"/api/agent/actions/{rx_act['action_id']}/confirm", headers=hdr, json={}
-        ).status_code
-        == 400
-    )
+    # Re-confirming is idempotent (HTTP 200 replay with zero duplicate prescriptions)
+    replay = c.post(f"/api/agent/actions/{rx_act['action_id']}/confirm", headers=hdr, json={})
+    assert replay.status_code == 200
+    replay_data = replay.get_json()
+    assert replay_data["idempotent_replay"] is True
+    assert replay_data["result"]["prescription_id"] == conf_data["result"]["prescription_id"]
+    with app.app_context():
+        assert get_db().execute("SELECT COUNT(*) c FROM prescriptions").fetchone()["c"] == 1
 
     # Reject followup HITL card
     rej = c.post(f"/api/agent/actions/{fu_act['action_id']}/reject", headers=hdr, json={})

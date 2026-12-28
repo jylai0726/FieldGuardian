@@ -20,6 +20,15 @@ from uuid import uuid4
 from fieldguardian.app.auth import DEFAULT_PASSWORD_HASH, DEFAULT_USERNAME
 from fieldguardian.common.fileio import atomic_write_via, write_json
 
+DEMO_SEED_ACCOUNT = {
+    "username": DEFAULT_USERNAME,
+    "password_hash": DEFAULT_PASSWORD_HASH,
+    "role": "admin",
+    "display_name": "演示管理员 (404)",
+    "enabled": 1,
+    "must_change_password": 0,
+}
+
 EPHEMERAL_TABLES = (
     "auth_sessions",
     "phone_pairings",
@@ -78,20 +87,39 @@ def prepare_seed_data(
                     db.execute(f"DELETE FROM {table}")
 
             if _table_exists(db, "users"):
-                db.execute("DELETE FROM users WHERE username != ?", (DEFAULT_USERNAME,))
-                db.execute(
-                    """INSERT OR IGNORE INTO users(username, password_hash, role, display_name, enabled, created_at)
-                    VALUES (?, ?, 'admin', '系统管理员 (404)', 1, ?)""",
-                    (
-                        DEFAULT_USERNAME,
-                        DEFAULT_PASSWORD_HASH,
-                        datetime.now(UTC).isoformat(timespec="seconds"),
-                    ),
-                )
-                db.execute(
-                    "UPDATE users SET display_name='系统管理员 (404)', enabled=1 WHERE username=?",
-                    (DEFAULT_USERNAME,),
-                )
+                # Rebuild factory demo account cleanly from independent DEMO_SEED_ACCOUNT definition
+                # instead of inheriting potentially modified personal password hashes or extra users.
+                db.execute("DELETE FROM users")
+                user_cols = {r[1] for r in db.execute("PRAGMA table_info(users)")}
+                stamp = datetime.now(UTC).isoformat(timespec="seconds")
+                if {"role", "display_name", "enabled", "must_change_password", "updated_at"}.issubset(
+                    user_cols
+                ):
+                    db.execute(
+                        """INSERT INTO users(
+                             username, password_hash, role, display_name,
+                             enabled, must_change_password, created_at, updated_at
+                           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                        (
+                            DEMO_SEED_ACCOUNT["username"],
+                            DEMO_SEED_ACCOUNT["password_hash"],
+                            DEMO_SEED_ACCOUNT["role"],
+                            DEMO_SEED_ACCOUNT["display_name"],
+                            DEMO_SEED_ACCOUNT["enabled"],
+                            DEMO_SEED_ACCOUNT["must_change_password"],
+                            stamp,
+                            stamp,
+                        ),
+                    )
+                else:
+                    db.execute(
+                        "INSERT INTO users(username, password_hash, created_at) VALUES (?, ?, ?)",
+                        (
+                            DEMO_SEED_ACCOUNT["username"],
+                            DEMO_SEED_ACCOUNT["password_hash"],
+                            stamp,
+                        ),
+                    )
 
             if not include_non_demo and _table_exists(db, "tasks"):
                 db.execute("DELETE FROM tasks WHERE is_demo = 0")
@@ -149,6 +177,12 @@ def prepare_seed_data(
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":
                 raise RuntimeError(f"SQLite integrity_check 失败：{integrity}")
+            db.execute("PRAGMA foreign_keys = ON")
+            fk_issues = db.execute("PRAGMA foreign_key_check").fetchall()
+            if fk_issues:
+                raise RuntimeError(
+                    f"SQLite foreign_key_check 失败（{len(fk_issues)} 条外键异常）：{fk_issues[:5]}"
+                )
 
             referenced_keys = [
                 r[0]
@@ -206,11 +240,15 @@ def prepare_seed_data(
             "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
             "source_db": str(src_db.name),
             "include_non_demo": include_non_demo,
+            "demo_account": DEMO_SEED_ACCOUNT["username"],
+            "demo_account_rebuilt": True,
+            "foreign_key_violations": 0,
             "db_sha256": db_sha256,
             "db_size_bytes": dst_db.stat().st_size,
             "upload_files_copied": copied,
             "upload_files_missing": missing_files,
             "table_counts": counts,
+            "manual_review_notice": "只读校验无法代替对演示图片内容与分发授权的人工确认，对外发布前请人工复核 seed_data/uploads/。",
         }
         write_json(out_dir / "manifest.json", manifest)
         return manifest

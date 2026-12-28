@@ -20,7 +20,7 @@
     pendingFileUrls: [],
     llmConfig: null,
     alerts: [],
-    alertsMeta: { total: 0, critical_count: 0, high_count: 0 },
+    alertsMeta: { total: 0, critical_count: 0, high_count: 0, page: 1, page_size: 10, pages: 1, has_more: false },
     recording: false,
     speechRec: null,
     speechBaseText: '',
@@ -52,7 +52,10 @@
     const resp = await fetch(url, { credentials: 'same-origin', ...options, headers });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      throw new Error(data.error || `请求失败 (${resp.status})`);
+      const err = new Error(data.error || `请求失败 (${resp.status})`);
+      err.httpStatus = resp.status;
+      err.payload = data;
+      throw err;
     }
     return data;
   }
@@ -203,6 +206,7 @@
       act.blocked_by_safety ? 'is-blocked' : '',
       act.status === 'executed' ? 'is-executed' : '',
       act.status === 'rejected' ? 'is-rejected' : '',
+      act.status === 'needs_reapproval' ? 'is-reapproval' : '',
     ].filter(Boolean).join(' ');
 
     const statusBadge = act.blocked_by_safety
@@ -211,7 +215,9 @@
         ? '<span class="badge green">已审批执行</span>'
         : act.status === 'rejected'
           ? '<span class="badge">已取消</span>'
-          : '<span class="badge yellow">待人工审批</span>';
+          : act.status === 'needs_reapproval'
+            ? '<span class="badge red">依据已变·需重审</span>'
+            : '<span class="badge yellow">待人工审批</span>';
 
     const notesHtml = (act.safety_notes || []).length
       ? `<ul class="agent-safety-list">${act.safety_notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>`
@@ -236,6 +242,12 @@
           <div class="agent-pv-row">${rxPill}${foliarPills}</div>
         </div>`;
     } else if (pv.kind === 'batch_flight_dispatch' && Array.isArray(pv.sorties) && pv.sorties.length) {
+      const planMeta = pv.plan_id
+        ? `<div class="agent-pv-row"><span class="agent-pv-pill">🆔 ${esc(pv.plan_id)} v${esc(pv.plan_version || 1)}</span>${pv.expires_at ? `<span class="agent-pv-pill">⏳ 有效期至 ${esc(String(pv.expires_at).slice(5, 16).replace('T', ' '))}</span>` : ''}</div>`
+        : '';
+      const srcPills = Array.isArray(pv.zone_forecast_sources) && pv.zone_forecast_sources.length
+        ? `<div class="agent-pv-row">${pv.zone_forecast_sources.map(zs => `<span class="agent-pv-pill ${zs.is_live_forecast ? 'is-rx' : ''}">${esc(zs.zone_name)}：${esc(zs.forecast_source_label || zs.forecast_source)}</span>`).join('')}</div>`
+        : '';
       const rowsHtml = pv.sorties.slice(0, 6).map(s => `
         <div class="agent-sortie-row">
           <span class="agent-sortie-uav">${esc(s.uav_id)}</span>
@@ -245,12 +257,28 @@
         </div>`).join('');
       previewHtml = `
         <div class="agent-card-preview">
+          ${planMeta}
           <div class="agent-pv-row">
             <span class="agent-pv-pill">🚁 ${esc(pv.scheduled_count)} 航次 / ${esc(pv.total_area_mu)} 亩</span>
             <span class="agent-pv-pill">🔋 电池 ${esc(pv.total_battery_packs)} 组</span>
             ${pv.total_tank_refills ? `<span class="agent-pv-pill is-foliar">🧴 补液 ${esc(pv.total_tank_refills)} 次 (${esc(pv.total_water_liters)}L)</span>` : ''}
           </div>
+          ${srcPills}
           <div class="agent-sortie-list">${rowsHtml}</div>
+        </div>`;
+    }
+
+    let diffHtml = '';
+    if (act.revalidation_diff && Array.isArray(act.revalidation_diff.changes) && act.revalidation_diff.changes.length) {
+      const diffRows = act.revalidation_diff.changes.slice(0, 5).map(ch => `
+        <div class="agent-diff-row">
+          <strong>${esc(ch.zone_name || ch.zone_id || '-')}</strong>
+          <span>${esc(ch.reason || ch.field || '依据变化')}</span>
+        </div>`).join('');
+      diffHtml = `
+        <div class="agent-diff-box">
+          <strong>⚠️ 确认前复核检测到依据变化，请重新规划并确认：</strong>
+          ${diffRows}
         </div>`;
     }
 
@@ -260,6 +288,11 @@
         <div class="agent-action-btns">
           <button type="button" class="btn primary" data-agent-confirm="${esc(act.action_id)}">✓ 确认执行</button>
           <button type="button" class="btn" data-agent-reject="${esc(act.action_id)}">取消</button>
+        </div>`;
+    } else if (act.status === 'needs_reapproval') {
+      buttonsHtml = `
+        <div class="agent-action-btns">
+          <button type="button" class="btn" data-agent-reject="${esc(act.action_id)}">关闭旧审批单</button>
         </div>`;
     } else if (act.status === 'executed' && act.result) {
       const pdfLink = act.result.pdf_url
@@ -280,6 +313,7 @@
         </div>
         <p class="agent-action-summary">${esc(act.summary)}</p>
         ${previewHtml}
+        ${diffHtml}
         ${notesHtml}
         ${buttonsHtml}
       </div>`;
@@ -465,25 +499,59 @@
       return;
     }
     panel.classList.remove('is-hidden');
-    titleEl.textContent = `🚨 主动巡检预警（${total} 条 · 严重 ${state.alertsMeta.critical_count || 0}）`;
-    listEl.innerHTML = state.alerts.map((al, idx) => `
+    const curPage = Number(state.alertsMeta.page || 1);
+    const totalPages = Number(state.alertsMeta.pages || 1);
+    titleEl.textContent = `🚨 主动巡检预警（共 ${total} 条 · 严重 ${state.alertsMeta.critical_count || 0}${totalPages > 1 ? ` · 第 ${curPage}/${totalPages} 页` : ''}）`;
+    const rowsHtml = state.alerts.map((al, idx) => {
+      const linksHtml = Array.isArray(al.evidence_links) && al.evidence_links.length
+        ? `<div class="agent-evidence-links">${al.evidence_links.map(lk => (
+          lk.url && lk.url.startsWith('#')
+            ? `<a class="agent-ev-link" href="${esc(lk.url)}">🔗 ${esc(lk.label)}</a>`
+            : `<a class="agent-ev-link" href="${esc(lk.url || '#')}" target="_blank" rel="noopener">🖼️ ${esc(lk.label)}</a>`
+        )).join('')}</div>`
+        : '';
+      const todoBtns = al.todo_id
+        ? `<div class="agent-todo-actions">
+            <button type="button" class="agent-mini-btn" data-todo-id="${esc(al.todo_id)}" data-todo-act="acknowledge">确认</button>
+            <button type="button" class="agent-mini-btn" data-todo-id="${esc(al.todo_id)}" data-todo-act="snooze">稍后</button>
+            <button type="button" class="agent-mini-btn" data-todo-id="${esc(al.todo_id)}" data-todo-act="complete">完成</button>
+          </div>`
+        : '';
+      return `
       <div class="agent-alert-item is-${esc(al.severity || 'medium')}">
         <div class="agent-alert-body">
           <strong>${esc(al.title)}</strong>
           <small>${esc(al.detail)}</small>
+          ${linksHtml}
+          ${todoBtns}
         </div>
         <button type="button" class="agent-mini-btn is-accent agent-alert-go" data-alert-idx="${idx}">${esc(al.action_label || 'AI 处置')}</button>
-      </div>`).join('');
+      </div>`;
+    }).join('');
+    const pagerHtml = totalPages > 1
+      ? `<div class="agent-alerts-pager">
+          <button type="button" class="agent-mini-btn" data-alert-page="${curPage - 1}" ${curPage <= 1 ? 'disabled' : ''}>上一页</button>
+          <span class="v2-muted">第 ${curPage} / ${totalPages} 页（共 ${total} 条）</span>
+          <button type="button" class="agent-mini-btn" data-alert-page="${curPage + 1}" ${curPage >= totalPages ? 'disabled' : ''}>下一页</button>
+        </div>`
+      : '';
+    listEl.innerHTML = rowsHtml + pagerHtml;
   }
 
-  async function refreshProactiveAlerts() {
+  async function refreshProactiveAlerts(pageOverride = null) {
     try {
-      const data = await agentFetch('/api/agent/alerts');
+      const targetPage = Math.max(1, Number(pageOverride || state.alertsMeta.page || 1));
+      const pageSize = Number(state.alertsMeta.page_size || 10);
+      const data = await agentFetch(`/api/agent/alerts?page=${targetPage}&page_size=${pageSize}`);
       state.alerts = Array.isArray(data.alerts) ? data.alerts : [];
       state.alertsMeta = {
         total: data.total || 0,
         critical_count: data.critical_count || 0,
         high_count: data.high_count || 0,
+        page: data.page || 1,
+        page_size: data.page_size || pageSize,
+        pages: data.pages || 1,
+        has_more: Boolean(data.has_more),
       };
       renderProactiveAlerts();
     } catch (_) {
@@ -800,11 +868,26 @@
         }
       }
       renderMessages();
-      notify(decision === 'confirm' ? '已审批确认并执行落库（已记入审计日志）' : '已取消该待审批操作');
+      if (decision === 'confirm' && res.idempotent_replay) {
+        notify('该审批单已执行过，已幂等返回既有执行结果');
+      } else {
+        notify(decision === 'confirm' ? '已审批确认并执行落库（已记入审计日志）' : '已取消该待审批操作');
+      }
       if (decision === 'confirm' && typeof window.render === 'function') {
         window.render();
       }
     } catch (err) {
+      if (err && err.httpStatus === 409 && err.payload && err.payload.requires_reapproval) {
+        for (const m of state.messages) {
+          for (const act of m.actions || []) {
+            if (act.action_id === actionId) {
+              act.status = 'needs_reapproval';
+              act.revalidation_diff = err.payload.diff || null;
+            }
+          }
+        }
+        renderMessages();
+      }
       notify(err.message, true);
     }
   }
@@ -871,7 +954,7 @@
     drawer.querySelector('#agent-new-session-btn').addEventListener('click', () => {
       state.currentSessionId = null;
       state.messages = [];
-      clearPendingFile();
+      clearPendingFiles();
       renderSessionSelect();
       renderMessages();
     });
@@ -973,7 +1056,26 @@
     const fileInput = drawer.querySelector('#agent-file-input');
     drawer.querySelector('#agent-attach-btn').addEventListener('click', () => fileInput.click());
     drawer.querySelector('#agent-voice-btn').addEventListener('click', toggleVoiceRecognition);
-    drawer.querySelector('#agent-alerts-list').addEventListener('click', (ev) => {
+    drawer.querySelector('#agent-alerts-list').addEventListener('click', async (ev) => {
+      const pageBtn = ev.target.closest('[data-alert-page]');
+      if (pageBtn) {
+        await refreshProactiveAlerts(Number(pageBtn.dataset.alertPage));
+        return;
+      }
+      const todoBtn = ev.target.closest('[data-todo-id][data-todo-act]');
+      if (todoBtn) {
+        try {
+          await agentFetch(
+            `/api/agent/reinspection/todos/${encodeURIComponent(todoBtn.dataset.todoId)}/${encodeURIComponent(todoBtn.dataset.todoAct)}`,
+            { method: 'POST', body: {} },
+          );
+          notify('复检待办状态已更新');
+          await refreshProactiveAlerts();
+        } catch (err) {
+          notify(err.message, true);
+        }
+        return;
+      }
       const btn = ev.target.closest('[data-alert-idx]');
       if (!btn) return;
       const al = state.alerts[Number(btn.dataset.alertIdx)];
@@ -1033,6 +1135,7 @@
     const cmds = [
       // 1. Agent & Presentation Actions
       { group: '智能体与演示控制', title: '打开 / 切换 AI 农艺副驾驶', sub: '多步 SSE 流式工具编排 + 多图会诊 + 48h 联防排班', kbd: 'Ctrl+J', run: () => setOpen(true) },
+      { group: '智能体与演示控制', title: '地块复检助手（补拍与可比性核查）', sub: '只读核查已处理地块的补拍清单、前后原图证据与人工/算法判定', kbd: 'Recheck', run: () => { setOpen(true); sendMessage('昨天处理过的地块，今天哪些需要补拍？为什么？'); } },
       { group: '智能体与演示控制', title: '多图会诊 + 土壤缺素联合处方', sub: '鉴别真菌侵染与 N/Zn/B/Fe 缺素，起草杀菌剂+叶面微肥联施单', kbd: 'Joint', run: () => { setOpen(true); sendMessage('请结合 1 号小麦田的土壤微素档案与近期病害情况，做一次侵染性病害与缺素鉴别，并起草杀菌剂+叶面微肥联合处方。'); } },
       { group: '智能体与演示控制', title: '48h 多田块协同联防排班规划', sub: '统筹未来 48h 气象窗口、无人机航次、电池与药箱补给', kbd: 'Fleet', run: () => { setOpen(true); sendMessage('结合未来 48 小时逐小时气象预报，帮我统筹规划所有监测区的无人机联防飞防航次、电池与药箱补给，并生成批量排班审批单。'); } },
       { group: '智能体与演示控制', title: '启动语音问诊（中文语音转指令）', sub: '打开 AI 副驾驶并调用 Web Speech API 麦克风', kbd: 'Voice', run: () => { setOpen(true); setTimeout(toggleVoiceRecognition, 180); } },

@@ -173,6 +173,28 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "required": [],
         },
     },
+    {
+        "name": "get_reinspection_assistant",
+        "access": "read",
+        "title": "地块复检助手（补拍清单、证据链与可比性核查）",
+        "description": "只读核查已施药/到期复检地块，按作业 ID 关联施药前后照片、病情报告与人工复核记录，输出待天气改善/已逾期/证据不足原因及补拍清单（不可比时不输出防效百分比）。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "zone_id": {
+                    "type": "string",
+                    "description": "可选，监测区 ID 或名称（留空则检查全部已启用地块）",
+                },
+                "window_hours": {
+                    "type": "integer",
+                    "description": "可选，回溯时间窗小时数（默认 72，范围 12-336）",
+                },
+                "page": {"type": "integer", "description": "页码（默认 1）"},
+                "page_size": {"type": "integer", "description": "每页条数（默认 20，最大 100）"},
+            },
+            "required": [],
+        },
+    },
     # ---- 6 HITL Write-Approved Tools ----
     {
         "name": "propose_prescription_order",
@@ -303,9 +325,195 @@ def openai_tool_definitions() -> list[dict[str, Any]]:
     ]
 
 
+ZONE_REQUIRED_TOOLS = frozenset(
+    {
+        "assess_zone_flight_safety",
+        "check_spray_compliance",
+        "consult_multi_photos_with_soil",
+        "propose_prescription_order",
+        "propose_joint_prescription_order",
+        "propose_followup_schedule",
+    }
+)
+
+ZONE_OPTIONAL_TOOLS = frozenset(
+    {
+        "get_zone_disease_status",
+        "get_closed_loop_history",
+        "get_reinspection_assistant",
+        "propose_export_pdf_report",
+        "diagnose_uploaded_image",
+    }
+)
+
+
+def _match_zone_strict(rows: list[Any], zone_hint: str) -> Any | None:
+    hint = zone_hint.strip().lower()
+    if not hint:
+        return None
+    for r in rows:
+        if r["id"].lower() == hint:
+            return r
+    for r in rows:
+        if hint in (r["name"] or "").lower() or hint in (r["region"] or "").lower():
+            return r
+    crop_aliases = {
+        "wheat": ("小麦", "麦田", "zone_1", "1号", "一号"),
+        "corn": ("玉米", "苞米", "zone_2", "2号", "二号"),
+        "soybean": ("大豆", "黄豆", "zone_3", "3号", "三号"),
+    }
+    for crop_id, aliases in crop_aliases.items():
+        if any(a in hint for a in aliases):
+            for r in rows:
+                if (r["crop"] or "").lower() == crop_id or any(
+                    a in (r["name"] or "").lower() for a in aliases
+                ):
+                    return r
+    return None
+
+
+def validate_tool_args(
+    db,
+    tool_name: str,
+    args: dict[str, Any] | None,
+    *,
+    ui_context: dict[str, Any] | None = None,
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Unified parameter validator shared by online LLM calls, offline deterministic calls, and MCP.
+
+    Returns ``(normalized_args, error_payload_or_None)``. In multi-zone farms, missing or invalid
+    ``zone_id`` on zone-scoped tools returns an explicit clarification payload instead of silently
+    defaulting to the first zone.
+    """
+    spec = TOOL_MAP.get(tool_name)
+    if not spec:
+        return {}, {"error": f"未注册工具：{tool_name}"}
+    if args is not None and not isinstance(args, dict):
+        return {}, {
+            "error": "工具参数必须为 JSON 对象",
+            "needs_clarification": True,
+            "missing_fields": [],
+        }
+    clean = dict(args or {})
+    missing: list[str] = []
+    invalid: dict[str, str] = {}
+
+    # 1. Explicit schema-required inputs
+    if tool_name == "query_disease_knowledge" and not str(clean.get("query") or "").strip():
+        missing.append("query")
+    if tool_name == "propose_switch_camera_model" and not str(clean.get("model_id") or "").strip():
+        missing.append("model_id")
+    if tool_name == "diagnose_uploaded_image" and not str(clean.get("image_path") or "").strip():
+        missing.append("image_path")
+
+    # 2. Numeric & enum bounds
+    if "mission_type" in clean and clean["mission_type"] is not None:
+        mt = str(clean["mission_type"]).strip().lower()
+        if mt not in ("spray", "scout"):
+            invalid["mission_type"] = "作业类型须为 spray 或 scout"
+        else:
+            clean["mission_type"] = mt
+
+    for field, lo, hi, label in (
+        ("horizon_hours", 12, 72, "排班窗口小时数"),
+        ("drone_count", 1, 4, "并发无人机架数"),
+        ("delay_hours", 1, 720, "复检间隔小时数"),
+        ("severity_level", 0, 4, "严重度等级"),
+        ("limit", 1, 50, "查询条数上限"),
+        ("window_hours", 12, 336, "回溯时间窗小时数"),
+        ("page", 1, 1000, "页码"),
+        ("page_size", 1, 100, "每页条数"),
+    ):
+        if field in clean and clean[field] is not None and clean[field] != "":
+            val = clean[field]
+            try:
+                if isinstance(val, bool):
+                    raise ValueError
+                iv = int(val)
+            except (TypeError, ValueError):
+                invalid[field] = f"{label}须为整数"
+            else:
+                if not (lo <= iv <= hi):
+                    invalid[field] = f"{label}须在 {lo}–{hi} 范围内（收到 {iv}）"
+                else:
+                    clean[field] = iv
+
+    # 3. Zone resolution & multi-zone anti-default guard
+    if db is not None and (tool_name in ZONE_REQUIRED_TOOLS or tool_name in ZONE_OPTIONAL_TOOLS):
+        enabled_zones = db.execute(
+            "SELECT id, name, region, crop FROM sensor_zones WHERE enabled=1 ORDER BY id"
+        ).fetchall()
+        avail = [{"zone_id": r["id"], "name": r["name"]} for r in enabled_zones]
+        raw_zone = str(clean.get("zone_id") or "").strip()
+
+        # Prescription with explicit severity_report_id can infer zone from that report
+        if (
+            not raw_zone
+            and tool_name in ("propose_prescription_order", "propose_joint_prescription_order")
+            and clean.get("severity_report_id")
+        ):
+            try:
+                rep_row = db.execute(
+                    "SELECT zone_id FROM severity_reports WHERE id=?",
+                    (int(clean["severity_report_id"]),),
+                ).fetchone()
+                if rep_row:
+                    raw_zone = str(rep_row["zone_id"])
+            except (TypeError, ValueError):
+                invalid["severity_report_id"] = "severity_report_id 须为有效整数"
+
+        if raw_zone:
+            matched = _match_zone_strict(enabled_zones, raw_zone)
+            if matched is None:
+                return clean, {
+                    "error": f"未找到监测区「{raw_zone}」，请从已启用地块中选择明确地块",
+                    "needs_clarification": True,
+                    "missing_fields": ["zone_id"],
+                    "invalid_fields": {"zone_id": f"不存在的监测区：{raw_zone}"},
+                    "available_zones": avail,
+                }
+            clean["zone_id"] = matched["id"]
+        elif tool_name in ZONE_REQUIRED_TOOLS:
+            ctx_zone = str((ui_context or {}).get("zone_id") or "").strip()
+            if ctx_zone:
+                matched_ctx = _match_zone_strict(enabled_zones, ctx_zone)
+                if matched_ctx is not None:
+                    clean["zone_id"] = matched_ctx["id"]
+            if not clean.get("zone_id"):
+                if len(enabled_zones) == 1:
+                    clean["zone_id"] = enabled_zones[0]["id"]
+                else:
+                    return clean, {
+                        "error": "缺少目标监测区参数（当前存在多个地块，系统不会默选第一块地，请明确指定地块）",
+                        "needs_clarification": True,
+                        "missing_fields": ["zone_id"],
+                        "available_zones": avail,
+                    }
+
+    if missing or invalid:
+        parts: list[str] = []
+        if missing:
+            parts.append(f"缺少必填参数：{', '.join(missing)}")
+        if invalid:
+            parts.append("参数校验失败：" + "；".join(f"{k}: {v}" for k, v in invalid.items()))
+        return clean, {
+            "error": "；".join(parts),
+            "needs_clarification": True,
+            "missing_fields": missing,
+            "invalid_fields": invalid,
+        }
+
+    return clean, None
+
+
 def summarize_tool_output(tool_name: str, out: dict[str, Any]) -> str:
     if out.get("error"):
         return f"执行失败：{out['error']}"
+    if tool_name == "get_reinspection_assistant":
+        return (
+            f"核查 {out.get('total', 0)} 项复检记录：需补拍/跟进 {out.get('needs_reshoot_count', 0)} 项，"
+            f"前后可比 {out.get('comparable_count', 0)} 项"
+        )
     if tool_name == "get_cockpit_overview":
         k = out.get("kpis", {})
         return f"已读取 {out.get('zone_count', 0)} 个监测区；待复核 {k.get('pending_reviews', 0)}、待审处方 {k.get('pending_prescriptions', 0)}、待复检 {k.get('scheduled_followups', 0)}"

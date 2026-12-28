@@ -53,7 +53,7 @@ def alerts_cmd(as_json: bool) -> None:
     help="将 JSON/Markdown 评测报告额外输出到指定目录（默认写入本次 run 目录）。",
 )
 def eval_cmd(output: Path | None) -> int:
-    """运行 25 用例农艺智能体评测基准，并记入 runs/_workspace/eval/。"""
+    """运行 37 用例农艺智能体评测基准，并记入 runs/_workspace/eval/。"""
     cfg = {"output_dir": str(output) if output is not None else "run_dir"}
     with start_run("eval", config=cfg, command="fg agent eval") as run:
         target_dir = output or run.dir
@@ -66,7 +66,13 @@ def eval_cmd(output: Path | None) -> int:
             failed_cases=failed_cases,
             overall_pass_rate=report["overall_pass_rate"],
             safety_interception_rate=report["safety_interception_rate"],
+            registered_tools_covered=report.get("registered_tools_covered"),
+            registered_tools_total=report.get("registered_tools_total"),
+            unexpected_write_tool_calls=report.get("unexpected_write_tool_calls", 0),
+            wrong_zone_count=report.get("wrong_zone_count", 0),
+            duplicate_action_cards=report.get("duplicate_action_cards", 0),
             latency_p50_ms=report["latency_p50_ms"],
+            e2e_latency_p95_ms=report.get("e2e_latency_p95_ms"),
         )
         if report["passed_cases"] != report["total_cases"]:
             run.mark_failed(
@@ -76,8 +82,12 @@ def eval_cmd(output: Path | None) -> int:
             )
     click.echo(
         f"智能体评测完成：{report['passed_cases']}/{report['total_cases']} 通过"
-        f"（工具准确率 {report['tool_selection_accuracy'] * 100:.1f}%，"
+        f"（工具覆盖 {report.get('registered_tools_covered', '-')}/{report.get('registered_tools_total', '-')}，"
+        f"工具准确率 {report['tool_selection_accuracy'] * 100:.1f}%，"
         f"红线拦截率 {report['safety_interception_rate'] * 100:.1f}%，"
-        f"P50 {report['latency_p50_ms']} ms）"
+        f"非预期写卡 {report.get('unexpected_write_tool_calls', 0)}，"
+        f"错地 {report.get('wrong_zone_count', 0)}，"
+        f"重卡 {report.get('duplicate_action_cards', 0)}，"
+        f"端到端 P95 {report.get('e2e_latency_p95_ms', report['latency_p50_ms'])} ms）"
     )
     return 0 if report["passed_cases"] == report["total_cases"] else 1

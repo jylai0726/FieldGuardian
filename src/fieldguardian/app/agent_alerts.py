@@ -1,10 +1,14 @@
-"""Proactive Field Monitoring Alert Agent (weather redlines, severe disease, live camera & due followups)."""
+"""Proactive Field Monitoring Alert Agent (weather redlines, severe disease, live camera & due followups).
+
+Supports full summary totals + paginated detail slices so no alert or reinspection todo is silently dropped.
+"""
 
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from fieldguardian.app.agent_reinspection import analyze_reinspection_needs
 from fieldguardian.app.flight_ml import _hard_safety_checks
 
 TZ = timezone(timedelta(hours=8))
@@ -26,8 +30,15 @@ def _parse_dt(raw: str | None) -> datetime | None:
         return None
 
 
-def scan_proactive_alerts(db, app) -> dict[str, Any]:
-    """Run deterministic proactive field scan across live sensors, disease severity, camera & followups."""
+def scan_proactive_alerts(
+    db,
+    app,
+    *,
+    page: int = 1,
+    page_size: int = 20,
+    include_all: bool = False,
+) -> dict[str, Any]:
+    """Run deterministic proactive field scan across sensors, disease severity, camera & all active followups."""
     alerts: list[dict[str, Any]] = []
     now = datetime.now(TZ)
 
@@ -118,42 +129,88 @@ def scan_proactive_alerts(db, app) -> dict[str, Any]:
                     }
                 )
 
-    # 3. Overdue or soon-due followup schedules (within 24h)
+    # 3. ALL overdue, weather-blocked, or soon-due followup schedules (NO LIMIT 8 truncation!)
+    reinspection = analyze_reinspection_needs(
+        db, app, sync_todos=True, page=1, page_size=500, include_completed=False
+    )
+    reinsp_by_fid = {int(it["followup_id"]): it for it in reinspection.get("items") or []}
+
     fups = db.execute(
-        """SELECT f.id, f.zone_id, f.delay_hours, f.due_at, z.name AS zone_name
+        """SELECT f.id, f.zone_id, f.delay_hours, f.due_at, f.status, z.name AS zone_name
            FROM followup_schedules f
            LEFT JOIN sensor_zones z ON z.id = f.zone_id
-           WHERE f.status = 'scheduled'
-           ORDER BY f.due_at ASC LIMIT 8"""
+           WHERE f.status IN ('scheduled', 'waiting_weather', 'dispatched')
+           ORDER BY f.due_at ASC, f.id ASC"""
     ).fetchall()
     for fu in fups:
         due_dt = _parse_dt(fu["due_at"])
         if due_dt is None:
             continue
         delta_h = (due_dt - now).total_seconds() / 3600.0
-        if delta_h <= 24.0:
+        reinsp = reinsp_by_fid.get(int(fu["id"]))
+        todo = (reinsp or {}).get("todo")
+        # Skip completed or actively snoozed todos in alert stream
+        if todo and todo.get("status") == "completed":
+            continue
+        if todo and todo.get("status") == "snoozed":
+            sn_dt = _parse_dt(todo.get("snoozed_until"))
+            if sn_dt is not None and now < sn_dt:
+                continue
+
+        if delta_h <= 24.0 or (reinsp and reinsp.get("needs_reshoot")):
             zname = fu["zone_name"] or fu["zone_id"]
             overdue = delta_h < 0
+            reason_code = (reinsp or {}).get("reason_code") or (
+                "overdue" if overdue else "insufficient_evidence"
+            )
+            reason_labels = (reinsp or {}).get("reason_labels") or []
+            suffix = (
+                " / ".join(reason_labels)
+                if reason_labels
+                else ("已逾期" if overdue else "24h 内到期")
+            )
             alerts.append(
                 {
                     "id": f"followup-{fu['id']}",
-                    "severity": "medium",
+                    "followup_id": int(fu["id"]),
+                    "todo_id": (todo or {}).get("todo_id"),
+                    "todo_status": (todo or {}).get("status", "open"),
+                    "reason_code": reason_code,
+                    "severity": "high" if overdue else "medium",
                     "category": "followup_due",
                     "zone_id": fu["zone_id"],
                     "zone_name": zname,
-                    "title": f"{zname} 闭环复检{'已逾期' if overdue else '24h 内到期'}",
-                    "detail": f"复检工单 #{fu['id']} 计划截止时间 {fu['due_at']}，请核查航拍复检进度并评估防效变化。",
-                    "suggested_prompt": f"查看 {zname} 的历史处方与复检闭环进度，评估当前是否适合无人机复检飞行。",
-                    "action_label": "核查复检进度",
+                    "title": f"{zname} 复检待核查（{suffix}）",
+                    "detail": (reinsp or {}).get("summary")
+                    or f"复检工单 #{fu['id']} 计划截止时间 {fu['due_at']}，请核查航拍复检进度并评估防效变化。",
+                    "evidence_links": (reinsp or {}).get("evidence_links") or [],
+                    "suggested_prompt": "昨天处理过的地块，今天哪些需要补拍？为什么？",
+                    "action_label": "核查补拍与证据",
                 }
             )
 
     rank = {"critical": 0, "high": 1, "medium": 2, "low": 3}
-    alerts.sort(key=lambda a: (rank.get(a["severity"], 9), a["zone_id"]))
+    alerts.sort(key=lambda a: (rank.get(a["severity"], 9), a["zone_id"], a["id"]))
+
+    total = len(alerts)
+    p_size = max(1, min(100, int(page_size)))
+    p_num = max(1, int(page))
+    pages = max(1, (total + p_size - 1) // p_size)
+    if include_all:
+        sliced = alerts
+    else:
+        offset = (p_num - 1) * p_size
+        sliced = alerts[offset : offset + p_size]
+
     return {
         "generated_at": _now_iso(),
-        "total": len(alerts),
+        "total": total,
         "critical_count": sum(1 for a in alerts if a["severity"] == "critical"),
         "high_count": sum(1 for a in alerts if a["severity"] == "high"),
-        "alerts": alerts[:12],
+        "medium_count": sum(1 for a in alerts if a["severity"] == "medium"),
+        "page": p_num,
+        "page_size": p_size,
+        "pages": pages,
+        "has_more": (not include_all) and p_num < pages,
+        "alerts": sliced,
     }

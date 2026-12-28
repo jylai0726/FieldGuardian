@@ -11,6 +11,7 @@ from fieldguardian.app.agent_extensions import (
     consult_multi_photos_with_soil,
     plan_multi_zone_flight_schedule,
 )
+from fieldguardian.app.agent_reinspection import analyze_reinspection_needs
 from fieldguardian.app.catalog import CROPS
 from fieldguardian.app.disease_profiles import PROFILES
 from fieldguardian.app.flight_ml import assess_zone_flight
@@ -45,13 +46,11 @@ def safe_json(val: Any, default: Any) -> Any:
         return default
 
 
-def resolve_zone(db, zone_hint: str | None) -> Any:
-    """Resolve zone by ID, name substring, crop keyword, or fallback to first enabled zone."""
+def resolve_zone_strict(db, zone_hint: str | None) -> Any:
+    """Resolve zone strictly by ID, name substring, or crop keyword; returns None if unmatched."""
     rows = db.execute("SELECT * FROM sensor_zones WHERE enabled=1 ORDER BY id").fetchall()
-    if not rows:
+    if not rows or not zone_hint:
         return None
-    if not zone_hint:
-        return rows[0]
     hint = str(zone_hint).strip().lower()
     for r in rows:
         if r["id"].lower() == hint:
@@ -71,7 +70,17 @@ def resolve_zone(db, zone_hint: str | None) -> Any:
                     a in (r["name"] or "").lower() for a in aliases
                 ):
                     return r
-    return rows[0]
+    return None
+
+
+def resolve_zone(db, zone_hint: str | None) -> Any:
+    """Resolve zone by ID/name/crop; if hint is non-empty and unmatched, returns None instead of silent fallback."""
+    rows = db.execute("SELECT * FROM sensor_zones WHERE enabled=1 ORDER BY id").fetchall()
+    if not rows:
+        return None
+    if not zone_hint:
+        return rows[0]
+    return resolve_zone_strict(db, zone_hint)
 
 
 def tool_get_cockpit_overview(db, app, _args: dict[str, Any]) -> dict[str, Any]:
@@ -510,6 +519,18 @@ def tool_plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[
     return plan_multi_zone_flight_schedule(db, app, args or {})
 
 
+def tool_get_reinspection_assistant(db, app, args: dict[str, Any]) -> dict[str, Any]:
+    return analyze_reinspection_needs(
+        db,
+        app,
+        zone_id=args.get("zone_id") or None,
+        window_hours=int(args.get("window_hours") or 72),
+        sync_todos=True,
+        page=int(args.get("page") or 1),
+        page_size=int(args.get("page_size") or 20),
+    )
+
+
 READ_HANDLERS = {
     "get_cockpit_overview": tool_get_cockpit_overview,
     "assess_zone_flight_safety": tool_assess_zone_flight_safety,
@@ -521,4 +542,5 @@ READ_HANDLERS = {
     "check_spray_compliance": tool_check_spray_compliance,
     "consult_multi_photos_with_soil": tool_consult_multi_photos_with_soil,
     "plan_multi_zone_flight_schedule": tool_plan_multi_zone_flight_schedule,
+    "get_reinspection_assistant": tool_get_reinspection_assistant,
 }

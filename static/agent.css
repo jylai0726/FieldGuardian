@@ -1134,3 +1134,62 @@
     display: none;
   }
 }
+
+/* PR 1 Revalidation Diff & PR 3 Reinspection Evidence/Todo/Pagination Styles */
+.agent-action-card.is-reapproval {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.agent-diff-box {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.08);
+  font-size: 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.agent-diff-row {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.agent-evidence-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.agent-ev-link {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong, rgba(255, 255, 255, 0.16));
+  color: var(--accent, #10b981);
+  text-decoration: none;
+}
+
+.agent-ev-link:hover {
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.agent-todo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.agent-alerts-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border, rgba(255, 255, 255, 0.08));
+}

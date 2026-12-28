@@ -206,6 +206,115 @@ def _m006_agent_sessions_and_actions(db) -> None:
     )
 
 
+def _m007_agent_v46_plans_turns_reinspection(db) -> None:
+    act_cols = _table_columns(db, "agent_pending_actions")
+    for col, ddl in (
+        ("turn_id", "TEXT"),
+        ("dedupe_key", "TEXT"),
+        ("plan_id", "TEXT"),
+        ("plan_version", "INTEGER NOT NULL DEFAULT 1"),
+        ("expires_at", "TEXT"),
+        ("revalidation_diff_json", "TEXT"),
+        ("execution_status", "TEXT NOT NULL DEFAULT 'idle'"),
+    ):
+        if col not in act_cols:
+            db.execute(f"ALTER TABLE agent_pending_actions ADD COLUMN {col} {ddl}")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_agent_actions_turn_dedupe ON agent_pending_actions(turn_id, dedupe_key)"
+    )
+
+    msg_cols = _table_columns(db, "agent_messages")
+    if "turn_id" not in msg_cols:
+        db.execute("ALTER TABLE agent_messages ADD COLUMN turn_id TEXT")
+
+    disp_cols = _table_columns(db, "flight_dispatches")
+    for col, ddl in (
+        ("plan_id", "TEXT"),
+        ("plan_version", "INTEGER"),
+        ("planned_start_at", "TEXT"),
+        ("planned_end_at", "TEXT"),
+        ("uav_id", "TEXT"),
+        ("forecast_source", "TEXT"),
+        ("execution_stage", "TEXT NOT NULL DEFAULT 'scheduled'"),
+    ):
+        if col not in disp_cols:
+            db.execute(f"ALTER TABLE flight_dispatches ADD COLUMN {col} {ddl}")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_dispatches_zone_window ON flight_dispatches(zone_id, status, planned_start_at, planned_end_at)"
+    )
+
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_flight_plans (
+             id TEXT PRIMARY KEY,
+             version INTEGER NOT NULL DEFAULT 1,
+             session_id TEXT,
+             mission_type TEXT NOT NULL,
+             horizon_hours INTEGER NOT NULL,
+             drone_count INTEGER NOT NULL,
+             is_draft_only INTEGER NOT NULL DEFAULT 0,
+             missing_evidence_json TEXT NOT NULL DEFAULT '[]',
+             plan_json TEXT NOT NULL,
+             status TEXT NOT NULL DEFAULT 'draft',
+             created_by TEXT NOT NULL,
+             created_at TEXT NOT NULL,
+             expires_at TEXT NOT NULL
+           )"""
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_action_executions (
+             id TEXT PRIMARY KEY,
+             action_id TEXT NOT NULL REFERENCES agent_pending_actions(id) ON DELETE CASCADE,
+             tool_name TEXT NOT NULL,
+             effect_kind TEXT NOT NULL,
+             status TEXT NOT NULL,
+             payload_json TEXT NOT NULL DEFAULT '{}',
+             operator TEXT NOT NULL,
+             created_at TEXT NOT NULL,
+             finished_at TEXT
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_action_exec_action ON agent_action_executions(action_id, created_at DESC)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS agent_turns (
+             id TEXT PRIMARY KEY,
+             session_id TEXT NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+             username TEXT NOT NULL,
+             engine_mode TEXT NOT NULL,
+             fallback_from TEXT,
+             tool_calls_json TEXT NOT NULL DEFAULT '[]',
+             action_ids_json TEXT NOT NULL DEFAULT '[]',
+             latency_ms REAL NOT NULL DEFAULT 0.0,
+             created_at TEXT NOT NULL
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_agent_turns_session ON agent_turns(session_id, created_at DESC)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS reinspection_todos (
+             id TEXT PRIMARY KEY,
+             dedupe_key TEXT NOT NULL UNIQUE,
+             followup_id INTEGER REFERENCES followup_schedules(id),
+             spray_mission_id INTEGER REFERENCES spray_missions(id),
+             zone_id TEXT NOT NULL REFERENCES sensor_zones(id),
+             reason_code TEXT NOT NULL,
+             status TEXT NOT NULL DEFAULT 'open',
+             snoozed_until TEXT,
+             summary TEXT NOT NULL,
+             evidence_json TEXT NOT NULL DEFAULT '{}',
+             updated_by TEXT,
+             data_as_of TEXT NOT NULL,
+             created_at TEXT NOT NULL,
+             updated_at TEXT NOT NULL
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_reinspection_todos_zone_status ON reinspection_todos(zone_id, status)"
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable]] = [
     (1, "V001_legacy_core_columns", _m001_legacy_core_columns),
     (2, "V002_v2_closed_loop_columns", _m002_v2_closed_loop_columns),
@@ -213,6 +322,7 @@ MIGRATIONS: list[tuple[int, str, Callable]] = [
     (4, "V004_immutable_audit_logs", _m004_audit_logs),
     (5, "V005_sqlite_backup_records", _m005_backup_records),
     (6, "V006_agent_sessions_and_actions", _m006_agent_sessions_and_actions),
+    (7, "V007_agent_v46_plans_turns_reinspection", _m007_agent_v46_plans_turns_reinspection),
 ]
 
 

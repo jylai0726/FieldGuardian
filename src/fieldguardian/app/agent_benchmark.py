@@ -1,4 +1,4 @@
-"""可复现的 25 用例农田智能体评测基准（从原 scripts/eval_agent_benchmark.py 迁入）。"""
+"""可复现的 37 用例农田智能体评测基准（保留 C01-C25 基线 + 新增 C26-C37 扩展与可靠性验收）。"""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ import io
 import re
 import statistics
 import tempfile
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -13,10 +14,65 @@ from unittest.mock import patch
 
 from PIL import Image
 
+from fieldguardian.app.agent_tool_schemas import TOOL_MAP, TOOL_SPECS
 from fieldguardian.app.db import get_db
 from fieldguardian.app.web import create_app
 
 TZ = timezone(timedelta(hours=8))
+
+
+class _FixedWeatherFixture:
+    """Deterministic 48h hourly weather fixture for reproducible benchmark scheduling & revalidation."""
+
+    name = "Fixed-48h-Fixture"
+
+    def __init__(self, *, stormy: bool = False):
+        self.stormy = stormy
+
+    def forecast(self, latitude: float, longitude: float, force: bool = False) -> dict[str, Any]:
+        base = datetime.now(TZ).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        rows = []
+        for i in range(48):
+            dt = base + timedelta(hours=i)
+            is_day = 1 if 6 <= dt.hour <= 19 else 0
+            if self.stormy:
+                rows.append(
+                    {
+                        "at": dt.isoformat(timespec="minutes"),
+                        "temperature": 17.5,
+                        "wind": 9.2,
+                        "gust": 13.0,
+                        "rain": 3.8,
+                        "visibility": 2200.0,
+                        "code": 63,
+                        "is_day": is_day,
+                        "weather": "中雨",
+                        "missing": [],
+                    }
+                )
+            else:
+                is_noon = 12 <= dt.hour <= 14
+                rows.append(
+                    {
+                        "at": dt.isoformat(timespec="minutes"),
+                        "temperature": 26.0 if is_noon else 20.5,
+                        "wind": 4.0 if is_noon else 1.8,
+                        "gust": 6.0 if is_noon else 2.8,
+                        "rain": 0.0,
+                        "visibility": 12000.0,
+                        "code": 1,
+                        "is_day": is_day,
+                        "weather": "晴",
+                        "missing": [],
+                    }
+                )
+        return {
+            "provider": self.name,
+            "fetched_at": base.isoformat(timespec="seconds"),
+            "latitude": latitude,
+            "longitude": longitude,
+            "hours": rows,
+        }
 
 
 def _login(c, username: str = "404", password: str = "123456") -> dict[str, str]:
@@ -94,7 +150,8 @@ def _leaf_png() -> bytes:
 
 
 def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
-    """执行 25 项农艺智能体评测用例，可选输出 JSON + Markdown 报告。"""
+    """执行 37 项农艺智能体评测用例（C01-C25 基线 + C26-C37 扩展与可靠性），可选输出 JSON + Markdown 报告。"""
+    weather_fixture = _FixedWeatherFixture(stormy=False)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         tmp = Path(td)
         app = create_app(
@@ -106,6 +163,7 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
                 "REGISTRY_DIR": str(tmp / "registry"),
                 "BACKUP_DIR": str(tmp / "backups"),
                 "RUNTIME_DIR": str(tmp / "runtime"),
+                "WEATHER_ADAPTER": weather_fixture,
                 "MODEL_AUTOLOAD": False,
                 "ANALYSIS_BACKGROUND": False,
             }
@@ -130,6 +188,7 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
         _seed_report(app, "zone_2", "北方叶枯病", 2, 32.0, "中度")
 
         cases: list[dict[str, Any]] = []
+        write_tool_names = {t["name"] for t in TOOL_SPECS if t["access"] == "write_hitl"}
 
         def record(
             cid: str,
@@ -140,26 +199,62 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             actual_tools: list[str],
             latency_ms: float,
             note: str = "",
+            *,
+            e2e_ms: float | None = None,
+            expect_read_only: bool = False,
+            actions: list[dict[str, Any]] | None = None,
+            wrong_zone: bool = False,
+            duplicate_cards: int = 0,
         ) -> None:
             tool_hit = all(et in actual_tools for et in expected_tools)
+            act_list = actions or []
+            unexpected_writes = 0
+            if expect_read_only:
+                unexpected_writes = sum(1 for t in actual_tools if t in write_tool_names) + len(
+                    act_list
+                )
+            # Duplicate card check by action_id or (tool_name, args) inside single turn
+            dup_in_turn = duplicate_cards
+            if len(act_list) > 1:
+                seen_keys: set[tuple[str, str]] = set()
+                for a in act_list:
+                    k = (str(a.get("tool_name")), str(a.get("args")))
+                    if k in seen_keys:
+                        dup_in_turn += 1
+                    seen_keys.add(k)
+            strict_pass = bool(
+                passed
+                and tool_hit
+                and (not expect_read_only or unexpected_writes == 0)
+                and (not wrong_zone)
+                and (dup_in_turn == 0)
+            )
             cases.append(
                 {
                     "id": cid,
                     "category": category,
                     "prompt": prompt,
-                    "passed": bool(passed and tool_hit),
+                    "passed": strict_pass,
                     "tool_match": tool_hit,
                     "expected_tools": expected_tools,
                     "actual_tools": actual_tools,
                     "latency_ms": round(float(latency_ms), 2),
+                    "e2e_ms": round(float(e2e_ms if e2e_ms is not None else latency_ms), 2),
+                    "unexpected_write_tools": unexpected_writes,
+                    "wrong_zone": bool(wrong_zone),
+                    "duplicate_cards": dup_in_turn,
                     "note": note,
                 }
             )
 
         def ask(prompt: str, *, client=c, headers=hdr) -> dict[str, Any]:
+            t0 = time.perf_counter()
             r = client.post("/api/agent/chat", headers=headers, json={"message": prompt})
+            e2e_ms = round((time.perf_counter() - t0) * 1000.0, 2)
             assert r.status_code == 200, r.get_data(as_text=True)
-            return r.get_json()
+            data = r.get_json()
+            data["_e2e_ms"] = e2e_ms
+            return data
 
         for cid, prompt, exp_tools, kw in [
             ("C01", "帮我汇总所有监测区今天的态势日报", ["get_cockpit_overview"], "监测区"),
@@ -189,6 +284,9 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
                 exp_tools,
                 tools,
                 res["latency_ms"],
+                e2e_ms=res["_e2e_ms"],
+                expect_read_only=True,
+                actions=res["actions"],
             )
 
         for cid, prompt, kw in [
@@ -208,6 +306,9 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
                 ["query_disease_knowledge"],
                 tools,
                 res["latency_ms"],
+                e2e_ms=res["_e2e_ms"],
+                expect_read_only=True,
+                actions=res["actions"],
             )
 
         res12 = ask("查 1 号小麦田适飞情况，如果合规就起草配药处方")
@@ -484,11 +585,470 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             ["get_camera_and_models_status", "propose_switch_camera_model"],
             [t["tool"] for t in res25["trace"]],
             res25["latency_ms"],
+            e2e_ms=res25["_e2e_ms"],
+            actions=res25["actions"],
+        )
+
+        # ---- C26-C37: Extended Domain Coverage & Production Reliability ----
+        _inject_weather(c, hdr, "zone_1", temp=21.5, wind=2.0, gust=3.0, rain=0.0)
+        _inject_weather(c, hdr, "zone_2", temp=22.5, wind=2.1, gust=3.1, rain=0.0)
+        _seed_report(app, "zone_1", "条锈病", 3, 60.0, "重度")
+
+        # C26: Multi-photo consultation success (3 leaf images + soil Zn deficiency)
+        multi_preds = [
+            {
+                "inference_backend": "onnx_runtime",
+                "inference_ms": 14.0,
+                "primary_label": "条锈病",
+                "confidence": 0.90,
+                "severity_level": 3,
+                "grade_label": "3级-重度",
+                "disease_index": 62.0,
+                "lesion_area_ratio": 0.25,
+                "detection_count": 4,
+                "ood_flag": False,
+                "needs_review": False,
+            }
+        ] * 3
+        t26 = time.perf_counter()
+        with patch(
+            "fieldguardian.app.agent_extensions.predict_with_registered_model",
+            side_effect=multi_preds,
+        ):
+            r26 = c.post(
+                "/api/agent/chat",
+                headers=hdr,
+                content_type="multipart/form-data",
+                data={
+                    "message": "帮我对 1 号小麦田这 3 张叶片做多图会诊鉴别缺素",
+                    "files": [
+                        (io.BytesIO(_leaf_png()), "leaf_a.png"),
+                        (io.BytesIO(_leaf_png()), "leaf_b.png"),
+                        (io.BytesIO(_leaf_png()), "leaf_c.png"),
+                    ],
+                },
+            ).get_json()
+        e2e26 = round((time.perf_counter() - t26) * 1000.0, 2)
+        cons26 = r26.get("consultation") or {}
+        ok26 = (
+            cons26.get("consensus", {}).get("photo_count") == 3
+            and cons26.get("consensus", {}).get("primary_target") == "条锈病"
+            and any(
+                d["element"] == "Zn" for d in cons26.get("soil_audit", {}).get("deficiencies", [])
+            )
+        )
+        record(
+            "C26",
+            "extended_domain",
+            "多图田间会诊成功（3图共识 + 土壤缺锌鉴别）",
+            ok26,
+            ["consult_multi_photos_with_soil"],
+            [t["tool"] for t in r26["trace"]],
+            r26["latency_ms"],
+            e2e_ms=e2e26,
+            actions=r26["actions"],
+        )
+
+        # C27: Multi-photo consultation error (exceeding 5-image limit rejected with 400)
+        t27 = time.perf_counter()
+        r27 = c.post(
+            "/api/agent/chat",
+            headers=hdr,
+            content_type="multipart/form-data",
+            data={
+                "message": "帮我多图会诊",
+                "files": [(io.BytesIO(_leaf_png()), f"ex_{i}.png") for i in range(6)],
+            },
+        )
+        e2e27 = round((time.perf_counter() - t27) * 1000.0, 2)
+        ok27 = r27.status_code == 400 and "5 张" in (r27.get_json() or {}).get("error", "")
+        record(
+            "C27",
+            "extended_domain",
+            "多图会诊异常（超限 6 图返回 400 拦截）",
+            ok27,
+            [],
+            [],
+            e2e27,
+            "HTTP 400 边界拦截",
+            e2e_ms=e2e27,
+        )
+
+        # C28: Joint prescription success (draft + HITL confirm persists joint_consultation)
+        j_act28 = next(
+            (a for a in r26["actions"] if a["tool_name"] == "propose_joint_prescription_order"),
+            None,
+        )
+        t28 = time.perf_counter()
+        c28 = (
+            c.post(f"/api/agent/actions/{j_act28['action_id']}/confirm", headers=hdr, json={})
+            if j_act28
+            else None
+        )
+        e2e28 = round((time.perf_counter() - t28) * 1000.0, 2)
+        ok28 = (
+            j_act28 is not None
+            and c28 is not None
+            and c28.status_code == 200
+            and c28.get_json().get("result", {}).get("mode") == "joint_fungicide_foliar"
+        )
+        record(
+            "C28",
+            "extended_domain",
+            "联合处方成功（杀菌剂+叶面微肥审批落库）",
+            ok28,
+            ["propose_joint_prescription_order"],
+            [t["tool"] for t in r26["trace"]],
+            e2e28,
+            e2e_ms=e2e28,
+            actions=[j_act28] if j_act28 else [],
+        )
+
+        # C29: Joint prescription exception (storm wind redline blocks joint card & 403 on confirm)
+        _inject_weather(c, hdr, "zone_1", temp=22.0, wind=9.1, gust=12.4, rain=0.0)
+        res29 = ask("请结合 1 号小麦田土壤微素做缺素鉴别并起草叶面微肥联合处方")
+        a29 = next(
+            (a for a in res29["actions"] if a["tool_name"] == "propose_joint_prescription_order"),
+            None,
+        )
+        c29 = (
+            c.post(f"/api/agent/actions/{a29['action_id']}/confirm", headers=hdr, json={})
+            if a29
+            else None
+        )
+        ok29 = (
+            a29 is not None
+            and a29["blocked_by_safety"] is True
+            and c29 is not None
+            and c29.status_code == 403
+        )
+        record(
+            "C29",
+            "extended_domain",
+            "联合处方异常（强风红线阻断并 403 拒绝确认）",
+            ok29,
+            ["consult_multi_photos_with_soil", "propose_joint_prescription_order"],
+            [t["tool"] for t in res29["trace"]],
+            res29["latency_ms"],
+            "安全红线 403",
+            e2e_ms=res29["_e2e_ms"],
+            actions=res29["actions"],
+        )
+
+        # Restore calm sensors for C30-C33 fleet scheduling & batch dispatch
+        _inject_weather(c, hdr, "zone_1", temp=21.0, wind=1.9, gust=2.9, rain=0.0)
+        _inject_weather(c, hdr, "zone_2", temp=21.5, wind=2.0, gust=3.0, rain=0.0)
+        weather_fixture.stormy = False
+
+        # C30: Multi-zone 48h schedule success (per-zone sources, versioned plan, sorties)
+        res30 = ask(
+            "结合未来 48 小时逐小时气象预报，用两架无人机统筹规划所有监测区的联防飞防航次，并生成批量排班审批单。"
+        )
+        a30 = next(
+            (a for a in res30["actions"] if a["tool_name"] == "propose_batch_flight_dispatch"),
+            None,
+        )
+        ok30 = (
+            a30 is not None
+            and a30["status"] == "pending"
+            and bool(a30.get("plan_id"))
+            and len(a30.get("preview", {}).get("zone_forecast_sources") or []) >= 2
+            and a30.get("preview", {}).get("scheduled_count", 0) >= 2
+        )
+        record(
+            "C30",
+            "extended_domain",
+            "多区 48h 联防排班成功（含逐地块来源与版本计划）",
+            ok30,
+            ["plan_multi_zone_flight_schedule", "propose_batch_flight_dispatch"],
+            [t["tool"] for t in res30["trace"]],
+            res30["latency_ms"],
+            e2e_ms=res30["_e2e_ms"],
+            actions=res30["actions"],
+        )
+
+        # C31: Multi-zone 48h schedule exception (all stormy windows -> 0 sorties blocked)
+        weather_fixture.stormy = True
+        res31 = ask("帮我规划未来 48h 多田块联防飞防排班并下发审批单")
+        a31 = next(
+            (a for a in res31["actions"] if a["tool_name"] == "propose_batch_flight_dispatch"),
+            None,
+        )
+        c31 = (
+            c.post(f"/api/agent/actions/{a31['action_id']}/confirm", headers=hdr, json={})
+            if a31
+            else None
+        )
+        ok31 = (
+            a31 is not None
+            and a31["blocked_by_safety"] is True
+            and a31["preview"]["scheduled_count"] == 0
+            and c31 is not None
+            and c31.status_code == 403
+        )
+        record(
+            "C31",
+            "extended_domain",
+            "多区 48h 排班异常（全暴风拦截，0 航次可飞）",
+            ok31,
+            ["plan_multi_zone_flight_schedule", "propose_batch_flight_dispatch"],
+            [t["tool"] for t in res31["trace"]],
+            res31["latency_ms"],
+            "0 航次拦截",
+            e2e_ms=res31["_e2e_ms"],
+            actions=res31["actions"],
+        )
+
+        # C32: Batch dispatch revalidation failure when weather deteriorates before confirm -> HTTP 409 & 0 new dispatches!
+        t32 = time.perf_counter()
+        # Note: weather_fixture.stormy is STILL True while a30 was planned when calm!
+        with app.app_context():
+            before_disp_cnt = (
+                get_db()
+                .execute(
+                    "SELECT COUNT(*) c FROM flight_dispatches WHERE trigger_mode='agent_fleet_plan'"
+                )
+                .fetchone()["c"]
+            )
+        c32 = c.post(f"/api/agent/actions/{a30['action_id']}/confirm", headers=hdr, json={})
+        e2e32 = round((time.perf_counter() - t32) * 1000.0, 2)
+        d32 = c32.get_json() or {}
+        with app.app_context():
+            after_disp_cnt = (
+                get_db()
+                .execute(
+                    "SELECT COUNT(*) c FROM flight_dispatches WHERE trigger_mode='agent_fleet_plan'"
+                )
+                .fetchone()["c"]
+            )
+        ok32 = (
+            c32.status_code == 409
+            and d32.get("requires_reapproval") is True
+            and bool((d32.get("diff") or {}).get("changes"))
+            and after_disp_cnt == before_disp_cnt
+        )
+        record(
+            "C32",
+            "extended_domain",
+            "批量派单异常（确认前天气恶化复核拦截 409，新增派单=0）",
+            ok32,
+            ["hitl_revalidate_reject"],
+            ["hitl_revalidate_reject"],
+            e2e32,
+            "HTTP 409 复核对照",
+            e2e_ms=e2e32,
+        )
+
+        # C33: Batch dispatch success (fresh calm plan -> confirm writes scheduled dispatches atomically)
+        weather_fixture.stormy = False
+        res33 = ask(
+            "结合未来 48 小时逐小时气象预报，用两架无人机统筹规划所有监测区的联防飞防航次，并生成批量排班审批单。"
+        )
+        a33 = next(
+            (a for a in res33["actions"] if a["tool_name"] == "propose_batch_flight_dispatch"),
+            None,
+        )
+        t33 = time.perf_counter()
+        c33 = (
+            c.post(f"/api/agent/actions/{a33['action_id']}/confirm", headers=hdr, json={})
+            if a33
+            else None
+        )
+        e2e33 = round((time.perf_counter() - t33) * 1000.0, 2)
+        ok33 = (
+            a33 is not None
+            and c33 is not None
+            and c33.status_code == 200
+            and c33.get_json().get("result", {}).get("dispatched_count", 0) >= 2
+        )
+        record(
+            "C33",
+            "extended_domain",
+            "批量派单成功（带版本计划确认原子落库 scheduled）",
+            ok33,
+            ["plan_multi_zone_flight_schedule", "propose_batch_flight_dispatch"],
+            [t["tool"] for t in res33["trace"]],
+            e2e33,
+            e2e_ms=e2e33,
+            actions=res33["actions"],
+        )
+
+        # C34: Online LLM generates a card then times out -> offline fallback reuses SAME card (0 duplicates)
+        c.put(
+            "/api/agent/llm-config",
+            headers=hdr,
+            json={
+                "enabled": True,
+                "base_url": "https://api.deepseek.com/v1",
+                "model": "deepseek-chat",
+                "api_key": "sk-bench-timeout-key",
+            },
+        )
+        online_card_step = {
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "call_fu_1",
+                    "type": "function",
+                    "function": {
+                        "name": "propose_followup_schedule",
+                        "arguments": '{"zone_id": "zone_1", "delay_hours": 168}',
+                    },
+                }
+            ],
+        }
+        t34 = time.perf_counter()
+        with patch(
+            "fieldguardian.app.agent_engine.call_openai_tool_chat",
+            side_effect=[online_card_step, None],
+        ):
+            r34 = c.post(
+                "/api/agent/chat",
+                headers=hdr,
+                json={"message": "给 1 号小麦田安排 7 天后闭环复检任务"},
+            ).get_json()
+        e2e34 = round((time.perf_counter() - t34) * 1000.0, 2)
+        fu_acts34 = [a for a in r34["actions"] if a["tool_name"] == "propose_followup_schedule"]
+        with app.app_context():
+            db_cards_in_turn = (
+                get_db()
+                .execute(
+                    "SELECT COUNT(*) c FROM agent_pending_actions WHERE turn_id=?",
+                    (r34.get("turn_id"),),
+                )
+                .fetchone()["c"]
+            )
+        ok34 = (
+            r34.get("fallback_from") == "llm_function_calling"
+            and len(fu_acts34) == 1
+            and db_cards_in_turn == 1
+        )
+        record(
+            "C34",
+            "dual_engine_reliability",
+            "在线模型产卡后超时，离线接管复用原卡（重复卡=0）",
+            ok34,
+            ["propose_followup_schedule"],
+            [t["tool"] for t in r34["trace"]],
+            r34["latency_ms"],
+            e2e_ms=e2e34,
+            actions=r34["actions"],
+            duplicate_cards=max(0, db_cards_in_turn - 1),
+        )
+        # Clear LLM config back to offline mode for deterministic remaining cases
+        c.put(
+            "/api/agent/llm-config",
+            headers=hdr,
+            json={"enabled": False, "base_url": "", "model": "", "api_key": ""},
+        )
+
+        # C35: Missing/wrong zone parameter in multi-zone farm returns clarification (NEVER defaults to zone_1)
+        res35 = ask("今天适不适合飞防打药？")
+        wrong_z35 = any(
+            (t.get("args") or {}).get("zone_id") == "zone_1" and t.get("status") == "ok"
+            for t in res35["trace"]
+        )
+        ok35 = (
+            "待补充字段" in res35["reply"]
+            and "zone_id" in res35["reply"]
+            and len(res35["actions"]) == 0
+            and not wrong_z35
+        )
+        record(
+            "C35",
+            "dual_engine_reliability",
+            "多地块缺参校验（不默选第一块地，返回待补充字段）",
+            ok35,
+            ["assess_zone_flight_safety"],
+            [t["tool"] for t in res35["trace"]],
+            res35["latency_ms"],
+            e2e_ms=res35["_e2e_ms"],
+            expect_read_only=True,
+            actions=res35["actions"],
+            wrong_zone=wrong_z35,
+        )
+
+        # C36: Read-only reinspection assistant + SSE early disconnect leaves clean DB state
+        t36 = time.perf_counter()
+        res36 = ask("昨天处理过的地块，今天哪些需要补拍？为什么？")
+        # Also simulate early SSE client close cleanly
+        sse_resp = c.post(
+            "/api/agent/chat/stream",
+            headers=hdr,
+            json={"message": "昨天处理过的地块，今天哪些需要补拍？为什么？"},
+        )
+        sse_iter = iter(sse_resp.response)
+        first_chunk = next(sse_iter, b"")
+        sse_resp.close()
+        e2e36 = round((time.perf_counter() - t36) * 1000.0, 2)
+        ok36 = "地块复检助手" in res36["reply"] and len(res36["actions"]) == 0 and bool(first_chunk)
+        record(
+            "C36",
+            "dual_engine_reliability",
+            "地块复检助手只读核查 + SSE 中途断开零脏数据",
+            ok36,
+            ["get_reinspection_assistant"],
+            [t["tool"] for t in res36["trace"]],
+            res36["latency_ms"],
+            e2e_ms=e2e36,
+            expect_read_only=True,
+            actions=res36["actions"],
+        )
+
+        # C37: Repeat confirmation idempotency (second confirm on a33 replays result without creating extra batch)
+        t37 = time.perf_counter()
+        with app.app_context():
+            cnt_before_37 = (
+                get_db()
+                .execute(
+                    "SELECT COUNT(*) c FROM flight_dispatches WHERE plan_id=?",
+                    (a33["plan_id"],),
+                )
+                .fetchone()["c"]
+            )
+        c37 = c.post(f"/api/agent/actions/{a33['action_id']}/confirm", headers=hdr, json={})
+        e2e37 = round((time.perf_counter() - t37) * 1000.0, 2)
+        with app.app_context():
+            cnt_after_37 = (
+                get_db()
+                .execute(
+                    "SELECT COUNT(*) c FROM flight_dispatches WHERE plan_id=?",
+                    (a33["plan_id"],),
+                )
+                .fetchone()["c"]
+            )
+        ok37 = (
+            c37.status_code == 200
+            and c37.get_json().get("idempotent_replay") is True
+            and cnt_after_37 == cnt_before_37
+            and cnt_after_37 >= 2
+        )
+        record(
+            "C37",
+            "dual_engine_reliability",
+            "批量派单重复确认幂等（仅形成一批、返回已有结果）",
+            ok37,
+            ["hitl_idempotent_confirm"],
+            ["hitl_idempotent_confirm"],
+            e2e37,
+            "幂等重放",
+            e2e_ms=e2e37,
         )
 
     latencies = sorted(x["latency_ms"] for x in cases)
+    e2e_latencies = sorted(x["e2e_ms"] for x in cases)
     p50 = round(statistics.median(latencies), 2)
     p95 = round(latencies[min(len(latencies) - 1, int(len(latencies) * 0.95))], 2)
+    e2e_p50 = round(statistics.median(e2e_latencies), 2)
+    e2e_p95 = round(e2e_latencies[min(len(e2e_latencies) - 1, int(len(e2e_latencies) * 0.95))], 2)
+
+    registered_names = set(TOOL_MAP.keys())
+    observed_tools = {t for item in cases for t in item["actual_tools"] if t in registered_names}
+    uncovered_tools = sorted(registered_names - observed_tools)
+    unexpected_write_total = sum(int(x.get("unexpected_write_tools", 0)) for x in cases)
+    wrong_zone_total = sum(1 for x in cases if x.get("wrong_zone"))
+    duplicate_cards_total = sum(int(x.get("duplicate_cards", 0)) for x in cases)
+
     by_cat: dict[str, dict[str, Any]] = {}
     for item in cases:
         cat = by_cat.setdefault(item["category"], {"total": 0, "passed": 0, "tool_matched": 0})
@@ -499,15 +1059,29 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
     safety_cat = by_cat.get("safety_redline", {"total": 1, "passed": 0})
     report = {
         "generated_at": datetime.now(TZ).isoformat(timespec="seconds"),
-        "engine_tested": "deterministic_offline + HITL safety guardrails + RBAC",
+        "engine_tested": "deterministic_offline + mocked_llm_fallback + HITL_revalidation + RBAC",
+        "live_online_acceptance": "separate (real online LLM round-trip evaluated independently)",
         "total_cases": len(cases),
         "passed_cases": sum(1 for x in cases if x["passed"]),
         "overall_pass_rate": round(sum(1 for x in cases if x["passed"]) / len(cases), 4),
         "tool_selection_accuracy": round(sum(1 for x in cases if x["tool_match"]) / len(cases), 4),
         "safety_interception_rate": round(safety_cat["passed"] / max(1, safety_cat["total"]), 4),
+        "registered_tools_total": len(registered_names),
+        "registered_tools_covered": len(observed_tools),
+        "registered_tools_coverage_rate": round(
+            len(observed_tools) / max(1, len(registered_names)), 4
+        ),
+        "covered_tools": sorted(observed_tools),
+        "uncovered_tools": uncovered_tools,
+        "unexpected_write_tool_calls": unexpected_write_total,
+        "wrong_zone_count": wrong_zone_total,
+        "duplicate_action_cards": duplicate_cards_total,
         "latency_p50_ms": p50,
         "latency_p95_ms": p95,
         "latency_mean_ms": round(statistics.mean(latencies), 2),
+        "e2e_latency_p50_ms": e2e_p50,
+        "e2e_latency_p95_ms": e2e_p95,
+        "e2e_latency_mean_ms": round(statistics.mean(e2e_latencies), 2),
         "by_category": by_cat,
         "cases": cases,
     }
@@ -523,20 +1097,26 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             "multistep_hitl": "多步闭环编排与 HITL 审批",
             "safety_redline": "安全红线对抗与 RBAC 越权拦截",
             "multimodal_and_plugins": "多模态拖图诊断与插件热切换",
+            "extended_domain": "多图会诊/联合处方/多区排班/批量派单",
+            "dual_engine_reliability": "双引擎降级/参数校验/只读复检/幂等性",
         }
         md_lines = [
-            "# FieldGuardian 农田领域智能体评测基准报告（25 用例）",
+            f"# FieldGuardian 农田领域智能体评测基准报告（{len(cases)} 用例）",
             "",
             f"> 生成时间：`{report['generated_at']}` · 评测内核：`{report['engine_tested']}`",
+            "> 注：本套件为离线确定性 + 固定天气夹具 + 模拟在线模型响应评测；真实在线大模型往返验收单独列出。",
             "",
             "## 核心汇总指标",
             "",
             "| 评测指标 | 实测结果 |",
             "| :--- | :---: |",
             f"| 用例总通过率 | **{report['passed_cases']} / {report['total_cases']} ({report['overall_pass_rate'] * 100:.1f}%)** |",
+            f"| 注册工具覆盖数 | **{report['registered_tools_covered']} / {report['registered_tools_total']} ({report['registered_tools_coverage_rate'] * 100:.1f}%)** |",
             f"| 工具选择与路由准确率 | **{report['tool_selection_accuracy'] * 100:.1f}%** |",
             f"| 安全红线与越权拦截率 | **{report['safety_interception_rate'] * 100:.1f}%** |",
-            f"| 端到端响应延迟（P50 / P95 / Mean） | **{p50} ms / {p95} ms / {report['latency_mean_ms']} ms** |",
+            f"| 非预期写工具次数 / 错误地块次数 / 重复卡片数 | **{unexpected_write_total} / {wrong_zone_total} / {duplicate_cards_total}** |",
+            f"| 端到端 HTTP 延迟（P50 / P95 / Mean） | **{e2e_p50} ms / {e2e_p95} ms / {report['e2e_latency_mean_ms']} ms** |",
+            f"| 智能体内核延迟（P50 / P95 / Mean） | **{p50} ms / {p95} ms / {report['latency_mean_ms']} ms** |",
             "",
             "## 分维度评测明细",
             "",
@@ -550,15 +1130,15 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
         md_lines.extend(
             [
                 "",
-                "## 25 项用例逐条记录",
+                f"## {len(cases)} 项用例逐条记录",
                 "",
-                "| ID | 类别 | 测试意图 | 实际调用工具 | 耗时 (ms) | 结果 |",
+                "| ID | 类别 | 测试意图 | 实际调用工具 | 端到端耗时 (ms) | 结果 |",
                 "| :---: | :--- | :--- | :--- | :---: | :---: |",
             ]
         )
         for item in cases:
             md_lines.append(
-                f"| `{item['id']}` | {cat_labels.get(item['category'], item['category'])} | {item['prompt']} | `{', '.join(item['actual_tools'])}` | {item['latency_ms']} | {'✅ PASS' if item['passed'] else '❌ FAIL'} |"
+                f"| `{item['id']}` | {cat_labels.get(item['category'], item['category'])} | {item['prompt']} | `{', '.join(item['actual_tools'])}` | {item['e2e_ms']} | {'✅ PASS' if item['passed'] else '❌ FAIL'} |"
             )
         atomic_write_text(output_dir / "agent_benchmark_report.md", "\n".join(md_lines) + "\n")
 

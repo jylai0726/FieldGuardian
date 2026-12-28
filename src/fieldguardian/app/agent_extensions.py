@@ -513,7 +513,7 @@ def _synthesize_48h_hours_from_sensor(
 
 def _fetch_zone_48h_hours(
     app, zone: Any, reading: Any, now_dt: datetime, horizon_hours: int
-) -> tuple[list[dict[str, Any]], str]:
+) -> tuple[list[dict[str, Any]], str, str]:
     provider = app.extensions.get("weather_provider") if hasattr(app, "extensions") else None
     lat = float(_row_val(zone, "latitude", 34.75))
     lon = float(_row_val(zone, "longitude", 113.65))
@@ -541,13 +541,17 @@ def _fetch_zone_48h_hours(
                 if now_dt <= dt <= cutoff:
                     future_rows.append(row)
             if future_rows:
-                return future_rows[:horizon_hours], "open_meteo_48h"
+                fetched_at = str(fc.get("fetched_at") or now_dt.isoformat(timespec="seconds"))
+                return future_rows[:horizon_hours], "open_meteo_48h", fetched_at
         except (WeatherUnavailable, Exception):
             pass
 
-    return _synthesize_48h_hours_from_sensor(
-        reading, now_dt, horizon_hours
-    ), "local_sensor_diurnal_model"
+    gen_at = str(_row_val(reading, "recorded_at") or now_dt.isoformat(timespec="seconds"))
+    return (
+        _synthesize_48h_hours_from_sensor(reading, now_dt, horizon_hours),
+        "local_sensor_diurnal_model",
+        gen_at,
+    )
 
 
 def _score_forecast_hour(row: dict[str, Any], mission_type: str) -> tuple[bool, float, list[str]]:
@@ -601,6 +605,24 @@ def _score_forecast_hour(row: dict[str, Any], mission_type: str) -> tuple[bool, 
     return True, round(max(35.0, min(99.5, score)), 1), []
 
 
+def _parse_iso_tz(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        dt = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=TZ)
+        return dt
+    except ValueError:
+        return None
+
+
+def _forecast_source_label(src: str) -> str:
+    if src == "open_meteo_48h":
+        return "Open-Meteo 48h 实测预报"
+    return "本机传感昼夜推演（离线草案）"
+
+
 def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, Any]:
     """Compute conflict-free multi-zone UAV sortie schedule over next 48h with battery/tank logistics."""
     mission_type = (
@@ -610,6 +632,7 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
     drone_count = max(1, min(4, int(args.get("drone_count") or 1)))
     battery_endurance_min = max(10, min(60, int(args.get("battery_endurance_min") or 25)))
     tank_capacity_l = max(5.0, min(60.0, float(args.get("tank_capacity_l") or 16.0)))
+    approval_ttl_min = max(5, min(240, int(args.get("approval_ttl_minutes") or 30)))
     turnaround_min = 15
 
     req_zone_ids = args.get("zone_ids")
@@ -625,9 +648,11 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
     if not zones:
         return {"error": "未找到已启用的农田监测区，无法规划多田块排班"}
 
-    now_dt = datetime.now(TZ)
+    now_dt = _parse_iso_tz(args.get("now_iso")) or datetime.now(TZ)
     zone_candidates: list[dict[str, Any]] = []
     forecast_sources: set[str] = set()
+    zone_forecast_sources: list[dict[str, Any]] = []
+    missing_evidence: list[str] = []
 
     for z in zones:
         reading = db.execute(
@@ -637,7 +662,7 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
             "SELECT * FROM severity_reports WHERE zone_id=? ORDER BY id DESC LIMIT 1", (z["id"],)
         ).fetchone()
         last_disp = db.execute(
-            "SELECT created_at FROM flight_dispatches WHERE zone_id=? ORDER BY id DESC LIMIT 1",
+            "SELECT created_at FROM flight_dispatches WHERE zone_id=? AND status IN ('scheduled','dispatched','completed') ORDER BY id DESC LIMIT 1",
             (z["id"],),
         ).fetchone()
 
@@ -653,35 +678,51 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
 
         hours_since_last = 999.0
         if last_disp and last_disp["created_at"]:
-            try:
-                ldt = datetime.fromisoformat(str(last_disp["created_at"]))
-                if ldt.tzinfo is None:
-                    ldt = ldt.replace(tzinfo=TZ)
+            ldt = _parse_iso_tz(str(last_disp["created_at"]))
+            if ldt is not None:
                 hours_since_last = max(0.0, (now_dt - ldt).total_seconds() / 3600.0)
-            except Exception:
-                pass
         overdue = hours_since_last >= float(z["scout_interval_hours"] or 48)
 
-        # Current real-time ML assessment snapshot for reference
         cur_assess = None
         if reading:
             try:
-                _, cur_assess = assess_zone_flight(db, z, mission_type=mission_type)
+                _, cur_assess = assess_zone_flight(
+                    db, z, mission_type=mission_type, model_dir=app.config.get("FLIGHT_MODEL_DIR")
+                )
             except Exception:
                 cur_assess = None
 
-        hours, fc_src = _fetch_zone_48h_hours(app, z, reading, now_dt, horizon_hours)
+        hours, fc_src, fc_gen_at = _fetch_zone_48h_hours(app, z, reading, now_dt, horizon_hours)
+        is_live_fc = fc_src == "open_meteo_48h"
         forecast_sources.add(fc_src)
+        sensor_reading_id = int(reading["id"]) if reading else None
+        sensor_recorded_at = str(reading["recorded_at"]) if reading else None
+
+        zone_forecast_sources.append(
+            {
+                "zone_id": z["id"],
+                "zone_name": z["name"],
+                "forecast_source": fc_src,
+                "forecast_source_label": _forecast_source_label(fc_src),
+                "is_live_forecast": is_live_fc,
+                "forecast_generated_at": fc_gen_at,
+                "sensor_reading_id": sensor_reading_id,
+                "sensor_recorded_at": sensor_recorded_at,
+            }
+        )
+        if not is_live_fc:
+            missing_evidence.append(
+                f"{z['name']}：缺少在线 48h 实测气象预报，当前仅由本机传感数据离线昼夜推演（草案）"
+            )
+        if not reading:
+            missing_evidence.append(f"{z['name']}：缺少实测田间传感器记录")
 
         safe_slots: list[dict[str, Any]] = []
         blocked_samples: list[str] = []
         for row in hours:
             ok, sc, reasons = _score_forecast_hour(row, mission_type)
-            try:
-                slot_dt = datetime.fromisoformat(str(row["at"]))
-                if slot_dt.tzinfo is None:
-                    slot_dt = slot_dt.replace(tzinfo=TZ)
-            except Exception:
+            slot_dt = _parse_iso_tz(str(row.get("at") or ""))
+            if slot_dt is None:
                 continue
             if ok:
                 safe_slots.append(
@@ -731,23 +772,29 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
                 "tank_refills": tank_refills,
                 "current_grade": cur_assess["grade"] if cur_assess else "-",
                 "current_score": cur_assess["ml_score"] if cur_assess else None,
+                "forecast_source": fc_src,
+                "forecast_source_label": _forecast_source_label(fc_src),
+                "is_live_forecast": is_live_fc,
+                "forecast_generated_at": fc_gen_at,
+                "sensor_reading_id": sensor_reading_id,
+                "sensor_recorded_at": sensor_recorded_at,
+                "required_interval_hours": float(z["scout_interval_hours"] or 48),
                 "safe_slots": safe_slots,
                 "blocked_samples": blocked_samples,
             }
         )
 
-    # Order by urgency DESC, then scarcity of safe windows ASC
     zone_candidates.sort(
         key=lambda item: (-item["urgency"], len(item["safe_slots"]), item["zone"]["id"])
     )
 
-    # Fleet interval scheduler across UAV-1 .. UAV-N
     uav_busy: dict[str, list[tuple[datetime, datetime]]] = {
         f"UAV-{i}": [] for i in range(1, drone_count + 1)
     }
     scheduled: list[dict[str, Any]] = []
     deferred: list[dict[str, Any]] = []
     conflict_resolutions: list[str] = []
+    default_expires_dt = now_dt + timedelta(minutes=approval_ttl_min)
 
     for item in zone_candidates:
         z = item["zone"]
@@ -764,6 +811,10 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
                     "area_mu": item["area_mu"],
                     "severity_level": item["severity_level"],
                     "primary_disease": item["primary_disease"],
+                    "forecast_source": item["forecast_source"],
+                    "forecast_source_label": item["forecast_source_label"],
+                    "forecast_generated_at": item["forecast_generated_at"],
+                    "sensor_reading_id": item["sensor_reading_id"],
                     "status": "deferred",
                     "blocking_reasons": item["blocked_samples"]
                     or ["未来 48h 气象条件均不满足安全硬阈值"],
@@ -771,7 +822,6 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
             )
             continue
 
-        # Prefer high-score early windows: rank by score - 0.35 * hours_from_now so urgent parcels fly sooner
         ranked_slots = sorted(
             slots,
             key=lambda s: (
@@ -785,7 +835,6 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
         best_ideal_at = ranked_slots[0]["at"]
 
         for s_idx, slot in enumerate(ranked_slots):
-            # Try exact hour start, or +30 min offset inside the same safe hour if UAV just finished
             for offset_min in (0, 30):
                 start_t = slot["dt"] + timedelta(minutes=offset_min)
                 end_t = start_t + dur
@@ -818,6 +867,10 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
                     "area_mu": item["area_mu"],
                     "severity_level": item["severity_level"],
                     "primary_disease": item["primary_disease"],
+                    "forecast_source": item["forecast_source"],
+                    "forecast_source_label": item["forecast_source_label"],
+                    "forecast_generated_at": item["forecast_generated_at"],
+                    "sensor_reading_id": item["sensor_reading_id"],
                     "status": "deferred",
                     "blocking_reasons": ["可用无人机航次已排满，建议增加并发无人机或延长排班窗口"],
                 }
@@ -829,6 +882,7 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
         if shifted_reason:
             conflict_resolutions.append(shifted_reason)
 
+        sortie_exp = min(default_expires_dt, start_t).isoformat(timespec="seconds")
         scheduled.append(
             {
                 "sortie_no": len(scheduled) + 1,
@@ -844,6 +898,15 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
                 "end_at": end_t.isoformat(timespec="minutes"),
                 "window_label": f"{start_t.strftime('%m-%d %H:%M')}–{end_t.strftime('%H:%M')}",
                 "window_score": slot["score"],
+                "forecast_source": item["forecast_source"],
+                "forecast_source_label": item["forecast_source_label"],
+                "is_live_forecast": item["is_live_forecast"],
+                "forecast_generated_at": item["forecast_generated_at"],
+                "sensor_reading_id": item["sensor_reading_id"],
+                "sensor_recorded_at": item["sensor_recorded_at"],
+                "required_interval_hours": item["required_interval_hours"],
+                "approval_version": 1,
+                "expires_at": sortie_exp,
                 "forecast_weather": {
                     "weather": slot["weather"],
                     "wind_ms": slot["wind"],
@@ -860,10 +923,19 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
             }
         )
 
-    # Sort final sortie timeline chronologically for clean operator reading
     scheduled.sort(key=lambda s: (s["start_at"], s["uav_id"]))
     for idx, s in enumerate(scheduled, start=1):
         s["sortie_no"] = idx
+
+    plan_expires_dt = default_expires_dt
+    if scheduled:
+        earliest_start = _parse_iso_tz(scheduled[0]["start_at"])
+        if earliest_start is not None and earliest_start < plan_expires_dt:
+            plan_expires_dt = earliest_start
+
+    has_live_sortie = any(s["is_live_forecast"] for s in scheduled)
+    has_offline_sorties = any(not s["is_live_forecast"] for s in scheduled)
+    is_draft_only = bool(scheduled) and not has_live_sortie
 
     return {
         "mission_type": mission_type,
@@ -872,7 +944,14 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
         "drone_count": drone_count,
         "battery_endurance_min": battery_endurance_min,
         "tank_capacity_l": tank_capacity_l,
+        "approval_version": 1,
+        "generated_at": now_dt.isoformat(timespec="seconds"),
+        "expires_at": plan_expires_dt.isoformat(timespec="seconds"),
         "forecast_sources": sorted(forecast_sources),
+        "zone_forecast_sources": zone_forecast_sources,
+        "is_draft_only": is_draft_only,
+        "has_offline_sorties": has_offline_sorties,
+        "missing_evidence": missing_evidence,
         "total_zones": len(zones),
         "scheduled_count": len(scheduled),
         "deferred_count": len(deferred),
@@ -884,4 +963,353 @@ def plan_multi_zone_flight_schedule(db, app, args: dict[str, Any]) -> dict[str, 
         "scheduled_sorties": scheduled,
         "deferred_zones": deferred,
         "conflict_resolutions": conflict_resolutions,
+    }
+
+
+def revalidate_flight_plan(
+    db,
+    app,
+    plan: dict[str, Any],
+    *,
+    plan_id: str | None = None,
+    plan_version: int = 1,
+    expires_at: str | None = None,
+    now_dt: datetime | None = None,
+) -> dict[str, Any]:
+    """Revalidate a pending multi-zone flight schedule right before HITL confirmation.
+
+    Checks (outside DB write lock for forecast fetches):
+    1. Plan expiry & sortie window freshness
+    2. Offline-only / missing live forecast draft gate
+    3. Fresh per-zone forecast & latest sensor reading safety comparison (before vs after diff)
+    4. Overlapping / duplicate scheduled or dispatched sorties (zone & UAV)
+    5. Zone business interval constraint (`scout_interval_hours`)
+    """
+    now = now_dt or datetime.now(TZ)
+    mission_type = str(plan.get("mission_type") or "spray")
+    horizon_hours = max(12, min(72, int(plan.get("horizon_hours") or 48)))
+    sorties = plan.get("scheduled_sorties") or plan.get("sorties") or []
+    changes: list[dict[str, Any]] = []
+    reasons: list[str] = []
+
+    if not sorties:
+        reasons.append("排班计划中无可执行的有效航次")
+
+    exp_str = expires_at or plan.get("expires_at")
+    exp_dt = _parse_iso_tz(exp_str)
+    if exp_dt is not None and now > exp_dt:
+        reasons.append(f"审批计划已过有效期（截止 {exp_str}），请重新规划最新窗口")
+        changes.append(
+            {
+                "zone_id": "*",
+                "zone_name": "全局计划",
+                "kind": "expired",
+                "field": "expires_at",
+                "before": exp_str,
+                "after": now.isoformat(timespec="seconds"),
+                "reason": "审批卡片已超过有效期",
+            }
+        )
+
+    if plan.get("is_draft_only") or any(
+        s.get("forecast_source") != "open_meteo_48h" for s in sorties
+    ):
+        offline_zones = [
+            s.get("zone_name") or s.get("zone_id")
+            for s in sorties
+            if s.get("forecast_source") != "open_meteo_48h"
+        ]
+        reasons.append(
+            f"存在仅基于离线传感推演的草案航次（{'、'.join(offline_zones)}），缺少实测 48h 气象预报依据，不可直接正式派单"
+        )
+        for s in sorties:
+            if s.get("forecast_source") != "open_meteo_48h":
+                changes.append(
+                    {
+                        "zone_id": s["zone_id"],
+                        "zone_name": s.get("zone_name", s["zone_id"]),
+                        "kind": "offline_draft_only",
+                        "field": "forecast_source",
+                        "before": s.get("forecast_source"),
+                        "after": "需要 open_meteo_48h 实测预报",
+                        "reason": "离线推演仅提供草案，缺失实测气象预报依据",
+                    }
+                )
+
+    for s in sorties:
+        zid = s["zone_id"]
+        zname = s.get("zone_name") or zid
+        zone = db.execute("SELECT * FROM sensor_zones WHERE id=? AND enabled=1", (zid,)).fetchone()
+        if not zone:
+            reasons.append(f"监测区「{zname}」已被停用或不存在")
+            changes.append(
+                {
+                    "zone_id": zid,
+                    "zone_name": zname,
+                    "kind": "zone_missing",
+                    "field": "enabled",
+                    "before": True,
+                    "after": False,
+                    "reason": "监测区不存在或已停用",
+                }
+            )
+            continue
+
+        start_dt = _parse_iso_tz(s.get("start_at"))
+        end_dt = _parse_iso_tz(s.get("end_at"))
+        if start_dt is None or end_dt is None:
+            reasons.append(f"「{zname}」缺少有效计划起止时间")
+            continue
+        if start_dt <= now:
+            reasons.append(f"「{zname}」计划起飞时间 {s.get('start_at')} 已过期")
+            changes.append(
+                {
+                    "zone_id": zid,
+                    "zone_name": zname,
+                    "kind": "window_expired",
+                    "field": "start_at",
+                    "before": s.get("start_at"),
+                    "after": now.isoformat(timespec="minutes"),
+                    "reason": "计划起飞窗口已过时",
+                }
+            )
+
+        # Fresh sensor reading check (detect significant deterioration since plan creation)
+        latest_reading = db.execute(
+            "SELECT * FROM sensor_readings WHERE zone_id=? ORDER BY id DESC LIMIT 1",
+            (zid,),
+        ).fetchone()
+        old_rid = s.get("sensor_reading_id")
+        if latest_reading and old_rid is not None and int(latest_reading["id"]) != int(old_rid):
+            r_dict = dict(latest_reading)
+            from fieldguardian.app.flight_ml import _hard_safety_checks
+
+            new_blocks = [
+                rs
+                for rs in _hard_safety_checks(r_dict, {}, mission_type, now)
+                if "已超过 60 分钟" not in rs
+            ]
+            if new_blocks:
+                reasons.append(
+                    f"「{zname}」最新传感器读数 (#{latest_reading['id']}) 触发安全变化：{'；'.join(new_blocks[:2])}"
+                )
+                changes.append(
+                    {
+                        "zone_id": zid,
+                        "zone_name": zname,
+                        "kind": "sensor_changed",
+                        "field": "sensor_reading",
+                        "before": {
+                            "sensor_reading_id": old_rid,
+                            "weather": s.get("forecast_weather"),
+                        },
+                        "after": {
+                            "sensor_reading_id": int(latest_reading["id"]),
+                            "wind_ms": r_dict.get("wind_speed_ms"),
+                            "gust_ms": r_dict.get("wind_gust_ms"),
+                            "rain_mm": r_dict.get("rainfall_mm"),
+                            "temp_c": r_dict.get("air_temp_c"),
+                            "blocks": new_blocks,
+                        },
+                        "reason": "；".join(new_blocks),
+                    }
+                )
+
+        # Fresh live forecast check for the exact planned hour
+        if s.get("forecast_source") == "open_meteo_48h":
+            fresh_hours, fresh_src, fresh_gen = _fetch_zone_48h_hours(
+                app, zone, latest_reading, now, horizon_hours
+            )
+            if fresh_src != "open_meteo_48h":
+                reasons.append(f"「{zname}」复核时无法获取最新在线预报，依据已失效")
+                changes.append(
+                    {
+                        "zone_id": zid,
+                        "zone_name": zname,
+                        "kind": "forecast_unavailable",
+                        "field": "forecast_source",
+                        "before": s.get("forecast_source"),
+                        "after": fresh_src,
+                        "reason": "复核时在线预报不可用",
+                    }
+                )
+            else:
+                target_hour_dt = start_dt.replace(minute=0, second=0, microsecond=0)
+                matched_row = None
+                for hr in fresh_hours:
+                    hr_dt = _parse_iso_tz(str(hr.get("at") or ""))
+                    if hr_dt is not None and abs((hr_dt - target_hour_dt).total_seconds()) <= 1800:
+                        matched_row = hr
+                        break
+                if matched_row is None:
+                    reasons.append(
+                        f"「{zname}」原计划窗口 {s.get('window_label')} 不在最新预报范围内"
+                    )
+                    changes.append(
+                        {
+                            "zone_id": zid,
+                            "zone_name": zname,
+                            "kind": "window_missing_in_forecast",
+                            "field": "window_label",
+                            "before": s.get("window_label"),
+                            "after": None,
+                            "reason": "最新预报未覆盖该计划时段",
+                        }
+                    )
+                else:
+                    ok_now, score_now, block_reasons = _score_forecast_hour(
+                        matched_row, mission_type
+                    )
+                    if not ok_now:
+                        reasons.append(
+                            f"「{zname}」窗口 {s.get('window_label')} 气象已变化：{'；'.join(block_reasons)}"
+                        )
+                        changes.append(
+                            {
+                                "zone_id": zid,
+                                "zone_name": zname,
+                                "kind": "weather_changed",
+                                "field": "forecast_weather",
+                                "before": {
+                                    "window_score": s.get("window_score"),
+                                    **(s.get("forecast_weather") or {}),
+                                    "forecast_generated_at": s.get("forecast_generated_at"),
+                                },
+                                "after": {
+                                    "window_score": score_now,
+                                    "weather": matched_row.get("weather"),
+                                    "wind_ms": matched_row.get("wind"),
+                                    "gust_ms": matched_row.get("gust"),
+                                    "temp_c": matched_row.get("temperature"),
+                                    "rain_mm": matched_row.get("rain"),
+                                    "forecast_generated_at": fresh_gen,
+                                    "block_reasons": block_reasons,
+                                },
+                                "reason": "；".join(block_reasons),
+                            }
+                        )
+
+        # Duplicate / overlapping schedule check
+        overlaps = db.execute(
+            """SELECT id, zone_id, uav_id, status, planned_start_at, planned_end_at, plan_id
+               FROM flight_dispatches
+               WHERE status IN ('scheduled', 'dispatched')
+                 AND (zone_id = ? OR (uav_id IS NOT NULL AND uav_id = ?))
+                 AND planned_start_at IS NOT NULL AND planned_end_at IS NOT NULL""",
+            (zid, s.get("uav_id") or ""),
+        ).fetchall()
+        for ov in overlaps:
+            if plan_id and ov["plan_id"] == plan_id:
+                continue
+            ov_s = _parse_iso_tz(ov["planned_start_at"])
+            ov_e = _parse_iso_tz(ov["planned_end_at"])
+            if ov_s and ov_e and not (end_dt <= ov_s or start_dt >= ov_e):
+                reasons.append(
+                    f"「{zname}」与现有排班 #{ov['id']}（{ov['uav_id'] or '-'} {ov['planned_start_at']}–{ov['planned_end_at']}）存在时段冲突"
+                )
+                changes.append(
+                    {
+                        "zone_id": zid,
+                        "zone_name": zname,
+                        "kind": "duplicate_schedule",
+                        "field": "window_label",
+                        "before": s.get("window_label"),
+                        "after": f"冲突排班 #{ov['id']} ({ov['planned_start_at']}–{ov['planned_end_at']})",
+                        "reason": "检测到重复或重叠排班",
+                    }
+                )
+                break
+
+        # Business interval check against recent dispatches on the same zone
+        req_interval = float(zone["scout_interval_hours"] or 48)
+        recent_same_zone = db.execute(
+            """SELECT id, status, mission_type, planned_start_at, created_at, plan_id
+               FROM flight_dispatches
+               WHERE zone_id=? AND status IN ('scheduled', 'dispatched', 'completed')
+               ORDER BY id DESC LIMIT 1""",
+            (zid,),
+        ).fetchone()
+        if recent_same_zone and (not plan_id or recent_same_zone["plan_id"] != plan_id):
+            ref_dt = _parse_iso_tz(recent_same_zone["planned_start_at"]) or _parse_iso_tz(
+                recent_same_zone["created_at"]
+            )
+            if ref_dt is not None:
+                gap_h = abs((start_dt - ref_dt).total_seconds()) / 3600.0
+                if gap_h < req_interval:
+                    reasons.append(
+                        f"「{zname}」距既有派单 #{recent_same_zone['id']} 仅 {gap_h:.1f} 小时，小于业务最小间隔 {req_interval:.0f} 小时"
+                    )
+                    changes.append(
+                        {
+                            "zone_id": zid,
+                            "zone_name": zname,
+                            "kind": "interval_violation",
+                            "field": "required_interval_hours",
+                            "before": f"要求 ≥ {req_interval:.0f}h",
+                            "after": f"实际间隔 {gap_h:.1f}h (既有派单 #{recent_same_zone['id']})",
+                            "reason": "不满足地块业务作业间隔约束",
+                        }
+                    )
+
+    return {
+        "valid": len(reasons) == 0,
+        "requires_reapproval": len(reasons) > 0,
+        "plan_id": plan_id,
+        "plan_version": plan_version,
+        "revalidated_at": now.isoformat(timespec="seconds"),
+        "reasons": reasons,
+        "changes": changes,
+    }
+
+
+def validate_dispatch_on_site_execution(
+    db, app, dispatch_id: int, *, operator: str, force_override: bool = False
+) -> dict[str, Any]:
+    """Validate on-site actual execution separately from initial `scheduled` record creation."""
+    disp = db.execute("SELECT * FROM flight_dispatches WHERE id=?", (dispatch_id,)).fetchone()
+    if not disp:
+        raise ValueError("派单记录不存在")
+    if disp["status"] in ("dispatched", "completed"):
+        return {
+            "dispatch_id": disp["id"],
+            "status": disp["status"],
+            "execution_stage": disp["execution_stage"] or disp["status"],
+            "idempotent_replay": True,
+        }
+    if disp["status"] != "scheduled":
+        raise ValueError(f"派单当前状态为 {disp['status']}，仅 scheduled 状态可执行现场起飞校验")
+
+    zone = db.execute(
+        "SELECT * FROM sensor_zones WHERE id=? AND enabled=1", (disp["zone_id"],)
+    ).fetchone()
+    if not zone:
+        raise ValueError("目标监测区不存在或已停用")
+
+    _, assess_dict = assess_zone_flight(
+        db,
+        zone,
+        mission_type=disp["mission_type"] or "scout",
+        model_dir=app.config.get("FLIGHT_MODEL_DIR"),
+    )
+    can_fly = bool(assess_dict["hard_gate_passed"] and assess_dict["grade"] in ("A", "B", "C"))
+    if not can_fly and not force_override:
+        return {
+            "dispatch_id": disp["id"],
+            "status": "scheduled",
+            "execution_stage": "blocked_on_site",
+            "can_execute": False,
+            "assessment": assess_dict,
+            "reasons": assess_dict.get("hard_gate_reasons") or [assess_dict.get("summary", "")],
+        }
+
+    db.execute(
+        "UPDATE flight_dispatches SET status='dispatched', execution_stage='dispatched', operator=? WHERE id=? AND status='scheduled'",
+        (operator, dispatch_id),
+    )
+    return {
+        "dispatch_id": disp["id"],
+        "status": "dispatched",
+        "execution_stage": "dispatched",
+        "can_execute": True,
+        "assessment": assess_dict,
     }

@@ -13,12 +13,13 @@
   window.routesHubTab = 'routing';
   window.closedLoopTab = 'pipeline';
   let autoSyncTimer = null;
-  let autoSyncRemain = 60;
+  let autoSyncRemain = 3;
   let autoSyncBusy = false;
 
   function getAutoSyncSec() {
     const saved = sessionStorage.getItem('farmguard-autosync-sec');
-    return saved === null ? 60 : Number(saved);
+    if (saved === null) return 3;
+    return Number(saved) === 0 ? 0 : 3;
   }
   function stopCockpitAutoSync() {
     if (autoSyncTimer) { clearInterval(autoSyncTimer); autoSyncTimer = null; }
@@ -90,8 +91,8 @@
 
     return heading(
       '环境感知与适飞总览',
-      '实时接入多地区准确天气 API、田间 8 维传感器与土壤理化微量元素，支持每分钟自动同步动态演变并由 ML 模型直观呈现适飞等级。',
-      `<span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="60" ${syncSec===60?'selected':''}>每 1 分钟自动同步</option><option value="15" ${syncSec===15?'selected':''}>每 15 秒演示快刷</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s 后同步` : '已暂停'}</span></span><button class="btn primary" data-v2="sync-all">立即同步实时天气</button><button class="btn" data-v2="open-new-zone">+ 新增监测地区</button>`
+      '实时接入多地区准确天气 API、田间 8 维传感器与土壤理化微量元素，支持每 3 秒自动同步动态演变并由 ML 模型直观呈现适飞等级。',
+      `<span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s 后同步` : '已暂停'}</span></span><button class="btn primary" data-v2="sync-all">立即同步实时天气</button><button class="btn" data-v2="open-new-zone">+ 新增监测地区</button>`
     ) + `
     <div class="v2-page">
       <section class="v2-card">
@@ -110,7 +111,7 @@
           <div class="v2-kpi good"><strong>${c.efficacy_closed || 0}</strong><span>已完成闭环评估</span></div>
         </div>
         <div class="v2-pipeline-steps">
-          <div class="v2-pipe-step"><b>1. 气象+土壤感知</b><span>1分钟动态同步 · 8维传感+微量元素</span></div>
+          <div class="v2-pipe-step"><b>1. 气象+土壤感知</b><span>3秒动态同步 · 8维传感+微量元素</span></div>
           <div class="v2-pipe-step"><b>2. 间隔检索派发</b><span>A/B 级自动派发 · C 级人工确认</span></div>
           <div class="v2-pipe-step"><b>3. Agent 智能选模</b><span>气候+季节+土壤+作物+视觉 5步推理</span></div>
           <div class="v2-pipe-step"><b>4. 病斑分级 (DI)</b><span>0-4 级病斑面积与批次病情指数</span></div>
