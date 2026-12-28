@@ -1,26 +1,59 @@
+# Python 运行时生成的字节码缓存，删除后会自动重建
 __pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+
+# uv 虚拟环境与 Python 构建产物，都是本地生成的，不随源码提交
+/.venv/
+/.vendor/
+/build/
+/dist/
+*.spec
+
+# pytest 与 ruff 的本地缓存，运行测试或检查时会自动重建
 .pytest_cache/
 .ruff_cache/
 .coverage
-.venv/
-data/
-artifacts/
-project_materials/
-training/datasets/
-training/logs/
-training/release_v1_backup/
-training/runs/*-v2-s1/
-training/runs/*/weights/
-models/pretrained/yolov8n.pt
+/pytest-of-*/
+
+# 编辑器与操作系统自动生成的本地配置或缓存
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
 *.log
 .env
-runtime/
-datasets/original/
-datasets/metadata/
-backups/
-build/
-dist/
-*.spec
-tools/*.exe
-*.pyc
 
+# ---- 工作区里的区域（登记在 paths.AREAS）：都是本机的东西，不进 git ----
+# 新增区域时，先在 paths.AREAS 登记，再在这里加一行（可清理的区域漏加会让测试失败）。
+/runs/
+/.fg/
+# 原始数据与处理结果。必须以 / 开头：写成 data/ 会连源码里的 src/fieldguardian/data/ 一起忽略。
+/data/raw/
+/data/processed/
+/artifacts/
+/runtime/
+
+# FieldGuardian 本地业务数据、训练产物与交付资料（不随源码提交）
+/data/farmguard.sqlite3*
+/data/farmguard.session-key
+/data/uploads/
+/data/drone_inbox/
+/data/drone_return/
+/data/recordings/
+/data/registry/
+/data/backups/
+/data/exports/
+/data/reports/
+/backups/
+/project_materials/
+/datasets/original/
+/datasets/metadata/
+/training/datasets/
+/training/logs/
+/training/release_v1_backup/
+/training/runs/*-v2-s1/
+/training/runs/*/weights/
+/models/pretrained/yolov8n.pt
+/tools/*.exe

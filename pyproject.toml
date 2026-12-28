@@ -1,0 +1,101 @@
+# =====================================================================
+# FieldGuardian 项目配置（PEP 621 标准格式 · 遵循 ODPlatform 工程规范）
+# 依赖列表不要手改：用 uv add / uv remove，它会同时更新 uv.lock。
+# =====================================================================
+
+[project]
+name = "fieldguardian"
+version = "4.4.0"
+description = "FieldGuardian（农田卫士）：遵循 ODPlatform 工程规范的智慧农田视觉监测、适飞决策与双引擎 AI 农艺副驾驶平台"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "click>=8.1.8",
+    "flask>=3.0.3,<4",
+    "joblib>=1.3,<2",
+    "numpy>=1.26,<2.3",
+    "onnxruntime>=1.19,<2",
+    "opencv-python-headless>=4.8,<5",
+    "pillow>=11.0.0",
+    "pystray>=0.19.5,<1",
+    "pywebview>=5.3,<7",
+    "pyyaml>=6.0.2",
+    "qrcode==8.2",
+    "reportlab>=4.2,<5",
+    "scikit-learn>=1.5,<1.6",
+    "scipy>=1.13,<2",
+    "waitress>=3.0,<4",
+]
+
+[project.optional-dependencies]
+train = [
+    "torch>=2.4,<3",
+    "torchvision>=0.19,<1",
+    "ultralytics==8.3.162",
+    "ultralytics-thop==2.0.14",
+]
+
+[project.scripts]
+fg = "fieldguardian.cli:cli"
+
+[build-system]
+requires = ["uv_build>=0.9.0,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "playwright>=1.50,<2",
+    "pytest>=8.3.0",
+    "ruff>=0.11.0",
+]
+
+# ---------------------------------------------------------------------
+# ruff：代码检查（uv run ruff check）+ 格式化（uv run ruff format）
+# ---------------------------------------------------------------------
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".vendor", "build", "dist", "training", "scripts", "project_materials", "artifacts"]
+
+[tool.ruff.lint]
+select = [
+    "E", "W",  # pycodestyle：基础代码风格
+    "F",       # pyflakes：未使用的导入、未定义的名字等真错误
+    "I",       # isort：导入语句排序
+    "B",       # bugbear：常见陷阱，例如可变对象当默认参数
+    "UP",      # pyupgrade：改用 Python 3.12 的写法
+    "SIM",     # 可以写得更简单的地方
+    "PTH",     # 路径一律用 pathlib，不用 os.path 拼字符串
+    "T20",     # 禁止 print：输出走日志或命令行框架
+    "TID252",  # 只许绝对导入：架构测试按模块的完整名字检查依赖方向（ADR 0006）
+    "RUF",     # ruff 自有规则
+]
+ignore = [
+    "E501",    # 行宽交给格式化器处理；中文注释、长字符串不强行折行
+    "RUF001",  # 中文全角标点豁免
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.flake8-tidy-imports]
+ban-relative-imports = "all"
+
+[tool.ruff.lint.isort]
+known-first-party = ["fieldguardian"]
+
+# ---------------------------------------------------------------------
+# pytest：测试（uv run pytest）
+# ---------------------------------------------------------------------
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "-ra",
+    "--strict-markers",
+    "--strict-config",
+    "--import-mode=importlib",
+]
+filterwarnings = [
+    "ignore:datetime.datetime.utcfromtimestamp:DeprecationWarning",
+]
+xfail_strict = true
