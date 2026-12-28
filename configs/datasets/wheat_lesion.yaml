@@ -1,0 +1,20 @@
+# FieldGuardian 小麦叶片病斑检测数据集配置（进 git，程序只读）
+# 原始数据放入 data/raw/wheat_lesion/ 后，可执行：
+#   uv run fg data convert wheat_lesion --to yolo
+#   uv run fg data convert wheat_lesion --to coco
+name: wheat_lesion
+task: detect
+source:
+  format: yolo
+  dir: wheat_lesion
+  missing_label: unlabeled
+classes:
+  - wheat_stripe_rust
+  - wheat_leaf_rust
+  - wheat_powdery_mildew
+  - wheat_scab
+display_names:
+  wheat_stripe_rust: 小麦条锈病
+  wheat_leaf_rust: 小麦叶锈病
+  wheat_powdery_mildew: 小麦白粉病
+  wheat_scab: 小麦赤霉病
