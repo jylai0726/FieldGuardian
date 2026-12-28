@@ -26,6 +26,7 @@ from fieldguardian.app.desktop_runtime import (
 )
 from fieldguardian.app.desktop_single_instance import SingleInstanceGuard
 from fieldguardian.app.desktop_tray import DesktopTrayController
+from fieldguardian.common.logs import setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -113,6 +114,7 @@ def _configure_stdio_and_logging(work_root: Path) -> Path:
             sys.stdout = stream
         if sys.stderr is None:
             sys.stderr = stream
+        setup_logging(0)
     return log_path
 
 

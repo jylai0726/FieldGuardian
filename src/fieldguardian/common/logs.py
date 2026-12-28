@@ -123,15 +123,16 @@ def setup_logging(verbosity: int = 0) -> None:
         if getattr(handler, "_fg_terminal", False):
             root.removeHandler(handler)
 
-    color = use_color(sys.stderr)
-    if color:
-        _enable_windows_ansi()
-    terminal = logging.StreamHandler(sys.stderr)
-    terminal._fg_terminal = True
-    terminal.setLevel(level)
-    terminal.setFormatter(_Formatter(color=color, traceback=verbosity > 0))
-    terminal.addFilter(_ThirdPartyFilter())
-    root.addHandler(terminal)
+    if sys.stderr is not None:
+        color = use_color(sys.stderr)
+        if color:
+            _enable_windows_ansi()
+        terminal = logging.StreamHandler(sys.stderr)
+        terminal._fg_terminal = True
+        terminal.setLevel(level)
+        terminal.setFormatter(_Formatter(color=color, traceback=verbosity > 0))
+        terminal.addFilter(_ThirdPartyFilter())
+        root.addHandler(terminal)
 
     root.setLevel(logging.WARNING)
     logging.getLogger(LOGGER_NAME).setLevel(logging.DEBUG)
