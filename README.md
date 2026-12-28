@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
   <img src="https://img.shields.io/badge/AI%20Agent-12%20Tools%20%C2%B7%2025%2F25%20Eval-10B981?style=flat-square" alt="AI Agent 12 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-151%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="151 Tests Passed" />
+  <img src="https://img.shields.io/badge/Pytest-146%20Passed-16A34A?style=flat-square&logo=pytest&logoColor=white" alt="146 Tests Passed" />
   <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
   <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
 </p>
@@ -240,9 +240,9 @@ uv sync
 uv run fg init
 uv run fg check
 
-# 3. 启动原生桌面应用，或启动 Web / 手机扫码网关
+# 3. 启动原生桌面应用，或启动 Web / 手机扫码网关（也可直接双击根目录 一键启动桌面端.bat / 一键启动网页端.bat）
 uv run fg desktop
-uv run fg serve
+uv run fg serve --open-browser --with-phone-gateway
 uv run fg serve --phone-gateway
 ```
 

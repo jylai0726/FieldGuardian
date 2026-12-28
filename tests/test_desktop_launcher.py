@@ -1,82 +1,64 @@
-import importlib.util
-import json
-import os
+"""Web 端一键启动与浏览器就绪打开逻辑单元测试（替代旧 desktop_launcher 测试）。"""
+
+from __future__ import annotations
+
 import threading
 from pathlib import Path
-from unittest.mock import patch
+
+from click.testing import CliRunner
+
+from fieldguardian.app.web_entry import open_browser_when_ready
+from fieldguardian.cli.app import cli
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location(
-    "desktop_launcher", ROOT / "scripts/desktop_launcher.py"
-)
-launcher = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(launcher)
 
 
-def test_preflight_lists_missing_weights_and_dependencies(tmp_path):
-    with patch.object(launcher.importlib.util, "find_spec", return_value=None):
-        result = launcher.preflight(tmp_path)
-    assert not result["passed"]
-    assert set(result["missing_dependencies"]) == {
-        "flask",
-        "PIL",
-        "torch",
-        "torchvision",
-        "ultralytics",
-    }
-    assert "models/release/router.pt" in result["missing_files"]
-
-
-def test_preflight_accepts_complete_release(tmp_path):
-    release = tmp_path / "models/release"
-    release.mkdir(parents=True)
-    for name in ["manifest.json", "router.pt", "wheat.pt", "corn.pt", "soybean.pt"]:
-        (release / name).write_bytes(b"check")
-    with patch.object(launcher.importlib.util, "find_spec", return_value=object()):
-        assert launcher.preflight(tmp_path)["passed"]
-
-
-def test_ownership_requires_current_process_and_project(tmp_path):
-    runtime = tmp_path / "runtime"
-    runtime.mkdir()
-    record = runtime / "processes.json"
-    record.write_text(json.dumps({"supervisor": os.getpid() + 1, "root": str(tmp_path)}))
-    assert not launcher.owned_supervisor(tmp_path)
-    record.write_text(json.dumps({"supervisor": os.getpid(), "root": str(tmp_path / "other")}))
-    assert not launcher.owned_supervisor(tmp_path)
-    record.write_text(json.dumps({"supervisor": os.getpid(), "root": str(tmp_path)}))
-    assert launcher.owned_supervisor(tmp_path)
-
-
-def test_invalid_or_missing_ownership_is_not_reused(tmp_path):
-    assert not launcher.owned_supervisor(tmp_path)
-    (tmp_path / "runtime").mkdir()
-    (tmp_path / "runtime/processes.json").write_text("invalid")
-    assert not launcher.owned_supervisor(tmp_path)
-
-
-def test_browser_opens_once_for_ready_owned_service():
-    opened = []
-    with (
-        patch.object(launcher, "owned_supervisor", return_value=True),
-        patch.object(launcher, "service_ready", return_value=True),
-    ):
-        launcher.open_when_ready(threading.Event(), opener=lambda url: opened.append(url) or True)
+def test_open_browser_when_ready_opens_once_on_ready():
+    opened: list[str] = []
+    ok = open_browser_when_ready(
+        "http://127.0.0.1:5000/",
+        threading.Event(),
+        opener=lambda url: opened.append(url) or True,
+        probe=lambda _url: True,
+        timeout=1.0,
+    )
+    assert ok is True
     assert opened == ["http://127.0.0.1:5000/"]
 
 
-def test_browser_does_not_open_for_another_service():
-    opened = []
-    with patch.object(launcher, "owned_supervisor", return_value=False):
-        launcher.open_when_ready(
-            threading.Event(), opener=lambda url: opened.append(url), timeout=0.01
-        )
-    assert opened == []
-
-
-def test_cancelled_start_does_not_open_browser():
+def test_open_browser_skips_when_cancelled_or_not_ready():
     stop = threading.Event()
     stop.set()
-    opened = []
-    launcher.open_when_ready(stop, opener=lambda url: opened.append(url))
+    opened: list[str] = []
+    assert (
+        open_browser_when_ready(
+            "http://127.0.0.1:5000/",
+            stop,
+            opener=lambda url: opened.append(url) or True,
+            probe=lambda _url: True,
+        )
+        is False
+    )
     assert opened == []
+
+    assert (
+        open_browser_when_ready(
+            "http://127.0.0.1:5000/",
+            threading.Event(),
+            opener=lambda url: opened.append(url) or True,
+            probe=lambda _url: False,
+            timeout=0.05,
+        )
+        is False
+    )
+    assert opened == []
+
+
+def test_serve_cli_options_and_root_launchers_exist():
+    runner = CliRunner()
+    res = runner.invoke(cli, ["serve", "--help"])
+    assert res.exit_code == 0
+    assert "--open-browser" in res.output
+    assert "--with-phone-gateway" in res.output
+    assert (ROOT / "一键启动桌面端.bat").is_file()
+    assert (ROOT / "一键启动网页端.bat").is_file()
