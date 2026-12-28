@@ -852,6 +852,10 @@ dialog::backdrop {
 }
 
 /* ---- Light Theme Chart & Typography Contrast Guard ---- */
+:root[data-theme="light"] .v2-card,
+:root[data-theme="light"] input,
+:root[data-theme="light"] select,
+:root[data-theme="light"] textarea { color-scheme: light; }
 :root[data-theme="light"] .axis-text { fill: #5d6b65; }
 :root[data-theme="light"] .cell-text,
 :root[data-theme="light"] .ring-value { fill: #11181c; }
@@ -860,7 +864,167 @@ dialog::backdrop {
 :root[data-theme="light"] .treemap-legend button { color: #33413c; }
 :root[data-theme="light"] .chart-legend strong,
 :root[data-theme="light"] .class-filter strong { color: #11181c; }
-:root[data-theme="light"] .page-heading p { color: #475550; }
+:root[data-theme="light"] .page-heading p,
+:root[data-theme="light"] .workflow-heading p,
+:root[data-theme="light"] .base-receiver-head p,
+:root[data-theme="light"] .disease-summary p,
+:root[data-theme="light"] .disease-detail p,
+:root[data-theme="light"] .disease-symptoms,
+:root[data-theme="light"] .source-row p,
+:root[data-theme="light"] .provenance,
+:root[data-theme="light"] .chart-note,
+:root[data-theme="light"] .field-location-hint,
+:root[data-theme="light"] .manual-confirm,
+:root[data-theme="light"] .forecast-source,
+:root[data-theme="light"] .window-empty,
+:root[data-theme="light"] .window-legend,
+:root[data-theme="light"] .empty-state p,
+:root[data-theme="light"] .timeline-item p,
+:root[data-theme="light"] .timeline-item small,
+:root[data-theme="light"] .photo-card .photo-meta,
+:root[data-theme="light"] .table-sub,
+:root[data-theme="light"] .side-note,
+:root[data-theme="light"] .crop-row small,
+:root[data-theme="light"] .workflow small,
+:root[data-theme="light"] .form-field small,
+:root[data-theme="light"] .optional,
+:root[data-theme="light"] .muted,
+:root[data-theme="light"] .small.muted,
+:root[data-theme="light"] .table-wrap small,
+:root[data-theme="light"] .stat-foot,
+:root[data-theme="light"] .footer,
+:root[data-theme="light"] .loading,
+:root[data-theme="light"] .base-note,
+:root[data-theme="light"] .base-empty,
+:root[data-theme="light"] .base-transfer-track p,
+:root[data-theme="light"] .base-directory,
+:root[data-theme="light"] .base-footer,
+:root[data-theme="light"] .base-history > span,
+:root[data-theme="light"] .base-history-row small,
+:root[data-theme="light"] .workflow-status > span,
+:root[data-theme="light"] .workflow-status small,
+:root[data-theme="light"] .workflow-accessible,
+:root[data-theme="light"] .ml-filter label,
+:root[data-theme="light"] .ml-load-empty,
+:root[data-theme="light"] .ml-picture-metrics small,
+:root[data-theme="light"] .data-view-label > span:last-child,
+:root[data-theme="light"] .assessment-check small {
+  color: var(--muted);
+}
+:root[data-theme="light"] .notice strong,
+:root[data-theme="light"] .empty-state h3,
+:root[data-theme="light"] .form-field,
+:root[data-theme="light"] .disease-search,
+:root[data-theme="light"] .assessment-check strong,
+:root[data-theme="light"] .workflow-status strong,
+:root[data-theme="light"] .workflow-accessible li b,
+:root[data-theme="light"] .base-empty h3,
+:root[data-theme="light"] .base-transfer-number strong,
+:root[data-theme="light"] .base-history-row,
+:root[data-theme="light"] .ml-kpi strong,
+:root[data-theme="light"] .ml-model-card h2,
+:root[data-theme="light"] .ml-model-metrics strong,
+:root[data-theme="light"] .desktop-drop-card {
+  color: var(--text);
+}
+:root[data-theme="light"] .notice .notice-text p,
+:root[data-theme="light"] .notice > div > p,
+:root[data-theme="light"] .notice p,
+:root[data-theme="light"] .capture-assessment p,
+:root[data-theme="light"] .upload-tabs button,
+:root[data-theme="light"] .tab-bar button,
+:root[data-theme="light"] .view-switch button,
+:root[data-theme="light"] .segmented button,
+:root[data-theme="light"] .month,
+:root[data-theme="light"] .label-chip,
+:root[data-theme="light"] .ml-chart-title button,
+:root[data-theme="light"] .weather-hour {
+  color: var(--text-2);
+}
+:root[data-theme="light"] .upload-tabs button.active,
+:root[data-theme="light"] .tab-bar button.active,
+:root[data-theme="light"] .view-switch button.active,
+:root[data-theme="light"] .segmented button.active,
+:root[data-theme="light"] .month.active,
+:root[data-theme="light"] .month:hover {
+  color: #ffffff;
+}
+:root[data-theme="light"] .notice.warning strong,
+:root[data-theme="light"] .v2-warning,
+:root[data-theme="light"] .v2-check-row,
+:root[data-theme="light"] .capture-assessment.unknown strong,
+:root[data-theme="light"] .weather-hour.unknown,
+:root[data-theme="light"] .delta-tag.down {
+  color: #92400e;
+}
+:root[data-theme="light"] .notice.warning .notice-text p {
+  color: #7f1d1d;
+}
+:root[data-theme="light"] .v2-danger,
+:root[data-theme="light"] .capture-assessment.blocked strong,
+:root[data-theme="light"] .base-file-list .error-text {
+  color: #b91c1c;
+}
+:root[data-theme="light"] .v2-ok,
+:root[data-theme="light"] .delta-tag.up,
+:root[data-theme="light"] .ml-model-tag,
+:root[data-theme="light"] .capture-assessment strong,
+:root[data-theme="light"] .weather-hour.eligible {
+  color: #047857;
+}
+:root[data-theme="light"] .v2-kicker,
+:root[data-theme="light"] .header-kicker,
+:root[data-theme="light"] .data-view-label,
+:root[data-theme="light"] .disease-record summary,
+:root[data-theme="light"] .provenance summary,
+:root[data-theme="light"] .base-directory summary,
+:root[data-theme="light"] .base-history-row > span:last-child,
+:root[data-theme="light"] .base-file-list small,
+:root[data-theme="light"] .phone-pairing-status {
+  color: var(--accent-strong);
+}
+:root[data-theme="light"] .workflow-status,
+:root[data-theme="light"] .base-receiver-head,
+:root[data-theme="light"] .base-setup,
+:root[data-theme="light"] .base-transfer,
+:root[data-theme="light"] .base-directory code,
+:root[data-theme="light"] .phone-pairing-status,
+:root[data-theme="light"] .field-location-hint,
+:root[data-theme="light"] .manual-weather,
+:root[data-theme="light"] .ml-picture-metrics > div {
+  background: var(--surface-2);
+  border-color: var(--border);
+}
+:root[data-theme="light"] .base-directory code {
+  color: var(--text);
+}
+:root[data-theme="light"] .base-steps li > span {
+  background: var(--surface-2);
+  border-color: var(--border-strong);
+  color: var(--muted);
+}
+:root[data-theme="light"] .base-steps .done,
+:root[data-theme="light"] .base-steps .active,
+:root[data-theme="light"] .base-steps .active small {
+  color: var(--accent-strong);
+}
+:root[data-theme="light"] .base-steps .done > span {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
+  color: var(--accent-strong);
+}
+:root[data-theme="light"] .base-steps .active > span {
+  background: var(--accent);
+  border-color: var(--accent-strong);
+  color: #ffffff;
+}
+:root[data-theme="light"] .v2-route-select,
+:root[data-theme="light"] .auto-sync-bar select option,
+:root[data-theme="light"] .v2-form select option {
+  background: var(--surface-1);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
 :root[data-theme="light"] .disease-submission > div,
 :root[data-theme="light"] .disease-record details[open] summary,
 :root[data-theme="light"] .detail-section h3,
@@ -880,6 +1044,15 @@ dialog::backdrop {
 :root[data-theme="light"] .quality-summary strong,
 :root[data-theme="light"] .weather-metrics strong {
   color: var(--text);
+}
+:root[data-theme="light"] .sample-card p {
+  color: var(--accent-strong);
+}
+:root[data-theme="light"] .sample-card small,
+:root[data-theme="light"] .quality-summary small,
+:root[data-theme="light"] .weather-metrics small,
+:root[data-theme="light"] .weather-metrics em {
+  color: var(--muted);
 }
 :root[data-theme="light"] .window-card {
   background: var(--accent-soft);

@@ -378,7 +378,6 @@ def setup_agent(app) -> None:
             headers={
                 "Cache-Control": "no-cache, no-transform",
                 "X-Accel-Buffering": "no",
-                "Connection": "keep-alive",
             },
         )
 

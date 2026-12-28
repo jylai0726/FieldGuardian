@@ -389,3 +389,90 @@ def test_v43_ui_html_and_csp_compliance(tmp_path):
     assert "v4.3" in html
     assert "style-src 'self'" in resp.headers.get("Content-Security-Policy", "")
     assert "script-src 'self'" in resp.headers.get("Content-Security-Policy", "")
+
+
+def test_agent_sse_stream_waitress_pep3333_compliance(tmp_path):
+    """Ensure /api/agent/chat/stream emits zero PEP 3333 hop-by-hop headers and works under Waitress."""
+    import threading
+    import urllib.request
+    from wsgiref.util import is_hop_by_hop
+    from waitress.server import create_server
+
+    app = _make_app(tmp_path)
+    c = app.test_client()
+    hdr = _login(c)
+
+    resp = c.post("/api/agent/chat/stream", headers=hdr, json={"message": "汇总监测区态势"})
+    assert resp.status_code == 200
+    for header_name in resp.headers.keys():
+        assert not is_hop_by_hop(header_name), f"Forbidden WSGI hop-by-hop header: {header_name}"
+    assert "event: done" in resp.get_data(as_text=True)
+
+    # End-to-end live Waitress WSGI verification (catches strict PEP 3333 AssertionError)
+    server = create_server(app, host="127.0.0.1", port=0, threads=2)
+    port = server.effective_port
+    t = threading.Thread(target=server.run, daemon=True)
+    t.start()
+    try:
+        base = f"http://127.0.0.1:{port}"
+        jar = urllib.request.HTTPCookieProcessor()
+        opener = urllib.request.build_opener(jar)
+        login_html = opener.open(f"{base}/login", timeout=5).read().decode("utf-8")
+        tok = re.search(r'name="csrf_token" value="([^"]+)"', login_html).group(1)
+        form = f"username=404&password=123456&csrf_token={tok}".encode("utf-8")
+        opener.open(urllib.request.Request(f"{base}/login", data=form, method="POST"), timeout=5).read()
+        idx_html = opener.open(f"{base}/", timeout=5).read().decode("utf-8")
+        csrf = re.search(r'name="csrf-token" content="([^"]+)"', idx_html).group(1)
+
+        req = urllib.request.Request(
+            f"{base}/api/agent/chat/stream",
+            data=json.dumps({"message": "汇总监测区态势"}).encode("utf-8"),
+            headers={"Content-Type": "application/json", "X-CSRF-Token": csrf},
+            method="POST",
+        )
+        with opener.open(req, timeout=10) as r:
+            assert r.status == 200
+            assert "text/event-stream" in (r.headers.get("Content-Type") or "")
+            body = r.read().decode("utf-8")
+        assert "event: done" in body
+    finally:
+        server.close()
+
+
+def test_models_report_handles_v2_manifest_without_limitations_key(tmp_path):
+    """Ensure /api/models/report returns 200 even when v2 manifest omits optional 'limitations' key."""
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    app = _make_app(tmp_path)
+    manifest_path = Path(__file__).resolve().parents[1] / "models" / "release" / "manifest.json"
+    real_report = json.loads(manifest_path.read_text(encoding="utf-8"))
+    app.config["MODEL_ADAPTER"] = SimpleNamespace(report=real_report)
+
+    c = app.test_client()
+    _login(c)
+    r = c.get("/api/models/report")
+    assert r.status_code == 200
+    data = r.get_json()
+    assert data["available"] is True
+    assert data["release"] == real_report["release"]
+    assert isinstance(data["limitations"], list) and len(data["limitations"]) >= 1
+    assert "router" in data["models"]
+
+
+def test_light_theme_css_and_echarts_theme_sync():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "static" / "linear-theme.css").read_text(encoding="utf-8")
+    js = (root / "static" / "model-insights.js").read_text(encoding="utf-8")
+    for sel in (
+        ':root[data-theme="light"] .notice strong',
+        ':root[data-theme="light"] .muted',
+        ':root[data-theme="light"] .workflow-status strong',
+        ':root[data-theme="light"] .ml-kpi strong',
+    ):
+        assert sel in css
+    assert "fg:theme-change" in js
+    assert "function mlTheme()" in js
+

@@ -2,7 +2,7 @@
 ; Run after `powershell -ExecutionPolicy Bypass -File scripts\build_desktop_lite.ps1`
 
 #define MyAppName "农田卫士 · 智慧植保桌面端"
-#define MyAppVersion "4.3.0"
+#define MyAppVersion "4.3.1"
 #define MyAppPublisher "FieldGuardian 404 Squad"
 #define MyAppExeName "FieldGuardian.exe"
 

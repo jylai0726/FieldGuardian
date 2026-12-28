@@ -462,7 +462,9 @@
     });
     if (!resp.ok) {
       const errData = await resp.json().catch(() => ({}));
-      throw new Error(errData.error || `流式请求失败 (${resp.status})`);
+      const err = new Error(errData.error || `流式请求失败 (${resp.status})`);
+      err.httpStatus = resp.status;
+      throw err;
     }
     if (!resp.body || typeof resp.body.getReader !== 'function') {
       throw new Error('STREAM_UNSUPPORTED');
@@ -596,7 +598,15 @@
       try {
         await streamAgentTurn(fetchOpts, assistantMsg);
       } catch (streamErr) {
-        if (streamErr && streamErr.message === 'STREAM_UNSUPPORTED' && !file) {
+        const shouldFallback = !file && (
+          (streamErr && streamErr.message === 'STREAM_UNSUPPORTED')
+          || (streamErr && Number(streamErr.httpStatus) >= 500)
+          || (streamErr && !streamErr.httpStatus)
+        );
+        if (shouldFallback) {
+          assistantMsg.trace = [];
+          assistantMsg.actions = [];
+          assistantMsg.content = '';
           const resp = await agentFetch('/api/agent/chat', {
             method: 'POST',
             body: { message: text, session_id: state.currentSessionId, context: currentUiContext() },

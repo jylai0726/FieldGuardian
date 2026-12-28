@@ -22,15 +22,37 @@ def model_report():
     report = getattr(adapter, 'report', None)
     if report is None:
         return jsonify(connected=adapter is not None, available=False, models={})
-    audit = report.get('dataset_audit', {})
-    return jsonify(connected=True, available=True, release=report['release'],
-                   created_at=report['created_at'], device=report['device'],
-                   image_size=report['image_size'], review_threshold=report['review_threshold'],
-                   pipeline={k:v for k,v in report.get('pipeline',{}).items() if k!='records'},
-                   models=report['models'], evaluation_scope=report['evaluation_scope'],
-                   limitations=report['limitations'],
-                   dataset_audit={k:audit.get(k) for k in ('total_original','readable','groups',
-                                    'conflicting_groups','duplicate_members','counts','fingerprint_method')})
+    audit = report.get('dataset_audit') or {}
+    default_limitations = [
+        '公开/离线整理数据集指标不直接等同于复杂田间无人机航拍现场精度。',
+        '未知作物或模糊杂图将触发 OOD 拒识并转人工复核，正式用药须由植保人员确认。',
+    ]
+    return jsonify(
+        connected=True,
+        available=True,
+        release=report.get('release', 'fieldguardian-v2'),
+        created_at=report.get('created_at', ''),
+        device=report.get('device', 'cpu'),
+        image_size=report.get('image_size', 224),
+        review_threshold=report.get('review_threshold', 0.72),
+        calibration=report.get('calibration'),
+        pipeline={k: v for k, v in (report.get('pipeline') or {}).items() if k != 'records'},
+        models=report.get('models') or {},
+        evaluation_scope=report.get('evaluation_scope', '独立留出测试集评估（同源内容分组防泄漏）'),
+        limitations=report.get('limitations') or default_limitations,
+        dataset_audit={
+            k: audit.get(k)
+            for k in (
+                'total_original',
+                'readable',
+                'groups',
+                'conflicting_groups',
+                'duplicate_members',
+                'counts',
+                'fingerprint_method',
+            )
+        },
+    )
 
 
 def business_rows():

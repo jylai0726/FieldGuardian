@@ -295,6 +295,21 @@
 
 /* ---- 3. Command Center 16:9 Presentation Overlay ---- */
 .cmd-overlay {
+  --bg: #07090b;
+  --surface-1: #0f1215;
+  --surface-2: #15191d;
+  --panel: rgba(255, 255, 255, 0.032);
+  --panel-hover: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --soft-border: rgba(255, 255, 255, 0.065);
+  --text: #f1f5f3;
+  --text-2: #cbd5d0;
+  --muted: #8b9892;
+  --accent: #10b981;
+  --accent-strong: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.14);
+  --accent-border: rgba(16, 185, 129, 0.38);
   position: fixed;
   inset: 0;
   z-index: 880;

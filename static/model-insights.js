@@ -36,29 +36,35 @@ async function releasedModelsPage(){
    +`<div class="ml-tabs" role="group" aria-label="评估模型选择">${Object.keys(models).map(k=>`<button class="btn ${mlModel===k?'active':''}" aria-pressed="${mlModel===k}" data-ml-model="${k}">${k==='router'?'作物识别':cropName(k)}</button>`).join('')}</div><div class="ml-grid" id="ml-evaluation-charts">${mlCard('confusion','独立测试混淆矩阵','行是真实类别，列是预测类别；点击单元格查看数量',true,'评估图片与训练、验证及展示图片分离，近似重复样本先分组。')}${mlCard('learning','训练与验证损失','折线图 · 原始训练日志中的逐轮指标')}${mlCard('accuracy','验证准确率变化','面积曲线 · 用验证集选择权重，测试集只用于最终评估')}${mlCard('metrics','各类别 Precision / Recall / F1','分组点图 · 显示薄弱类别与样本量',true)}</div>`
    +`<section class="panel top-space"><div class="panel-head"><h2>数据划分与使用范围</h2></div><div class="panel-body"><p>原始图片 ${report.dataset_audit.total_original?.toLocaleString()} 张；内容分组 ${report.dataset_audit.groups?.toLocaleString()} 组；发现跨标签近似内容 ${report.dataset_audit.conflicting_groups} 组，保守排除并留待核查。训练输入只有图片与原始类别，补充的时间、地区、气温和天气均未参与学习。</p><p class="ml-subtle">本版为 128 像素输入、冻结骨干的小样本实验。输出是整图类别，不包含病斑框、面积或严重度；模型分数未经概率校准，未知作物也可能被归入已有类别。外部图片仍需人工复核。</p><p class="mono muted">${esc(report.release)} · ${esc(when(report.created_at))}</p></div></section>${draft}`;
 }
-function mlBase(){return {color:mlColors,backgroundColor:'transparent',textStyle:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:13,color:'#ddd6ef'},animationDuration:450,tooltip:{trigger:'item',renderMode:'richText',backgroundColor:'#211b36',borderColor:'#71618d',textStyle:{color:'#e8e0fa'}},legend:{textStyle:{color:'#d6cfea',fontSize:13},bottom:8,type:'scroll'},grid:{left:65,right:30,top:30,bottom:75,containLabel:false}};}
-const mlAxis=(name='')=>({type:'value',name,nameLocation:'middle',nameGap:35,nameTextStyle:{color:'#cfc5e0',fontSize:12},axisLabel:{color:'#cfc5e0',fontSize:12},splitLine:{lineStyle:{color:'#77638c27'}},axisLine:{lineStyle:{color:'#625372'}}});
+function mlTheme(){
+  const isLight=document.documentElement.getAttribute('data-theme')==='light';
+  return isLight
+    ? {isLight:true,text:'#11181c',textSub:'#33413c',muted:'#5d6b65',tooltipBg:'#ffffff',tooltipBorder:'#c4cfc9',tooltipText:'#11181c',splitLine:'#dce3df',axisLine:'#b8c5be',itemBorder:'#ffffff',heatRange:['#eef2f0','#99e2b4','#16a34a','#14532d'],heatLabel:'#11181c',calEmpty:'#eef2f0',calBorder:'#ffffff',calSplit:'#cbd5d0',boxFill:'rgba(21,128,61,0.18)',boxBorder:'#15803d',exportBg:'#ffffff'}
+    : {isLight:false,text:'#f1f5f3',textSub:'#cbd5d0',muted:'#8b9892',tooltipBg:'#111518',tooltipBorder:'rgba(255,255,255,0.18)',tooltipText:'#f1f5f3',splitLine:'rgba(255,255,255,0.08)',axisLine:'rgba(255,255,255,0.20)',itemBorder:'#111518',heatRange:['#161b20','#166534','#10b981','#6ee7b7'],heatLabel:'#f1f5f3',calEmpty:'#15191d',calBorder:'#0a0c0e',calSplit:'rgba(255,255,255,0.16)',boxFill:'rgba(16,185,129,0.22)',boxBorder:'#10b981',exportBg:'#0a0c0e'};
+}
+function mlBase(){const t=mlTheme();return {color:mlColors,backgroundColor:'transparent',textStyle:{fontFamily:'Microsoft YaHei, sans-serif',fontSize:13,color:t.text},animationDuration:450,tooltip:{trigger:'item',renderMode:'richText',backgroundColor:t.tooltipBg,borderColor:t.tooltipBorder,textStyle:{color:t.tooltipText}},legend:{textStyle:{color:t.textSub,fontSize:13},bottom:8,type:'scroll'},grid:{left:65,right:30,top:30,bottom:75,containLabel:false}};}
+const mlAxis=(name='')=>{const t=mlTheme();return {type:'value',name,nameLocation:'middle',nameGap:35,nameTextStyle:{color:t.textSub,fontSize:12},axisLabel:{color:t.muted,fontSize:12},splitLine:{lineStyle:{color:t.splitLine}},axisLine:{lineStyle:{color:t.axisLine}}};};
 function businessOptions(key,rows){
-  const pred=rows.filter(r=>r.prediction_id), base=mlBase();
+  const pred=rows.filter(r=>r.prediction_id), base=mlBase(), t=mlTheme();
   if(key==='sunburst'){
-    const data=config.crops.filter(c=>c.supported).map((c,i)=>({name:c.name,itemStyle:{color:mlColors[i]},children:mlCount(pred.filter(r=>r.crop===c.id),'label').map(l=>({...l,itemStyle:{color:l.name==='健康'?'#6fdecf':undefined}}))})).filter(c=>c.children.length);
-    return {...base,series:[{type:'sunburst',data,radius:['14%','87%'],sort:null,label:{fontSize:11,minAngle:10},itemStyle:{borderColor:'#19162b',borderWidth:3},emphasis:{focus:'ancestor'},levels:[{},{r0:'14%',r:'42%',label:{fontSize:14}},{r0:'44%',r:'87%',label:{rotate:'radial'}}]}]};
+    const data=config.crops.filter(c=>c.supported).map((c,i)=>({name:c.name,itemStyle:{color:mlColors[i]},children:mlCount(pred.filter(r=>r.crop===c.id),'label').map(l=>({...l,itemStyle:{color:l.name==='健康'?'#10b981':undefined}}))})).filter(c=>c.children.length);
+    return {...base,series:[{type:'sunburst',data,radius:['14%','87%'],sort:null,label:{fontSize:11,minAngle:10,color:t.isLight?'#11181c':'#f1f5f3'},itemStyle:{borderColor:t.itemBorder,borderWidth:3},emphasis:{focus:'ancestor'},levels:[{},{r0:'14%',r:'42%',label:{fontSize:14}},{r0:'44%',r:'87%',label:{rotate:'radial'}}]}]};
   }
   if(key==='trend'){
     const days=[...new Set(rows.map(r=>r.created_at.slice(0,10)))].sort();
-    return {...base,tooltip:{...base.tooltip,trigger:'axis'},xAxis:{type:'category',boundaryGap:false,data:days,axisLabel:{color:'#aaa0be',formatter:v=>v.slice(5)}},yAxis:mlAxis('图片数'),series:config.crops.filter(c=>c.supported).map(c=>({name:c.name,type:'line',smooth:.2,stack:'total',areaStyle:{opacity:.25},symbolSize:6,data:days.map(day=>pred.filter(r=>r.crop===c.id&&r.created_at.startsWith(day)).length)}))};
+    return {...base,tooltip:{...base.tooltip,trigger:'axis'},xAxis:{type:'category',boundaryGap:false,data:days,axisLabel:{color:t.muted,formatter:v=>v.slice(5)},axisLine:{lineStyle:{color:t.axisLine}}},yAxis:mlAxis('图片数'),series:config.crops.filter(c=>c.supported).map(c=>({name:c.name,type:'line',smooth:.2,stack:'total',areaStyle:{opacity:.25},symbolSize:6,data:days.map(day=>pred.filter(r=>r.crop===c.id&&r.created_at.startsWith(day)).length)}))};
   }
   if(key==='heat'){
     const fs=[...new Set(pred.map(r=>r.field_name||'未关联'))],ls=[...new Set(pred.map(r=>r.label))];
-    return {...base,grid:{left:170,right:28,top:22,bottom:130},xAxis:{type:'category',data:ls,axisLabel:{rotate:40,color:'#cfc5e0',fontSize:12}},yAxis:{type:'category',data:fs,axisLabel:{color:'#cfc5e0',fontSize:12}},visualMap:{min:0,max:Math.max(1,...fs.flatMap(f=>ls.map(l=>pred.filter(r=>(r.field_name||'未关联')===f&&r.label===l).length))),calculable:true,orient:'horizontal',left:'center',bottom:0,inRange:{color:['#262035','#65538e','#ae8cf1','#83e0d1']},textStyle:{color:'#aaa0be'}},series:[{type:'heatmap',data:fs.flatMap((f,y)=>ls.map((l,x)=>[x,y,pred.filter(r=>(r.field_name||'未关联')===f&&r.label===l).length])),label:{show:true,color:'#f2ebff'},itemStyle:{borderWidth:3,borderColor:'#19162b',borderRadius:5}}]};
+    return {...base,grid:{left:170,right:28,top:22,bottom:130},xAxis:{type:'category',data:ls,axisLabel:{rotate:40,color:t.textSub,fontSize:12}},yAxis:{type:'category',data:fs,axisLabel:{color:t.textSub,fontSize:12}},visualMap:{min:0,max:Math.max(1,...fs.flatMap(f=>ls.map(l=>pred.filter(r=>(r.field_name||'未关联')===f&&r.label===l).length))),calculable:true,orient:'horizontal',left:'center',bottom:0,inRange:{color:t.heatRange},textStyle:{color:t.muted}},series:[{type:'heatmap',data:fs.flatMap((f,y)=>ls.map((l,x)=>[x,y,pred.filter(r=>(r.field_name||'未关联')===f&&r.label===l).length])),label:{show:true,color:t.heatLabel},itemStyle:{borderWidth:3,borderColor:t.itemBorder,borderRadius:5}}]};
   }
   if(key==='box'){
     const groups=mlCount(pred,'label').map(g=>({name:g.name,values:pred.filter(r=>r.label===g.name).map(r=>r.disease_confidence*100).sort((a,b)=>a-b)}));
     function quantile(a,p){const at=(a.length-1)*p,i=Math.floor(at);return a[i]+(a[Math.min(i+1,a.length-1)]-a[i])*(at-i);}
-    return {...base,grid:{left:60,right:30,top:20,bottom:110},xAxis:{type:'category',data:groups.map(g=>g.name),axisLabel:{rotate:40,color:'#cfc5e0',fontSize:12}},yAxis:{...mlAxis('模型分数 %'),min:0,max:100},series:[{name:'病害分数',type:'boxplot',data:groups.map(g=>[0,.25,.5,.75,1].map(p=>quantile(g.values,p))),itemStyle:{color:'#7860ac66',borderColor:'#b99ce9'},boxWidth:[7,35]}]};
+    return {...base,grid:{left:60,right:30,top:20,bottom:110},xAxis:{type:'category',data:groups.map(g=>g.name),axisLabel:{rotate:40,color:t.textSub,fontSize:12}},yAxis:{...mlAxis('模型分数 %'),min:0,max:100},series:[{name:'病害分数',type:'boxplot',data:groups.map(g=>[0,.25,.5,.75,1].map(p=>quantile(g.values,p))),itemStyle:{color:t.boxFill,borderColor:t.boxBorder},boxWidth:[7,35]}]};
   }
   if(key==='scatter'){
-    return {...base,xAxis:{...mlAxis('推理耗时 ms · 对数轴'),type:'log',min:1},yAxis:{...mlAxis('病害分数 %'),min:0,max:100},series:config.crops.filter(c=>c.supported).map(c=>({name:c.name,type:'scatter',symbolSize:12,data:pred.filter(r=>r.crop===c.id&&Number.isFinite(r.inference_ms)&&r.inference_ms>0).map(r=>({name:r.filename,value:[r.inference_ms,+(r.disease_confidence*100).toFixed(1)],photoId:r.id})),itemStyle:{opacity:.7},emphasis:{scale:1.5}}))};
+    return {...base,xAxis:{...mlAxis('推理耗时 ms · 对数轴'),type:'log',min:1},yAxis:{...mlAxis('病害分数 %'),min:0,max:100},series:config.crops.filter(c=>c.supported).map(c=>({name:c.name,type:'scatter',symbolSize:12,data:pred.filter(r=>r.crop===c.id&&Number.isFinite(r.inference_ms)&&r.inference_ms>0).map(r=>({name:r.filename,value:[r.inference_ms,+(r.disease_confidence*100).toFixed(1)],photoId:r.id})),itemStyle:{opacity:.75},emphasis:{scale:1.5}}))};
   }
   if(key==='sankey'){
     const links=[];const add=(a,b,n)=>{if(n)links.push({source:a,target:b,value:n});};
@@ -69,38 +75,38 @@ function businessOptions(key,rows){
     for(const s of ['pending','viewed','processing','completed'])add('已建处理通知',notificationLabels[s],notified.filter(r=>r.notification_status===s).length);
     const names=[...new Set(links.flatMap(l=>[l.source,l.target]))];
     const mobile=innerWidth<700;
-    return {...base,series:[{type:'sankey',data:names.map(name=>({name,label:!mobile&&!links.some(l=>l.source===name)?{position:'left'}:undefined})),links,orient:mobile?'vertical':'horizontal',left:mobile?24:28,right:mobile?24:36,top:mobile?35:38,bottom:mobile?50:38,nodeWidth:16,nodeGap:mobile?16:24,layoutIterations:32,label:{position:mobile?'inside':'right',color:'#f0e9fc',fontSize:mobile?11:13,formatter:p=>mobile?p.name.replace(' / ','\n').replace('处理通知','处理\n通知'):p.name},lineStyle:{color:'gradient',opacity:.23},emphasis:{focus:'adjacency'}}]};
+    return {...base,series:[{type:'sankey',data:names.map(name=>({name,label:!mobile&&!links.some(l=>l.source===name)?{position:'left'}:undefined})),links,orient:mobile?'vertical':'horizontal',left:mobile?24:28,right:mobile?24:36,top:mobile?35:38,bottom:mobile?50:38,nodeWidth:16,nodeGap:mobile?16:24,layoutIterations:32,label:{position:mobile?'inside':'right',color:t.text,fontSize:mobile?11:13,formatter:p=>mobile?p.name.replace(' / ','\n').replace('处理通知','处理\n通知'):p.name},lineStyle:{color:'gradient',opacity:t.isLight?.35:.25},emphasis:{focus:'adjacency'}}]};
   }
   if(key==='calendar'){
     const data=mlCount(rows,r=>r.created_at.slice(0,10)).sort((a,b)=>a.name.localeCompare(b.name));
     const start=data[0]?.name||new Date().toISOString().slice(0,10),end=data.at(-1)?.name||start;
-    return {...base,visualMap:{min:0,max:Math.max(1,...data.map(d=>d.value)),orient:'horizontal',left:'center',bottom:15,inRange:{color:['#30263f','#8a6ab9','#77d9c8']},textStyle:{color:'#aaa0be'}},calendar:{range:[start,end],top:65,left:50,right:30,bottom:80,cellSize:['auto',24],yearLabel:{show:false},monthLabel:{color:'#b2a8c7'},dayLabel:{color:'#aaa0be',nameMap:'ZH'},splitLine:{lineStyle:{color:'#51415f'}},itemStyle:{color:'#282134',borderColor:'#171320',borderWidth:3}},series:[{type:'heatmap',coordinateSystem:'calendar',data:data.map(d=>[d.name,d.value])}]};
+    return {...base,visualMap:{min:0,max:Math.max(1,...data.map(d=>d.value)),orient:'horizontal',left:'center',bottom:15,inRange:{color:t.heatRange},textStyle:{color:t.muted}},calendar:{range:[start,end],top:65,left:50,right:30,bottom:80,cellSize:['auto',24],yearLabel:{show:false},monthLabel:{color:t.textSub},dayLabel:{color:t.muted,nameMap:'ZH'},splitLine:{lineStyle:{color:t.calSplit}},itemStyle:{color:t.calEmpty,borderColor:t.calBorder,borderWidth:3}},series:[{type:'heatmap',coordinateSystem:'calendar',data:data.map(d=>[d.name,d.value])}]};
   }
   if(key==='field'){
     const groups=Object.values(rows.filter(r=>Number.isFinite(r.latitude)&&Number.isFinite(r.longitude)).reduce((a,r)=>{const k=r.field_id;a[k]??={name:r.field_name,value:[r.longitude,r.latitude,0],fieldId:k};a[k].value[2]++;return a;},{}));
-    return {...base,xAxis:{...mlAxis('经度'),scale:true},yAxis:{...mlAxis('纬度'),scale:true},series:[{type:'scatter',data:groups,symbolSize:v=>15+Math.sqrt(v[2])*7,label:{show:true,position:'top',formatter:'{b}',fontSize:10,color:'#c8bdd8'},itemStyle:{color:'#77d5c7',opacity:.7}}]};
+    return {...base,xAxis:{...mlAxis('经度'),scale:true},yAxis:{...mlAxis('纬度'),scale:true},series:[{type:'scatter',data:groups,symbolSize:v=>15+Math.sqrt(v[2])*7,label:{show:true,position:'top',formatter:'{b}',fontSize:10,color:t.textSub},itemStyle:{color:'#10b981',opacity:.75}}]};
   }
   if(key==='review'){
     const current=pred.filter(r=>r.review_current&&['confirmed','corrected'].includes(r.review_action));
-    return {...base,series:[{type:'pie',radius:['42%','70%'],center:['50%','44%'],avoidLabelOverlap:true,itemStyle:{borderWidth:4,borderColor:'#19162b',borderRadius:6},label:{color:'#c8bdd8'},data:[{name:'确认模型结果',value:current.filter(r=>r.review_action==='confirmed').length},{name:'人工修正结果',value:current.filter(r=>r.review_action==='corrected').length}]}]};
+    return {...base,series:[{type:'pie',radius:['42%','70%'],center:['50%','44%'],avoidLabelOverlap:true,itemStyle:{borderWidth:4,borderColor:t.itemBorder,borderRadius:6},label:{color:t.textSub},data:[{name:'确认模型结果',value:current.filter(r=>r.review_action==='confirmed').length},{name:'人工修正结果',value:current.filter(r=>r.review_action==='corrected').length}]}]};
   }
   if(key==='notify'){
     const statuses=rows.map(r=>r.notification_status).filter(Boolean),order=['pending','viewed','processing','completed'];
-    return {...base,series:[{type:'funnel',left:'20%',width:'60%',top:35,bottom:45,gap:5,sort:'descending',label:{position:'inside',formatter:'{b}: {c}',color:'#fff'},itemStyle:{borderColor:'#19162b',borderWidth:3},data:order.map((s,i)=>({name:['已生成','已查看及后续','处理中及完成','已完成'][i],value:statuses.filter(v=>order.indexOf(v)>=i).length}))}]};
+    return {...base,series:[{type:'funnel',left:'20%',width:'60%',top:35,bottom:45,gap:5,sort:'descending',label:{position:'inside',formatter:'{b}: {c}',color:'#fff'},itemStyle:{borderColor:t.itemBorder,borderWidth:3},data:order.map((s,i)=>({name:['已生成','已查看及后续','处理中及完成','已完成'][i],value:statuses.filter(v=>order.indexOf(v)>=i).length}))}]};
   }
   return base;
 }
 function evaluationOptions(key){
-  const spec=mlReport.models[mlModel]||mlReport.models.wheat, base=mlBase(), test=spec.test;
+  const spec=mlReport.models[mlModel]||mlReport.models.wheat, base=mlBase(), test=spec.test, t=mlTheme();
   if(key==='confusion'){
     const values=test.confusion.flatMap((row,y)=>row.map((value,x)=>[x,y,value]));
-    return {...base,grid:{left:150,right:95,top:28,bottom:125},xAxis:{type:'category',data:test.labels,name:'预测类别',nameGap:14,nameTextStyle:{fontSize:12,color:'#d6cfea'},axisLabel:{rotate:35,fontSize:12,color:'#cfc5e0'}},yAxis:{type:'category',data:test.labels,name:'真实类别',nameTextStyle:{fontSize:12,color:'#d6cfea'},axisLabel:{color:'#cfc5e0',fontSize:12}},visualMap:{min:0,max:Math.max(1,...values.map(v=>v[2])),calculable:true,orient:'horizontal',left:'center',bottom:0,inRange:{color:['#282034','#69518d','#ad8de9','#81dccc']},textStyle:{color:'#aaa0be'}},series:[{type:'heatmap',data:values,label:{show:true,color:'#ece5f7'},itemStyle:{borderColor:'#19162b',borderWidth:3,borderRadius:4}}]};
+    return {...base,grid:{left:150,right:95,top:28,bottom:125},xAxis:{type:'category',data:test.labels,name:'预测类别',nameGap:14,nameTextStyle:{fontSize:12,color:t.textSub},axisLabel:{rotate:35,fontSize:12,color:t.textSub}},yAxis:{type:'category',data:test.labels,name:'真实类别',nameTextStyle:{fontSize:12,color:t.textSub},axisLabel:{color:t.textSub,fontSize:12}},visualMap:{min:0,max:Math.max(1,...values.map(v=>v[2])),calculable:true,orient:'horizontal',left:'center',bottom:0,inRange:{color:t.heatRange},textStyle:{color:t.muted}},series:[{type:'heatmap',data:values,label:{show:true,color:t.heatLabel},itemStyle:{borderColor:t.itemBorder,borderWidth:3,borderRadius:4}}]};
   }
   if(key==='learning'||key==='accuracy'){
     const history=spec.history, keys=Object.keys(history[0]||{}), selected=keys.filter(k=>key==='learning'?(/loss/.test(k)&&!k.includes('lr/')):/accuracy_top1/.test(k));
-    return {...base,tooltip:{...base.tooltip,trigger:'axis'},xAxis:{type:'category',data:history.map((h,i)=>i+1),name:'轮次',axisLabel:{color:'#aaa0be'}},yAxis:mlAxis(key==='learning'?'损失':'准确率'),series:selected.map(k=>({name:({'train/loss':'训练损失','val/loss':'验证损失','metrics/accuracy_top1':'验证准确率'})[k]||k,type:'line',data:history.map(h=>h[k]),smooth:.2,symbol:'none',areaStyle:key==='accuracy'?{opacity:.15}:undefined}))};
+    return {...base,tooltip:{...base.tooltip,trigger:'axis'},xAxis:{type:'category',data:history.map((h,i)=>i+1),name:'轮次',axisLabel:{color:t.muted},axisLine:{lineStyle:{color:t.axisLine}}},yAxis:mlAxis(key==='learning'?'损失':'准确率'),series:selected.map(k=>({name:({'train/loss':'训练损失','val/loss':'验证损失','metrics/accuracy_top1':'验证准确率'})[k]||k,type:'line',data:history.map(h=>h[k]),smooth:.2,symbol:'none',areaStyle:key==='accuracy'?{opacity:.15}:undefined}))};
   }
-  if(key==='metrics')return {...base,grid:{left:175,right:35,top:25,bottom:75},xAxis:{...mlAxis('指标值'),min:0,max:1},yAxis:{type:'category',data:test.per_class.map(r=>`${r.label} (${r.support})`),axisLabel:{color:'#cfc5e0',fontSize:12}},series:['precision','recall','f1'].map((k,i)=>({name:['精确率 Precision','召回率 Recall','F1 分数'][i],type:'scatter',symbolSize:12,data:test.per_class.map((r,j)=>[r[k],j]),symbol:['circle','diamond','rect'][i]}))};
+  if(key==='metrics')return {...base,grid:{left:175,right:35,top:25,bottom:75},xAxis:{...mlAxis('指标值'),min:0,max:1},yAxis:{type:'category',data:test.per_class.map(r=>`${r.label} (${r.support})`),axisLabel:{color:t.textSub,fontSize:12}},series:['precision','recall','f1'].map((k,i)=>({name:['精确率 Precision','召回率 Recall','F1 分数'][i],type:'scatter',symbolSize:12,data:test.per_class.map((r,j)=>[r[k],j]),symbol:['circle','diamond','rect'][i]}))};
   return base;
 }
 function disposeModelCharts(){mlCharts.forEach(c=>c.dispose());mlCharts=[];}
@@ -122,6 +128,7 @@ function mountModelCharts(){
 }
 let mlResize;
 window.addEventListener('resize',()=>{clearTimeout(mlResize);mlResize=setTimeout(()=>mlCharts.forEach(c=>c.resize()),100);});
+window.addEventListener('fg:theme-change',()=>{if(document.querySelector('.ml-chart')&&(mlSnapshot||mlReport))mountModelCharts();});
 window.addEventListener('hashchange',disposeModelCharts);
 document.addEventListener('submit',async event=>{
   if(event.target.id!=='ml-filter-form')return;event.preventDefault();
@@ -130,7 +137,7 @@ document.addEventListener('submit',async event=>{
 document.addEventListener('click',async event=>{
   const b=event.target.closest('[data-ml-view],[data-ml-model],[data-ml-export],[data-ml-reset],[data-ml-refresh]');if(!b)return;
   try{
-    if(b.hasAttribute('data-ml-export')){const el=document.getElementById('ml-'+b.dataset.mlExport),c=el&&echarts.getInstanceByDom(el);if(!c){toast('当前图表没有可导出的数据');return;}const link=document.createElement('a');link.download=`农田卫士-${b.dataset.mlExport}.png`;link.href=c.getDataURL({type:'png',pixelRatio:2,backgroundColor:'#19162b'});link.click();toast('已导出高清 PNG 图表');return;}
+    if(b.hasAttribute('data-ml-export')){const el=document.getElementById('ml-'+b.dataset.mlExport),c=el&&echarts.getInstanceByDom(el);if(!c){toast('当前图表没有可导出的数据');return;}const link=document.createElement('a');link.download=`农田卫士-${b.dataset.mlExport}.png`;link.href=c.getDataURL({type:'png',pixelRatio:2,backgroundColor:mlTheme().exportBg});link.click();toast('已导出高清 PNG 图表');return;}
     if(b.dataset.mlView)mlView=b.dataset.mlView;
     if(b.dataset.mlModel)mlModel=b.dataset.mlModel;
     if(b.hasAttribute('data-ml-reset'))mlFilters={};

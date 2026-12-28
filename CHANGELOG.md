@@ -2,6 +2,13 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.3.1] - 2026-12-28
+
+### Fixed
+- **修复 Waitress 生产服务器下 Agent SSE 流式对话 500 错误**：移除 `POST /api/agent/chat/stream` 响应中违反 PEP 3333 规范的 hop-by-hop 响应头 `Connection: keep-alive`（此前在 Flask test_client 下不报错、但在桌面端 Waitress 下触发 `AssertionError`），并在前端 [agent.js](static/agent.js) 补充流式 5xx 自动降级至 `/api/agent/chat` 兜底；新增真实 Waitress 端到端回归测试。
+- **修复「数据与闭环分析」页面 500 报错**：[ml_insights.py](farmguard/ml_insights.py) 对 v2 模型 `manifest.json` 改为全防御性 `.get(...)` 读取并补齐 `limitations` / `evaluation_scope` / `calibration` 默认口径，解决 `KeyError: 'limitations'` 导致的 `/api/models/report` 500 故障。
+- **修复深/浅双主题切换时白天（浅色）模式字体看不清及图表不同步问题**：全面补齐 [linear-theme.css](static/linear-theme.css) 中针对 `theme.css` / `workflow.css` / `v2.css` / `model-insights.css` 的浅色高对比度字体、提示框与控件 `color-scheme: light` 覆盖，修复 `.cmd-overlay` 指挥大屏在浅色模式下的暗色作用域隔离，并为 [model-insights.js](static/model-insights.js) 全部 11 类 ECharts 图表接入 `mlTheme()` 双主题色板与 `fg:theme-change` 实时重绘。
+
 ## [4.3.0] - 2026-12-28
 
 ### Added
