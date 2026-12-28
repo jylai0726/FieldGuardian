@@ -19,7 +19,7 @@ from scipy.fft import dctn
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from farmguard.catalog import CROPS
+from fieldguardian.app.catalog import CROPS
 
 
 def read_raw(source, row, archives):

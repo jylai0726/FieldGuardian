@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from farmguard.catalog import CROPS, calendar_records
-from farmguard.disease_profiles import CATALOG_VERSION, COMPILED_AT, HEALTHY_COUNTS
+from fieldguardian.app.catalog import CROPS, calendar_records
+from fieldguardian.app.disease_profiles import CATALOG_VERSION, COMPILED_AT, HEALTHY_COUNTS
 
 
 def build():

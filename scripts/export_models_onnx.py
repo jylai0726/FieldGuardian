@@ -69,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     import torch
     from ultralytics import YOLO, settings
 
-    from farmguard.onnx_engine import predict_classify_onnx, resolve_release_temperature
+    from fieldguardian.app.onnx_engine import predict_classify_onnx, resolve_release_temperature
 
     settings.update({"sync": False, "wandb": False, "tensorboard": False, "mlflow": False, "comet": False})
     torch.set_num_threads(4)

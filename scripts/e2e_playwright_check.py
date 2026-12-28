@@ -11,7 +11,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from playwright.sync_api import sync_playwright  # noqa: E402
-from farmguard.desktop_runtime import DesktopServerManager  # noqa: E402
+from fieldguardian.app.desktop_runtime import DesktopServerManager  # noqa: E402
 
 
 def main() -> int:

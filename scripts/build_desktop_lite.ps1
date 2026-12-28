@@ -19,7 +19,7 @@ Set-Location -LiteralPath $Root
 
 $BuildVenv = Join-Path $Root "build\venv-lite"
 $DistDir = Join-Path $Root "dist\FieldGuardian"
-$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v4.3.1-win64-portable.zip"
+$PortableZip = Join-Path $Root "dist\FieldGuardian-Desktop-Lite-v4.4.0-win64-portable.zip"
 
 Write-Host "[1/6] Verifying ONNX models and flight ML artifacts..." -ForegroundColor Cyan
 foreach ($req in @(
@@ -40,14 +40,15 @@ $VenvPy = Join-Path $BuildVenv "Scripts\python.exe"
 if (-not $SkipVenvInstall) {
     & $VenvPy -m pip install --upgrade pip --quiet
     & $VenvPy -m pip install --quiet `
-        flask waitress pywebview pystray pillow opencv-python-headless `
+        click pyyaml flask waitress pywebview pystray pillow opencv-python-headless `
         numpy scipy scikit-learn joblib onnxruntime reportlab qrcode pyinstaller
+    & $VenvPy -m pip install --quiet --no-deps -e $Root
 }
 
 Write-Host "[3/6] Generating Windows .ico brand icon..." -ForegroundColor Cyan
 $IconPath = Join-Path $Root "build\fieldguardian.ico"
 New-Item -ItemType Directory -Force -Path (Join-Path $Root "build") | Out-Null
-& $VenvPy -c "import sys; sys.path.insert(0, r'$Root'); from farmguard.desktop_tray import build_brand_tray_icon; img=build_brand_tray_icon(256); img.save(r'$IconPath', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
+& $VenvPy -c "from fieldguardian.app.desktop_tray import build_brand_tray_icon; img=build_brand_tray_icon(256); img.save(r'$IconPath', format='ICO', sizes=[(256,256),(128,128),(64,64),(48,48),(32,32),(16,16)])"
 
 Write-Host "[4/6] Running PyInstaller --onedir (zero PyTorch/Ultralytics/Matplotlib/Playwright)..." -ForegroundColor Cyan
 $PyiArgs = @(
@@ -62,6 +63,7 @@ $PyiArgs = @(
     "--collect-all", "clr_loader",
     "--collect-all", "pythonnet",
     "--collect-all", "onnxruntime",
+    "--collect-submodules", "fieldguardian",
     "--collect-submodules", "pystray",
     "--collect-submodules", "reportlab",
     "--hidden-import", "sklearn.ensemble._hist_gradient_boosting.gradient_boosting",
@@ -82,6 +84,8 @@ $PyiArgs = @(
     "--exclude-module", "jupyter",
     "--exclude-module", "pandas",
     "--exclude-module", "sympy",
+    "--add-data", "$Root\fg-workspace.yaml;.",
+    "--add-data", "$Root\configs;configs",
     "--add-data", "$Root\templates;templates",
     "--add-data", "$Root\static;static",
     "--add-data", "$Root\models\onnx;models\onnx",
@@ -97,7 +101,7 @@ $PyiArgs = @(
     "--add-data", "$Root\docs\benchmarks\flight_ablation_report.json;docs\benchmarks",
     "--add-data", "$Root\data\farmguard.sqlite3;seed_data",
     "--add-data", "$Root\data\uploads;seed_data\uploads",
-    (Join-Path $Root "desktop_app.py")
+    (Join-Path $Root "scripts\pyi_desktop_entry.py")
 )
 & $VenvPy @PyiArgs
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller build failed with exit code $LASTEXITCODE" }

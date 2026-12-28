@@ -39,9 +39,9 @@ def run(public=False):
     lock=None
     try:
         lock=(RUNTIME/'launcher.lock').open('x')
-        for filename in ['app.py','phone_gateway.py']:
-            log=(RUNTIME/(Path(filename).stem+'.log')).open('a',encoding='utf-8');logs.append(log)
-            children.append(subprocess.Popen([sys.executable,str(ROOT/filename)],cwd=ROOT,env=env,stdout=log,stderr=log,creationflags=flags))
+        for label, extra in [('app', ['serve']), ('phone_gateway', ['serve', '--phone-gateway'])]:
+            log=(RUNTIME/(label+'.log')).open('a',encoding='utf-8');logs.append(log)
+            children.append(subprocess.Popen([sys.executable,'-m','fieldguardian',*extra],cwd=ROOT,env=env,stdout=log,stderr=log,creationflags=flags))
         print('Desktop: http://127.0.0.1:5000',flush=True)
         for _ in range(100):
             if all(not free_port(p) for p in (5000,5001)):break

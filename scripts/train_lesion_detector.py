@@ -28,7 +28,7 @@ os.environ.setdefault("YOLO_CONFIG_DIR", str(ROOT / "runtime" / "yolo"))
 os.environ["YOLO_AUTOINSTALL"] = "false"
 os.environ["WANDB_DISABLED"] = "true"
 
-from farmguard.severity import analyze_lesions_from_image
+from fieldguardian.app.severity import analyze_lesions_from_image
 
 
 def bootstrap_pseudo_dataset(src_dir: Path, out_dir: Path, class_name: str = "叶部病斑") -> Path:

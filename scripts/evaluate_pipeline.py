@@ -6,7 +6,7 @@ import time
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from farmguard.yolo_adapter import YoloCropAdapter
+from fieldguardian.app.yolo_adapter import YoloCropAdapter
 from sklearn.metrics import accuracy_score,confusion_matrix,precision_recall_fscore_support
 import numpy as np
 

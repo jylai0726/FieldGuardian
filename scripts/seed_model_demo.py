@@ -9,9 +9,9 @@ import sys
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from farmguard.web import create_app, now
-from farmguard.db import get_db
-from farmguard.catalog import CROPS
+from fieldguardian.app.web import create_app, now
+from fieldguardian.app.db import get_db
+from fieldguardian.app.catalog import CROPS
 from werkzeug.datastructures import FileStorage
 
 SEED='ml-demo-20261127-v1'

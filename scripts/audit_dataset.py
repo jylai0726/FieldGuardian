@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from farmguard.image_audit import build_image_audit
+from fieldguardian.app.image_audit import build_image_audit
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()

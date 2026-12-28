@@ -1,4 +1,4 @@
-name: FieldGuardian Enterprise CI
+name: FieldGuardian Quality Gate
 
 on:
   push:
@@ -10,27 +10,26 @@ jobs:
   quality-gate:
     runs-on: windows-latest
     steps:
-      - name: Checkout unified monorepo
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
         with:
-          python-version: "3.12"
-          cache: "pip"
+          enable-cache: true
+
+      - name: Sync Python 3.12 environment via uv
+        run: uv sync --frozen
 
       - name: Setup Node.js for frontend syntax checks
         uses: actions/setup-node@v4
         with:
           node-version: "20"
 
-      - name: Install dependencies
+      - name: Ruff format and lint check
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-desktop.txt -r requirements-dev.txt pytest-cov ruff
-
-      - name: Static Python lint (ruff)
-        run: ruff check farmguard desktop_app.py app.py phone_gateway.py --select E9,F63,F7,F82
+          uv run ruff format --check
+          uv run ruff check
 
       - name: Frontend JS syntax verification
         run: |
@@ -45,11 +44,13 @@ jobs:
           node --check static/theme-toggle.js
           node --check static/agent.js
           node --check static/stage-b.js
+          node --check static/model-insights.js
 
-      - name: Run full Pytest suite with coverage
-        run: pytest -q --cov=farmguard --cov-report=term-missing
+      - name: Run full Pytest suite (architecture + ODP modules + FieldGuardian business)
+        run: uv run pytest
 
-      - name: Run Desktop & Delivery preflight checks
+      - name: Run fg CLI and delivery preflight checks
         run: |
-          python desktop_app.py --check
-          python scripts/delivery_check.py
+          uv run fg --version
+          uv run fg check
+          uv run python scripts/delivery_check.py

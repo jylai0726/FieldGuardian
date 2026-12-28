@@ -32,7 +32,7 @@ os.environ["YOLO_AUTOINSTALL"] = "false"
 import torch
 import torchvision.models as tvm
 
-from farmguard.yolo_adapter import YoloCropAdapter
+from fieldguardian.app.yolo_adapter import YoloCropAdapter
 
 
 def _build_ood_samples(n: int = 20) -> list[tuple[str, Image.Image]]:

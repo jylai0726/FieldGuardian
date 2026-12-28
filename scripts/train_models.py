@@ -34,8 +34,8 @@ import torch
 from ultralytics import YOLO, settings
 from sklearn.metrics import accuracy_score, confusion_matrix, precision_recall_fscore_support
 
-from farmguard.catalog import CROPS
-from farmguard.explainability import fit_temperature_scaler
+from fieldguardian.app.catalog import CROPS
+from fieldguardian.app.explainability import fit_temperature_scaler
 
 settings.update({'sync': False, 'tensorboard': False, 'wandb': False, 'mlflow': False, 'comet': False})
 

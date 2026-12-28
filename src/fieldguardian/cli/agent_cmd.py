@@ -1,0 +1,72 @@
+"""fg agent：AI 农艺副驾驶工具集（MCP stdio 桥接与主动巡检告警扫描）。"""
+
+import json
+from pathlib import Path
+
+import click
+
+from fieldguardian.app.agent_alerts import scan_proactive_alerts
+from fieldguardian.app.agent_benchmark import run_benchmark
+from fieldguardian.app.db import get_db
+from fieldguardian.app.mcp_server import serve_stdio
+from fieldguardian.app.web import create_app
+from fieldguardian.common.run import start_run
+
+
+@click.group("agent")
+def agent_group() -> None:
+    """AI 农艺副驾驶工具与外部 MCP 协议桥接。"""
+
+
+@agent_group.command("mcp")
+def mcp_cmd() -> None:
+    """以 stdio 模式运行零依赖 MCP (JSON-RPC 2.0) 工具服务。"""
+    serve_stdio()
+
+
+@agent_group.command("alerts")
+@click.option("--json", "as_json", is_flag=True, help="以 JSON 格式输出告警扫描结果。")
+def alerts_cmd(as_json: bool) -> None:
+    """扫描当前农田监测区的气象红线、重度病害与复检到期告警。"""
+    app = create_app({"MODEL_AUTOLOAD": False, "ANALYSIS_BACKGROUND": False})
+    with app.app_context():
+        result = scan_proactive_alerts(get_db(), app)
+    if as_json:
+        click.echo(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+    alerts = result.get("alerts") or []
+    click.echo(
+        f"主动巡检扫描完成：共 {len(alerts)} 条告警（高危 {result.get('critical_count', 0)}，提醒 {result.get('warning_count', 0)}）。"
+    )
+    for item in alerts:
+        click.echo(
+            f"  [{item.get('severity', 'info')}] {item.get('title', '')} — {item.get('summary', '')}"
+        )
+
+
+@agent_group.command("eval")
+@click.option(
+    "--output",
+    type=click.Path(file_okay=False, path_type=Path),
+    default=None,
+    help="将 JSON/Markdown 评测报告额外输出到指定目录（默认写入本次 run 目录）。",
+)
+def eval_cmd(output: Path | None) -> int:
+    """运行 25 用例农艺智能体评测基准，并记入 runs/_workspace/eval/。"""
+    with start_run("eval", command="fg agent eval") as run:
+        target_dir = output or run.dir
+        report = run_benchmark(target_dir)
+        run.summary.update(
+            passed_cases=report["passed_cases"],
+            total_cases=report["total_cases"],
+            overall_pass_rate=report["overall_pass_rate"],
+            safety_interception_rate=report["safety_interception_rate"],
+            latency_p50_ms=report["latency_p50_ms"],
+        )
+    click.echo(
+        f"智能体评测完成：{report['passed_cases']}/{report['total_cases']} 通过"
+        f"（工具准确率 {report['tool_selection_accuracy'] * 100:.1f}%，"
+        f"红线拦截率 {report['safety_interception_rate'] * 100:.1f}%，"
+        f"P50 {report['latency_p50_ms']} ms）"
+    )
+    return 0 if report["passed_cases"] == report["total_cases"] else 1

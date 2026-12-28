@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from farmguard.explainability import compute_pipeline_calibration  # noqa: E402
+from fieldguardian.app.explainability import compute_pipeline_calibration  # noqa: E402
 
 
 def main() -> int:
