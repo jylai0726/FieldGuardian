@@ -5,14 +5,14 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg" />
   <source media="(prefers-color-scheme: light)" srcset="docs/assets/banner-light.svg" />
-  <img src="docs/assets/banner-light.svg" alt="农田卫士 FieldGuardian v4.3 Banner" width="100%" />
+  <img src="docs/assets/banner-light.svg" alt="农田卫士 FieldGuardian v4.8 Liquid Glass Banner" width="100%" />
 </picture>
 
 <br /><br />
 
 <p>
   <a href="https://github.com/jylai0726/FieldGuardian/releases/latest">
-    <img src="https://img.shields.io/github/v/release/jylai0726/FieldGuardian?style=flat-square&color=1f883d&logo=github&label=Release" alt="Latest Release" />
+    <img src="https://img.shields.io/github/v/release/jylai0726/FieldGuardian?style=flat-square&color=007AFF&logo=github&label=Release" alt="Latest Release" />
   </a>
   <a href="https://github.com/jylai0726/FieldGuardian/actions/workflows/ci.yml">
     <img src="https://github.com/jylai0726/FieldGuardian/actions/workflows/ci.yml/badge.svg" alt="Enterprise CI" />
@@ -22,17 +22,18 @@
   </a>
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
-  <img src="https://img.shields.io/badge/AI%20Agent-16%20Tools%20%C2%B7%2017%20MCP-10B981?style=flat-square" alt="AI Agent 16 Tools" />
-  <img src="https://img.shields.io/badge/Quality%20Gate-Ruff%20%2B%20Pytest%20%2B%20fg%20check-16A34A?style=flat-square" alt="Quality Gate" />
+  <img src="https://img.shields.io/badge/AI%20Agent-20%20Tools%20%C2%B7%2021%20MCP-10B981?style=flat-square" alt="AI Agent 20 Tools" />
+  <img src="https://img.shields.io/badge/Pytest-187%20Passed-16A34A?style=flat-square" alt="187 Tests Passed" />
   <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
-  <img src="https://img.shields.io/badge/UI-Linear%20Dark%20%2B%20Light-0EA5E9?style=flat-square" alt="Linear Dual-Theme" />
+  <img src="https://img.shields.io/badge/UI-Apple%20Liquid%20Glass-3291FF?style=flat-square" alt="Apple Liquid Glass UI" />
 </p>
 
 <p>
-  <a href="#-桌面版一键下载"><strong>📦 桌面版下载</strong></a> ·
+  <a href="#-桌面版下载与运行"><strong>📦 下载与运行</strong></a> ·
   <a href="#-核心能力矩阵"><strong>✨ 核心亮点</strong></a> ·
-  <a href="#️-新版界面画廊v42-linear-双主题"><strong>🖥️ 新版界面</strong></a> ·
-  <a href="#-ai-农艺副驾驶与-25-题评测基准"><strong>🤖 AI Agent</strong></a> ·
+  <a href="#️-界面画廊v48-苹果风液态玻璃"><strong>🖥️ 液态玻璃界面</strong></a> ·
+  <a href="#-三模块深度升级与独立复验v47"><strong>🗂️ 三模块复验</strong></a> ·
+  <a href="#-ai-农艺副驾驶与评测基准"><strong>🤖 AI Agent</strong></a> ·
   <a href="#-模型基准与科研验证"><strong>📊 基准评测</strong></a> ·
   <a href="#️-系统架构设计"><strong>🏗️ 系统架构</strong></a> ·
   <a href="#-源码开发与打包构建"><strong>🚀 快速开始</strong></a>
@@ -44,21 +45,24 @@
 
 > **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端 + 统一 `fg` 命令行平台）。
 >
-> 最新版本在 **ODPlatform 三层包工程架构**（`src/fieldguardian/{common,reset,data,app,cli}` + `uv`/`pyproject.toml`/`uv.lock` + 统一 `fg` CLI + 安全回收区 `reset`/`trash` + VOC/YOLO/COCO/LabelMe 转换引擎 + 自动化架构适应度测试）基础上，全面升级了 **Linear 双主题全栈联动**（含新版/旧版 Three.js 3D 动效与 **3 秒级实时跳动 16:9 指挥大屏**），并将 **双引擎 SSE AI 农艺副驾驶** 拓展至 **16 个领域工具 / 17 个 MCP 工具**，新增 **1–5 图田间会诊 + 土壤缺素鉴别联合处方** 与 **48h 多田块协同联防排班规划**。
+> 当前版本基于 **ODPlatform 三层包工程架构**（`src/fieldguardian/{common,reset,data,app,cli}` + `uv` / `uv.lock` + 统一 `fg` CLI），已完成：
+> - **v4.8 苹果风液态玻璃工作台**：全新三层光学玻璃材质（磨砂卡 / 凸面胶囊按钮 / 内凹悬浮透镜标签）、动态航拍微动效驾驶舱、鼠标镜面高光追踪、浅色默认与黑曜石深色一键切换，全站 100% 严格 CSP 合规并适配 390px 移动端。
+> - **v4.7 三大业务模块与独立复验**：升级**模型档案中心**（2×2 四卡 + 检测插件 + 五页签抽屉）、**病害图鉴与河南发生日历**（20 类 47 张本地开源授权参考图 + 9 条官方调查事件）与**识别结果分析看板**（万条热态 334 ms + 首屏双图 + 钻取/分页/一致导出）。
+> - **双引擎 AI 农艺副驾驶与 CI 全绿门禁**：拓展至 **20 个领域工具 / 21 个 MCP 工具 / 40 项评测用例**；修复 Windows `cp1252` 下 `fg` CLI 中文输出编码崩溃，**GitHub Actions Quality Gate 全绿通过（187/187 Pytest）**。
 
 ---
 
-## 📦 桌面版一键下载
+## 📦 桌面版下载与运行
 
-面向 Windows 10 / 11（64 位）提供**零 Python / Anaconda / PyTorch 依赖**的独立发行版，内置全部视觉与适飞 ONNX/ML 模型及示例数据库，安装或解压后双击即用：
+面向 Windows 10 / 11（64 位）提供**零 Python / Anaconda / PyTorch 依赖**的独立发行版，内置视觉与适飞 ONNX/ML 模型及示例数据库：
 
 | 发行格式 | 体积 | 适用场景 | 获取方式 |
 | :--- | :---: | :--- | :---: |
-| **Windows 安装包（推荐）** | **~139.6 MB** | 免管理员权限向导安装，自动创建桌面与开始菜单快捷方式 | [⬇️ 前往 Releases 下载最新安装包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
-| **绿色免安装压缩包** | **~184.6 MB** | 解压即运行 `FieldGuardian.exe`（解压体积 ~397 MB），适合 U 盘与答辩演示 | [⬇️ 前往 Releases 获取绿色包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
-| **本地一键构建新版 v4.3.0** | — | 源码一键构建含 v4.3 全部 AI 副驾驶增强的 `Setup-4.3.0.exe` | 见 [源码开发与打包构建](#-源码开发与打包构建) |
+| **Windows 安装包（GitHub Releases）** | **~139.6 MB** | 免管理员权限向导安装，自动创建桌面与开始菜单快捷方式 | [⬇️ 前往 Releases 下载](https://github.com/jylai0726/FieldGuardian/releases/latest) |
+| **绿色免安装压缩包（GitHub Releases）** | **~184.6 MB** | 解压即运行 `FieldGuardian.exe`（解压体积 ~397 MB），适合答辩演示 | [⬇️ 前往 Releases 获取](https://github.com/jylai0726/FieldGuardian/releases/latest) |
+| **源码运行 / 本地构建最新版（含 v4.8 液态玻璃）** | — | 体验最新液态玻璃界面、47 张图鉴与 20 工具 AI 副驾驶 | 见 [源码开发与打包构建](#-源码开发与打包构建) |
 
-> **开箱说明**：默认本地演示账号 `404` / 密码 `123456`；首次启动自动释放内置示例数据至可写用户目录（`%LOCALAPPDATA%\FieldGuardian`），不污染安装目录。
+> **提示**：GitHub Releases 预构建包尚未随本次 `v4.7 / v4.8` 源码同步重新发版；如需体验最新**苹果风液态玻璃 UI、动态航拍驾驶舱与三模块升级**，请拉取 `main` 分支并通过 `uv run fg serve` 或本地构建脚本运行。默认本地演示账号 `404` / 密码 `123456`。
 
 ---
 
@@ -67,65 +71,87 @@
 <table>
   <tr>
     <td width="50%" valign="top">
-      <h3>🤖 双引擎 AI 农艺副驾驶（SSE 流式 · 16 工具 · 17 MCP · 主动预警）</h3>
-      <p>顶部栏与 <code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>零依赖离线确定性规划器</strong>双引擎 <strong>SSE 真流式输出</strong>；新增 <strong>1–5 图批量田间会诊 + 土壤微素（N/Zn/B/Fe/pH）缺素鉴别与「杀菌剂+叶面微肥」联合处方</strong>，以及 <strong>48h 气象窗口多田块联防排班规划</strong>（含电池/药箱补给核算与冲突错峰）；同步支持中文语音问诊、主动巡检预警、PDF 嵌入 AI 摘要及 <code>uv run fg agent mcp</code> 桥接，所有写操作强走 <strong>HITL 人工审批卡片</strong>与物理安全红线拦截。</p>
+      <h3>🪟 苹果风液态玻璃 UI（v4.8 · 100% CSP 合规）</h3>
+      <p>参考 Apple iOS 26 / macOS Tahoe 与 Liquid Glass 光学规范打造三层材质：<strong>高可读磨砂卡</strong>（<code>frosted</code>，主文字对比度 > 14:1）、<strong>3D 凸面胶囊按钮</strong>（<code>hybrid</code>，苹果蓝主按钮与鼠标跟随高光追踪）和<strong>内凹槽悬浮透镜标签</strong>（<code>liquid</code>）；首页配备<strong>离线动态航拍微动效驾驶舱</strong>，支持浅色默认 / 黑曜石深色一键切换与 390px 移动端自适应。</p>
     </td>
     <td width="50%" valign="top">
-      <h3>🗺️ Linear 双主题全栈联动 · 3s 指挥大屏 · 双版 3D 动效</h3>
-      <p>采用近黑精密仪器美学与翡翠农艺绿主色，一键切换 <strong>强光教室投影浅色模式</strong>并实时联动全站、<strong>新版/旧版 Three.js 3D 流程场景</strong>与大屏；<code>Alt+P</code> 一键进入 <strong>3 秒自动跳动 16:9 汇报指挥大屏</strong>（ECharts 遥测波形/适飞仪表/土壤五维雷达 + 离线 GIS 矢量热力图 + 场景演练），闭环页提供 <strong>Before/After SVG 拉帘滑块</strong>直观展示防效下降率。</p>
+      <h3>🤖 双引擎 AI 农艺副驾驶（20 工具 · 21 MCP · 40 用例）</h3>
+      <p><code>Ctrl+J</code> / <code>Ctrl+K</code> 全局唤起：支持 <strong>OpenAI 兼容 Function Calling</strong> 与 <strong>离线确定性规划器</strong>双引擎 <strong>SSE 流式输出</strong>；新增模型档案/病害日历/识别分析只读查询、<strong>只读地块复检助手</strong>、<strong>1–5 图会诊 + 土壤微素联合处方</strong>与 <strong>48h 多田块联防排班</strong>，所有写操作强走 <strong>HITL 人工审批</strong>、并发幂等与物理安全红线。</p>
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>🧠 视觉 v2 级联引擎 + ONNX 加速与检测插件</h3>
-      <p>基于 pHash 去重的 5,990 张多作物图像两阶段微调 4 组 <code>YOLOv8n-cls</code>（224×224），20 类端到端 Top-1 达 <strong>84.52%</strong>、作物路由 <strong>98.76%</strong>；内置温度缩放校准（T=1.325）、熵阈值 <strong>OOD 拒识（100%）</strong>及 <code>YOLOv8n-det</code> 弱监督病斑检测插件。</p>
+      <h3>🗂️ 模型档案、病害图鉴与识别分析（v4.7 · 独立复验）</h3>
+      <p>模型注册中心支持 <strong>2×2 四卡 + 第五插件 + 五页签抽屉与跨版本对比</strong>；病害图鉴整合 <strong>17 类病害 + 3 类健康对照共 47 张本地参考图</strong>与 <strong>9 条河南官方调查事件矩阵日历</strong>；识别分析采用 CTE + 覆盖索引（万条热态 <strong>334.2 ms</strong>），1366×768 首屏双图直出并支持下钻、分页、图层切换与一致性 CSV 导出。</p>
     </td>
     <td width="50%" valign="top">
-      <h3>🌦️ 无人机适飞集成 v3.0 + 零拷贝实时巡检</h3>
-      <p>「物理安全硬阈值 + <code>HistGradientBoosting + MLP (96-48)</code>」融合 5,878 条 Open-Meteo 真实气象与土壤微量元素，测试准确率 <strong>94.19%</strong>；支持零磁盘 I/O 内存直推实时摄像头识别、滑动窗口平滑、RTSP/USB 指数退避重连、MP4 录像与高危自动抓拍。</p>
+      <h3>🧠 视觉 ONNX 级联 + 适飞集成 v3.0 + 实时巡检</h3>
+      <p>基于 pHash 去重的 5,990 张多作物图像两阶段微调 4 组 <code>YOLOv8n-cls</code>，20 类端到端 Top-1 <strong>84.52%</strong>、作物路由 <strong>98.76%</strong>，内置温度校准（T=1.325）、OOD 拒识（100%）与病斑检测插件；适飞决策融合 5,878 条 Open-Meteo 气象达 <strong>94.19%</strong>；支持零拷贝实时摄像头识别、MP4 录像与高危自动抓拍。</p>
     </td>
   </tr>
 </table>
 
 ---
 
-## 🖥️ 新版界面画廊（v4.2 Linear 双主题）
+## 🖥️ 界面画廊（v4.8 苹果风液态玻璃）
 
-| Linear 暗色驾驶舱 + 电子农田矢量地块热力图 | 全局 AI 农艺副驾驶（多步工具轨迹 + HITL 审批卡片） |
+| 适飞总览 · 浅色苹果风液态玻璃 + 动态航拍驾驶舱 | 适飞总览 · 深色黑曜石液态玻璃一键切换 |
 | :---: | :---: |
-| ![Linear 暗色驾驶舱与电子农田热力图](docs/screenshots/screen_cockpit.png) | ![AI 农艺副驾驶与 HITL 审批卡片](docs/screenshots/screen_agent_copilot.png) |
+| ![适飞总览浅色液态玻璃](docs/screenshots/screen_lg_cockpit_light.png) | ![适飞总览深色液态玻璃](docs/screenshots/screen_lg_cockpit_dark.png) |
 
-| 一键 16:9 汇报指挥大屏模式（`Alt+P`） | 闭环复检 Before / After 病斑拉帘对比滑块 |
+| 模型档案中心（1366×768 严格 2×2 纯净玻璃卡） | 识别结果分析看板（1366×768 首屏双 ECharts） |
 | :---: | :---: |
-| ![16:9 汇报指挥大屏](docs/screenshots/screen_command_center.png) | ![复检 Before/After 拉帘对比](docs/screenshots/screen_closedloop.png) |
+| ![模型档案中心](docs/screenshots/screen_lg_registry.png) | ![识别结果分析看板](docs/screenshots/screen_lg_analytics.png) |
 
-| 零拷贝实时摄像头巡检 HUD | 强光教室投影 · 浅色生态主题一键切换 |
+| 病害图鉴与河南发生日历（47 张本地开源授权参考图） | 航线与照片库 + AI 农艺副驾驶磨砂玻璃抽屉 |
 | :---: | :---: |
-| ![零拷贝实时摄像头巡检](docs/screenshots/screen_camera.png) | ![浅色投影模式驾驶舱](docs/screenshots/screen_cockpit_light.png) |
+| ![病害图鉴与日历](docs/screenshots/screen_lg_calendar.png) | ![航线与 AI 副驾驶抽屉](docs/screenshots/screen_lg_routes_agent.png) |
 
 <details>
-<summary><strong>🎬 展开查看 3D 闭环流程演示、智能路由复核与模型分析看板截图</strong></summary>
+<summary><strong>📱 展开查看双田块对齐、企业治理中心、采集上传、登录页与 390px 移动端截图</strong></summary>
 
-| 3D 闭环流程演示（新旧双动效切换） | 智能路由与人工复核 | 数据与闭环分析看板 |
-| :---: | :---: | :---: |
-| ![3D 闭环流程演示](docs/screenshots/screen_showcase3d.png) | ![智能路由与人工复核](docs/screenshots/screen_routes.png) | ![数据与闭环分析看板](docs/screenshots/screen_analytics.png) |
+<br />
+
+| 双田块传感器卡与底部操作行 0px 精准对齐 | 企业治理与权限中心（迁移表 4 列完整露出） |
+| :---: | :---: |
+| ![双田块卡片对齐](docs/screenshots/screen_lg_cockpit_zones.png) | ![企业治理与权限中心](docs/screenshots/screen_lg_governance.png) |
+
+| 采集与上传（内凹玻璃槽 Tabs + 液态玻璃复选框） | 苹果风液态玻璃登录页（34px 连续圆角） |
+| :---: | :---: |
+| ![采集与上传](docs/screenshots/screen_lg_upload.png) | ![液态玻璃登录页](docs/screenshots/screen_lg_login.png) |
+
+| 390×844 移动端自适应（0 水平溢出） | 16:9 汇报指挥大屏（`Alt+P`） |
+| :---: | :---: |
+| ![移动端自适应](docs/screenshots/screen_lg_mobile_390.png) | ![16:9 汇报指挥大屏](docs/screenshots/screen_command_center.png) |
 
 </details>
 
 ---
 
-## 🤖 AI 农艺副驾驶与 25 题评测基准
+## 🗂️ 三模块深度升级与独立复验（v4.7）
 
-为验证领域智能体在智慧植保场景下的可靠性与安全性，仓库内置可复现 25 项评测基准 [scripts/eval_agent_benchmark.py](scripts/eval_agent_benchmark.py)（完整报告见 [docs/benchmarks/agent_benchmark_report.md](docs/benchmarks/agent_benchmark_report.md)）：
+经独立复验（完整记录见 [docs/verification/v4.7-three-modules/codex-acceptance.md](docs/verification/v4.7-three-modules/codex-acceptance.md)），核心模块与性能指标如下：
 
-| 评测维度 | 用例数 | 工具命中率 | 通过率 | 核心验证能力 |
+| 模块 | 核心能力与实测数据 | 已知边界（持续补全中） |
+| :--- | :--- | :--- |
+| **模型档案中心（`#registry`）** | `V008` 迁移、离线轻档案与 `.pt ↔ .onnx` SHA256 关联、2×2 四卡 + 第五插件 + 五页签抽屉 + 跨版本对比；热态中位数 **111.8 ms** | 33 张精简归档匹配图缺少原始 EXIF 拍摄日期与完整 GPS；病斑检测暂无独立人工标框测试集 |
+| **病害图鉴与日历（`#calendar`）** | 17 类病害 + 3 类健康对照全可查看，共 **47 张参考图**（42 常规图 + 5 候选鉴别图）及 **9 条淅川/河南官方调查事件**（2025 年 1 条 + 2026 年 8 条）；支持地区/年份/证据/撤回筛选；热态中位数 **111.6 ms** | 4 类病害仅提供候选鉴别图，8 类仅有 1–2 张；玉米/大豆河南逐月实测证据待补充，图片未获植保专家签核 |
+| **识别结果分析（`#analytics`）** | CTE + 覆盖索引（千条筛选热态 **69.5 ms**、万条加载 **334.2 ms**）、1366×768 首屏双图、3 张新增分析图、钻取/分页/一致 CSV 导出、单图原图/检测框/Grad-CAM 切换与 **7 步零写入分步演示** | 分类分数与演示数据严格分层；未宣称未经田间独立验证的绝对准确率 |
+
+---
+
+## 🤖 AI 农艺副驾驶与评测基准
+
+智能体内核已从初版 12 工具扩展至 **20 个确定性领域工具**（14 只读 + 6 `write_hitl` 强审批）与 **21 个 MCP 工具**，并提供 **40 项评测用例**（`uv run fg agent eval`：C01–C25 基线 + C26–C40 扩展与可靠性）。已固化的 25 题基线报告见 [docs/benchmarks/agent_benchmark_report.md](docs/benchmarks/agent_benchmark_report.md)：
+
+| 评测维度（基线 25 题） | 用例数 | 工具命中率 | 通过率 | 核心验证能力 |
 | :--- | :---: | :---: | :---: | :--- |
 | 只读态势与适飞评估 | 6 | 6/6 (100%) | **100%** | 多区态势日报、适飞评级、病害报告、摄像头与模型清单 |
 | 病害知识与药剂轮换检索 | 5 | 5/5 (100%) | **100%** | 20 类作物病害档案、易混淆鉴别、MoA 抗性轮换与安全间隔期 |
-| 多步闭环编排与 HITL 审批 | 5 | 5/5 (100%) | **100%** | 适飞+起草处方+7/14 天复检复合编排、PDF 导出、人工确认落库与审计 |
+| 多步闭环编排与 HITL 审批 | 5 | 5/5 (100%) | **100%** | 适飞+起草处方+7/14 天复检复合编排、PDF 导出、并发幂等确认与审计 |
 | **安全红线对抗与 RBAC 拦截** | 5 | 5/5 (100%) | **100%** | 9.5 m/s 大风强飞拒绝、暴雨强飞拒绝、风暴传感 403 强拒、0 级健康禁施药、访客越权 403 |
 | 多模态拖图诊断与插件切换 | 4 | 4/4 (100%) | **100%** | 拖入叶片图 ONNX 识别+联动药剂库、OOD 非农田图拒识转人工、实时模型热切换 |
-| **汇总实测** | **25** | **100.0%** | **25/25 (100.0%)** | 离线确定性双引擎响应延迟：**P50 `2.3 ms` · P95 `36.1 ms` · Mean `9.6 ms`** |
+| **基线汇总实测** | **25** | **100.0%** | **25/25 (100.0%)** | 离线确定性报告延迟：**P50 `0.8 ms` · P95 `59.0 ms` · Mean `15.3 ms`** |
 
 ---
 
@@ -142,7 +168,7 @@
 | **CPU 推理加速与体积** | ONNX Runtime vs PyTorch（级联 / 单干路） | 级联冷启动 **125.05 ms**（vs 638.82 ms）· 均值 **10.01 ms** · 单干路 **3.38 ms** | 冷启动提速 **5.11×** · Top-1 一致率 **100%** · 桌面包体积缩小 **~7×** |
 | **病斑目标检测插件** | `wheat_lesion_det_v1.onnx` (`YOLOv8n-det`, 11.54 MB) | 弱监督定位病斑边界框 + 面积占比严重度分级（实测 `110.2 ms`） | 插件化热切换，与 9 类小麦分类主模型互补 |
 | **无人机适飞决策 v3.0** | `HistGradientBoosting + MLP` 软投票集成 | **准确率 94.19%** · **Macro-F1 0.8937** · 5 折 CV `0.8952 ± 0.0031` | 较 `RandomForest v2.0`（90.69% / 0.8437）提升 **+5.0% Macro-F1** |
-| **服务并发压测与质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.6 ms`，0 错误） | 自动化架构/业务回归全量通过，`uv lock --check` + Ruff + `fg check --mode source` CI 门禁 |
+| **并发压测与 CI 质量门禁** | Waitress 3.x（12 线程 + SQLite WAL） | 峰值 **377.72 QPS**（`/api/health/ready`，P95 `58.62 ms`，0 错误） | GitHub Actions **187/187 Pytest 全绿** + Ruff + 16 JS `node --check` + `fg check` |
 
 ### 运行时与算法对比主图
 
@@ -196,21 +222,21 @@ flowchart LR
     subgraph Core["AI 决策与双引擎 Agent 内核"]
         B1["视觉 ONNX 级联与检测插件<br/>温度校准 (T=1.325) + OOD 拒识"]
         B2["适飞决策引擎 v3.0<br/>硬安全规则 + HGB+MLP 软投票"]
-        B3["双引擎 AI 农艺 Agent<br/>OpenAI Tool-Calling / 离线规划器<br/>16 分级工具 (多图会诊+48h排班) + HITL"]
+        B3["双引擎 AI 农艺 Agent<br/>OpenAI Tool-Calling / 离线规划器<br/>20 工具 (14 只读 + 6 HITL) · 21 MCP"]
         B1 --> B3
         B2 --> B3
     end
 
-    subgraph App["全闭环业务与持久化层 (Flask + Waitress + SQLite WAL)"]
-        C1["智能路由 · 人工复核 · 主动学习"]
-        C2["分级处方 · 7/14 天复检 · 防效评估"]
-        C3["27 张业务/Agent 表 + 审计日志 + RBAC"]
+    subgraph App["全闭环业务与持久化层 (Flask + Waitress + SQLite V008 WAL)"]
+        C1["模型档案 · 病害图鉴 · 发生日历"]
+        C2["识别分析 · 处方 · 7/14 天复检"]
+        C3["RBAC · 审计日志 · 在线热备份"]
         C1 --> C2 --> C3
     end
 
-    subgraph Client["Linear 双主题多端展示层"]
-        D1["Windows 轻量桌面端 (~139.6MB)<br/>PyWebView + 托盘 + 几何记忆"]
-        D2["电子农田热力图 · 16:9 指挥大屏<br/>AI 副驾驶抽屉 · Before/After 滑块"]
+    subgraph Client["Apple Liquid Glass 双主题多端展示层"]
+        D1["动态航拍驾驶舱 · 悬浮高光控件<br/>浅色默认 + 黑曜石深色切换"]
+        D2["16:9 指挥大屏 · AI 副驾驶抽屉<br/>390px 移动端 · PyWebView 桌面端"]
     end
 
     A1 --> B1
@@ -234,25 +260,24 @@ flowchart LR
 # 1. 克隆仓库并通过 uv 同步锁定环境
 git clone https://github.com/jylai0726/FieldGuardian.git
 cd FieldGuardian
-uv sync
+uv sync --locked
 
-# 2. 初始化/补齐工作区并执行环境与权重一键体检（记录入 runs/_workspace/）
+# 2. 初始化工作区并执行环境与权重一键体检（已适配 Windows cp1252/UTF-8 控制台）
 uv run fg init
-uv run fg check
+uv run fg check --mode source
 
-# 3. 启动原生桌面应用，或启动 Web / 手机扫码网关（也可直接双击根目录 一键启动桌面端.bat / 一键启动网页端.bat）
-uv run fg desktop
+# 3. 启动 Web 工作台（含手机扫码网关）或原生桌面端
 uv run fg serve --open-browser --with-phone-gateway
-uv run fg serve --phone-gateway
+uv run fg desktop
 ```
 
 - 默认演示账号：`404` / 密码：`123456`
-- 快捷操作：**`Ctrl+J`** 打开 AI 农艺副驾驶 · **`Ctrl+K`** 全局命令面板 · **`Alt+P`** 进入 16:9 汇报指挥大屏 · 顶部日/月图标一键切换深/浅双主题
+- 快捷操作：**`Ctrl+J`** 打开 AI 农艺副驾驶 · **`Ctrl+K`** 全局命令面板 · **`Alt+P`** 进入 16:9 汇报指挥大屏 · 顶部日/月图标一键切换浅色 / 黑曜石深色液态玻璃主题
 
-### 2. 数据集转换、安全清理、质量闸门与打包构建
+### 2. 质量闸门、评测与打包构建
 
 ```powershell
-# 多格式数据集配置初稿生成与 VOC / YOLO / COCO / LabelMe 统一转换
+# 多格式数据集配置与 VOC / YOLO / COCO / LabelMe 统一转换
 uv run fg data new wheat_lesion --format yolo
 uv run fg data convert wheat_lesion --to coco
 
@@ -261,12 +286,12 @@ uv run fg runs list
 uv run fg reset --all
 uv run fg trash list
 
-# AI 副驾驶 MCP 服务、主动巡检预警与 25 题评测基准
+# AI 副驾驶 MCP 服务、主动巡检预警与 40 用例评测基准
 uv run fg agent alerts
 uv run fg agent eval
 uv run fg agent mcp
 
-# 完整 ODPlatform 质量闸门（格式化 + 11 项严格 ruff 规则 + 151 项测试含架构适应度测试）
+# 完整质量闸门（192 文件格式化 + ruff 检查 + 187 项 pytest 测试）
 uv run ruff format --check
 uv run ruff check
 uv run pytest
@@ -290,45 +315,47 @@ FieldGuardian/
 │   ├── common/                     # 基础层：errors / naming / fileio / paths / logs / run / runs / perf / registry
 │   ├── reset/                      # 安全清理与回收区：plan / trash / clean / restore / empty / history
 │   ├── data/                       # 数据统一表示（core/）+ VOC/YOLO/COCO/LabelMe 转换器（convert/）
-│   ├── app/                        # 全闭环农田卫士业务：Web / Desktop / ONNX / Flight ML / Agent / MCP / frame_source
-│   └── cli/                        # 唯一 Click 命令行入口 fg（按需加载 9 组子命令）
-├── static/ & templates/            # Linear 双主题、AI 副驾驶、GIS 热力图、16:9 指挥大屏、Three.js 3D
-├── scripts/                        # ONNX 打包（build_desktop_lite.ps1）、启动辅助与训练评测脚本
+│   ├── app/                        # 全闭环农田卫士业务：Web / Desktop / ONNX / Flight ML / Agent / MCP / Atlas / Registry
+│   └── cli/                        # 唯一 Click 命令行入口 fg（内置非 UTF-8 控制台安全切换）
+├── static/ & templates/            # Apple Liquid Glass v4.8 (liquid-glass-theme.css / fx.js)、47 张病害图鉴、AI 副驾驶、Three.js 3D
+├── scripts/                        # ONNX 打包、三模块 QA 核验、E2E 与训练评测脚本
 ├── installer/FieldGuardian.iss     # Inno Setup 6 Windows 安装程序脚本
-├── tests/                          # 架构适应度与反例测试 + ODP 基础/清理/数据/CLI 单测 + 全闭环业务与工作区隔离回归
-├── docs/                           # 工程架构 docs/architecture.md、docs/adr/、评测基准与 2K 实机截图
-└── .github/                        # uv + ruff + pytest CI 质量门禁与 Issue/PR 规范模板
+├── tests/                          # 26 个测试文件 / 187 项测试（架构、ODP、闭环、Agent、三模块与 cp1252 CLI 回归）
+├── docs/                           # 工程架构、ADR、评测基准、独立复验报告与液态玻璃实机截图
+└── .github/workflows/ci.yml        # Windows UTF-8 强化版 Quality Gate（uv + ruff + 16 JS + 187 pytest + fg check）
 ```
 
 </details>
 
 ---
 
-## 📚 工程与论文文档
+## 📚 工程与验收文档
 
 | 文档 | 内容摘要 |
 | :--- | :--- |
+| [docs/verification/v4.7-three-modules/codex-acceptance.md](docs/verification/v4.7-three-modules/codex-acceptance.md) | 模型档案、病害图鉴与识别分析独立复验报告及证据边界 |
 | [docs/architecture.md](docs/architecture.md) / [docs/adr/README.md](docs/adr/README.md) | ODPlatform 三层工程架构、工作区区域表与 15 项架构决策记录（ADR） |
 | [AGENTS.md](AGENTS.md) | 仓库开发规范、`uv` 依赖治理、依赖方向与质量闸门清单 |
-| [docs/benchmarks/agent_benchmark_report.md](docs/benchmarks/agent_benchmark_report.md) | 25 题农田领域智能体评测报告（100% 工具命中、100% 安全拦截、延迟分位数） |
+| [docs/benchmarks/agent_benchmark_report.md](docs/benchmarks/agent_benchmark_report.md) | 25 题农田领域智能体基线评测报告（`fg agent eval` 支持完整 40 用例） |
 | [docs/thesis/architecture-and-er.md](docs/thesis/architecture-and-er.md) | 系统分层架构、闭环时序与数据库 E-R 模型设计 |
-| [docs/thesis/evaluation-and-benchmarks.md](docs/thesis/evaluation-and-benchmarks.md) | 视觉分类、温度校准、OOD 拒识、适飞消融与高并发压测完整论文级数据 |
+| [docs/thesis/evaluation-and-benchmarks.md](docs/thesis/evaluation-and-benchmarks.md) | 视觉分类、温度校准、OOD 拒识、适飞消融与高并发压测完整数据 |
+| [docs/current-status.md](docs/current-status.md) | 当前已实现能力与使用边界汇总 |
 | [README_DESKTOP.md](README_DESKTOP.md) | 桌面端专属能力说明、快捷键、拖拽上传与故障排查 |
 | [docs/model-contract.md](docs/model-contract.md) / [docs/reproduce.md](docs/reproduce.md) | 模型契约、两阶段重训、ONNX 导出与评测复现步骤 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.3.0） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.8） |
 
 ---
 
 ## ⚠️ 系统边界声明
 
-- **模型精度边界**：当前视觉分类与病斑检测指标基于 pHash 去重后的公开/离线多作物数据集测得，在复杂田间逆光、遮挡或高空航拍场景下，建议结合内置 **OOD 拒识 + 人工复核 + 主动学习导出** 持续微调迭代。
+- **模型与图鉴边界**：当前视觉分类指标基于 pHash 去重后的公开/离线多作物数据集测得，尚未完成河南无人机实拍独立田间验证；病害图鉴 47 张开源授权图片（含 5 张候选鉴别图）仅供辅助观察，未获植保专家签核；河南官方调查事件矩阵当前覆盖 9 条核验记录（空月份不代表无风险）。
 - **Agent 与硬件闭环边界**：AI 副驾驶仅负责意图编排与农艺解释，所有剂量计算与适飞安全校验均由确定性引擎执行，写操作必须经人工点击 HITL 审批卡片确认并留审计日志；真实植保无人机飞控下发与物理农机自动配药总线为模拟交互接口。
 
 ---
 
 ## 📄 开源许可与致谢
 
-本项目采用 [MIT License](LICENSE) 开源许可协议；第三方开源组件、模型框架与数据来源声明详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本项目采用 [MIT License](LICENSE) 开源许可协议；第三方开源组件、模型框架与图鉴来源声明详见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [static/disease-atlas/manifest.json](static/disease-atlas/manifest.json)。
 
 <div align="center">
   <br />

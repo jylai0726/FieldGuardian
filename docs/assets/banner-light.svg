@@ -1,67 +1,74 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-label="FieldGuardian 农田卫士 v4.0 Banner Light">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 380" width="1280" height="380" role="img" aria-label="FieldGuardian 农田卫士 v4.8 Liquid Glass Banner Light">
   <defs>
     <linearGradient id="bg-light" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#f3fbf6"/>
-      <stop offset="52%" stop-color="#e9f7f0"/>
-      <stop offset="100%" stop-color="#edf5fc"/>
+      <stop offset="0%" stop-color="#f6f8fc"/>
+      <stop offset="52%" stop-color="#eef3fb"/>
+      <stop offset="100%" stop-color="#eaf6f3"/>
     </linearGradient>
-    <radialGradient id="glow-light-green" cx="18%" cy="32%" r="48%">
-      <stop offset="0%" stop-color="#22c55e" stop-opacity="0.16"/>
-      <stop offset="60%" stop-color="#10b981" stop-opacity="0.05"/>
-      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    <radialGradient id="glow-light-blue" cx="16%" cy="22%" r="50%">
+      <stop offset="0%" stop-color="#3291ff" stop-opacity="0.18"/>
+      <stop offset="60%" stop-color="#007aff" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#007aff" stop-opacity="0"/>
     </radialGradient>
-    <radialGradient id="glow-light-blue" cx="85%" cy="28%" r="44%">
-      <stop offset="0%" stop-color="#0ea5e9" stop-opacity="0.14"/>
-      <stop offset="60%" stop-color="#38bdf8" stop-opacity="0.04"/>
-      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    <radialGradient id="glow-light-green" cx="86%" cy="28%" r="44%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#34d399" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
     </radialGradient>
     <linearGradient id="logo-grad-light" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2ea043"/>
-      <stop offset="100%" stop-color="#15803d"/>
+      <stop offset="0%" stop-color="#3b99ff"/>
+      <stop offset="58%" stop-color="#0a74ff"/>
+      <stop offset="100%" stop-color="#0058d6"/>
     </linearGradient>
     <linearGradient id="accent-line-light" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#16a34a" stop-opacity="0"/>
-      <stop offset="30%" stop-color="#16a34a" stop-opacity="0.65"/>
-      <stop offset="70%" stop-color="#0284c7" stop-opacity="0.65"/>
-      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+      <stop offset="0%" stop-color="#007aff" stop-opacity="0"/>
+      <stop offset="30%" stop-color="#007aff" stop-opacity="0.65"/>
+      <stop offset="70%" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass-card-light" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.92"/>
+      <stop offset="100%" stop-color="#f6f9fe" stop-opacity="0.78"/>
     </linearGradient>
     <pattern id="grid-light" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#15803d" stroke-opacity="0.06" stroke-width="1"/>
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#0f172a" stroke-opacity="0.035" stroke-width="1"/>
     </pattern>
   </defs>
 
-  <rect width="1280" height="380" rx="20" fill="url(#bg-light)"/>
-  <rect width="1280" height="380" rx="20" fill="url(#grid-light)"/>
-  <rect width="1280" height="380" rx="20" fill="url(#glow-light-green)"/>
-  <rect width="1280" height="380" rx="20" fill="url(#glow-light-blue)"/>
-  <rect x="1" y="1" width="1278" height="378" rx="19" fill="none" stroke="#bbf7d0" stroke-width="1.5"/>
+  <rect width="1280" height="380" rx="24" fill="url(#bg-light)"/>
+  <rect width="1280" height="380" rx="24" fill="url(#grid-light)"/>
+  <rect width="1280" height="380" rx="24" fill="url(#glow-light-blue)"/>
+  <rect width="1280" height="380" rx="24" fill="url(#glow-light-green)"/>
+  <rect x="1" y="1" width="1278" height="378" rx="23" fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="1.5"/>
+  <rect x="0.5" y="0.5" width="1279" height="379" rx="23.5" fill="none" stroke="#0f172a" stroke-opacity="0.08" stroke-width="1"/>
 
   <!-- Subtle precision-ag contour lines -->
-  <path d="M 0 250 Q 260 190 540 245 T 1060 215 T 1280 240" fill="none" stroke="#16a34a" stroke-opacity="0.14" stroke-width="1.5"/>
-  <path d="M 0 285 Q 320 225 620 278 T 1120 248 T 1280 272" fill="none" stroke="#0284c7" stroke-opacity="0.12" stroke-width="1.2"/>
+  <path d="M 0 250 Q 260 190 540 245 T 1060 215 T 1280 240" fill="none" stroke="#007aff" stroke-opacity="0.12" stroke-width="1.5"/>
+  <path d="M 0 285 Q 320 225 620 278 T 1120 248 T 1280 272" fill="none" stroke="#10b981" stroke-opacity="0.12" stroke-width="1.2"/>
 
   <!-- Right radar / UAV scan motif -->
   <g transform="translate(1070, 148)">
-    <circle cx="0" cy="0" r="108" fill="none" stroke="#15803d" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="5 6"/>
-    <circle cx="0" cy="0" r="76" fill="none" stroke="#0284c7" stroke-opacity="0.22" stroke-width="1.2"/>
-    <circle cx="0" cy="0" r="44" fill="#16a34a" fill-opacity="0.08" stroke="#16a34a" stroke-opacity="0.32" stroke-width="1.4"/>
-    <line x1="-116" y1="0" x2="116" y2="0" stroke="#15803d" stroke-opacity="0.14" stroke-width="1"/>
-    <line x1="0" y1="-116" x2="0" y2="116" stroke="#15803d" stroke-opacity="0.14" stroke-width="1"/>
-    <circle cx="0" cy="-76" r="5" fill="#16a34a"/>
-    <circle cx="76" cy="0" r="5" fill="#0284c7"/>
+    <circle cx="0" cy="0" r="108" fill="none" stroke="#007aff" stroke-opacity="0.16" stroke-width="1.2" stroke-dasharray="5 6"/>
+    <circle cx="0" cy="0" r="76" fill="none" stroke="#10b981" stroke-opacity="0.22" stroke-width="1.2"/>
+    <circle cx="0" cy="0" r="44" fill="#007aff" fill-opacity="0.07" stroke="#007aff" stroke-opacity="0.30" stroke-width="1.4"/>
+    <line x1="-116" y1="0" x2="116" y2="0" stroke="#0f172a" stroke-opacity="0.09" stroke-width="1"/>
+    <line x1="0" y1="-116" x2="0" y2="116" stroke="#0f172a" stroke-opacity="0.09" stroke-width="1"/>
+    <circle cx="0" cy="-76" r="5" fill="#007aff"/>
+    <circle cx="76" cy="0" r="5" fill="#10b981"/>
     <circle cx="0" cy="76" r="5" fill="#d97706"/>
-    <circle cx="-76" cy="0" r="5" fill="#7c3aed"/>
-    <text x="0" y="-89" text-anchor="middle" fill="#166534" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">巡 · Patrol</text>
-    <text x="90" y="4" text-anchor="start" fill="#0369a1" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">诊 · AI</text>
-    <text x="0" y="96" text-anchor="middle" fill="#b45309" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">治 · Rx</text>
-    <text x="-90" y="4" text-anchor="end" fill="#6d28d9" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">评 · Eval</text>
-    <circle cx="0" cy="0" r="10" fill="#16a34a" fill-opacity="0.22"/>
-    <circle cx="0" cy="0" r="4.5" fill="#16a34a"/>
+    <circle cx="-76" cy="0" r="5" fill="#6366f1"/>
+    <text x="0" y="-89" text-anchor="middle" fill="#0058c4" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">巡 · Patrol</text>
+    <text x="90" y="4" text-anchor="start" fill="#0b6e46" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">诊 · AI</text>
+    <text x="0" y="96" text-anchor="middle" fill="#9a5600" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">治 · Rx</text>
+    <text x="-90" y="4" text-anchor="end" fill="#4338ca" font-size="12" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">评 · Eval</text>
+    <circle cx="0" cy="0" r="10" fill="#007aff" fill-opacity="0.20"/>
+    <circle cx="0" cy="0" r="4.5" fill="#007aff"/>
   </g>
 
-  <!-- Left Brand Emblem -->
+  <!-- Left Brand Emblem (Apple Blue Liquid Glass) -->
   <g transform="translate(72, 66)">
-    <rect width="76" height="76" rx="18" fill="url(#logo-grad-light)"/>
+    <rect width="76" height="76" rx="19" fill="url(#logo-grad-light)"/>
+    <rect x="1" y="1" width="74" height="74" rx="18" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5"/>
     <g transform="translate(8, 8) scale(1.875)">
       <path d="M16 26V9m0 8C7 17 6 10 7 7c7 0 9 6 9 10Zm0 5c8 0 11-7 9-11-7 1-9 6-9 11Z" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
     </g>
@@ -69,35 +76,35 @@
 
   <!-- Version Pill -->
   <g transform="translate(172, 68)">
-    <rect width="272" height="26" rx="13" fill="#dcfce7" stroke="#86efac" stroke-width="1"/>
-    <circle cx="15" cy="13" r="4" fill="#16a34a"/>
-    <text x="27" y="17.5" fill="#166534" font-size="12.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">v4.2.0 · AI Agent · Linear UI · ONNX</text>
+    <rect width="340" height="27" rx="13.5" fill="#ffffff" fill-opacity="0.86" stroke="#007aff" stroke-opacity="0.24" stroke-width="1"/>
+    <circle cx="15" cy="13.5" r="4" fill="#007aff"/>
+    <text x="27" y="18" fill="#0058c4" font-size="12.5" font-weight="700" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">v4.8 · Liquid Glass · AI Agent · ONNX</text>
   </g>
 
   <!-- Main Title & Tagline -->
-  <text x="172" y="138" fill="#0f172a" font-size="44" font-weight="800" letter-spacing="0.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">农田卫士 · FieldGuardian</text>
-  <text x="74" y="186" fill="#1e293b" font-size="19" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">面向小麦、玉米、大豆病害监测与处置的「巡—诊—治—评」全闭环智能农田工作台</text>
-  <text x="74" y="216" fill="#475569" font-size="14.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">Closed-Loop Precision Agriculture Workbench · YOLOv8 ONNX + Temperature Calibration + UAV Flight Ensemble + 3D Twin</text>
+  <text x="172" y="138" fill="#1d1d1f" font-size="44" font-weight="800" letter-spacing="0.2" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">农田卫士 · FieldGuardian</text>
+  <text x="74" y="186" fill="#2c2c34" font-size="19" font-weight="600" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">面向小麦、玉米、大豆病害监测与处置的「巡—诊—治—评」全闭环智能农田工作台</text>
+  <text x="74" y="216" fill="#63636c" font-size="14.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">Apple Liquid Glass UI · Dynamic Aerial Cockpit · 20-Tool Agent / 21 MCP · Disease Atlas &amp; Analytics · YOLOv8 ONNX</text>
 
   <!-- Divider Glow Line -->
   <rect x="74" y="242" width="760" height="1.5" fill="url(#accent-line-light)"/>
 
-  <!-- 4 Metric Clean Cards -->
-  <g transform="translate(74, 266)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif">
-    <rect x="0" y="0" width="268" height="76" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#bbf7d0" stroke-width="1.2"/>
-    <text x="18" y="28" fill="#15803d" font-size="12" font-weight="700">视觉识别 · 20 类端到端 (224×224)</text>
-    <text x="18" y="57" fill="#0f172a" font-size="22" font-weight="800">84.52% <tspan fill="#64748b" font-size="13" font-weight="500">Top-1 · F1 0.8458</tspan></text>
+  <!-- 4 Frosted Glass Metric Cards -->
+  <g transform="translate(74, 266)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Segoe UI', 'Microsoft YaHei', sans-serif">
+    <rect x="0" y="0" width="268" height="76" rx="18" fill="url(#glass-card-light)" stroke="#0f172a" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="18" y="28" fill="#007aff" font-size="12" font-weight="700">视觉识别 · 20 类端到端 (224×224)</text>
+    <text x="18" y="57" fill="#1d1d1f" font-size="22" font-weight="800">84.52% <tspan fill="#63636c" font-size="13" font-weight="500">Top-1 · 47 张图鉴</tspan></text>
 
-    <rect x="288" y="0" width="268" height="76" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#bae6fd" stroke-width="1.2"/>
-    <text x="306" y="28" fill="#0369a1" font-size="12" font-weight="700">无人机适飞 · HGB+MLP v3.0</text>
-    <text x="306" y="57" fill="#0f172a" font-size="22" font-weight="800">94.19% <tspan fill="#64748b" font-size="13" font-weight="500">Acc · F1 0.8937</tspan></text>
+    <rect x="288" y="0" width="268" height="76" rx="18" fill="url(#glass-card-light)" stroke="#0f172a" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="306" y="28" fill="#0b6e46" font-size="12" font-weight="700">无人机适飞 · HGB+MLP v3.0</text>
+    <text x="306" y="57" fill="#1d1d1f" font-size="22" font-weight="800">94.19% <tspan fill="#63636c" font-size="13" font-weight="500">Acc · F1 0.8937</tspan></text>
 
-    <rect x="576" y="0" width="268" height="76" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#ddd6fe" stroke-width="1.2"/>
-    <text x="594" y="28" fill="#6d28d9" font-size="12" font-weight="700">纯 ONNX 轻量桌面安装包</text>
-    <text x="594" y="57" fill="#0f172a" font-size="22" font-weight="800">139.5 MB <tspan fill="#64748b" font-size="13" font-weight="500">零 PyTorch · 10ms</tspan></text>
+    <rect x="576" y="0" width="268" height="76" rx="18" fill="url(#glass-card-light)" stroke="#0f172a" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="594" y="28" fill="#4338ca" font-size="12" font-weight="700">AI 副驾驶 · 双引擎 SSE / MCP</text>
+    <text x="594" y="57" fill="#1d1d1f" font-size="22" font-weight="800">20 工具 <tspan fill="#63636c" font-size="13" font-weight="500">21 MCP · 40 用例</tspan></text>
 
-    <rect x="864" y="0" width="268" height="76" rx="12" fill="#ffffff" fill-opacity="0.92" stroke="#fde68a" stroke-width="1.2"/>
-    <text x="882" y="28" fill="#b45309" font-size="12" font-weight="700">Agent 评测与工程质量门禁</text>
-    <text x="882" y="57" fill="#0f172a" font-size="22" font-weight="800">122/122 <tspan fill="#64748b" font-size="13" font-weight="500">Tests · Agent 25/25</tspan></text>
+    <rect x="864" y="0" width="268" height="76" rx="18" fill="url(#glass-card-light)" stroke="#0f172a" stroke-opacity="0.08" stroke-width="1"/>
+    <text x="882" y="28" fill="#0b6e46" font-size="12" font-weight="700">CI 质量门禁 · GitHub Actions</text>
+    <text x="882" y="57" fill="#1d1d1f" font-size="22" font-weight="800">187/187 <tspan fill="#63636c" font-size="13" font-weight="500">Pytest · 全绿通过</tspan></text>
   </g>
 </svg>

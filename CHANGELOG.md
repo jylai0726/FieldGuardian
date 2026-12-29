@@ -2,6 +2,22 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.8.0-ui] - 2026-12-29
+
+### Added & Changed (Apple Liquid Glass 全站 UI 重构与 Windows CI 修复)
+- **三层苹果风液态玻璃设计系统（[static/liquid-glass-theme.css](static/liquid-glass-theme.css) + [static/liquid-glass-fx.js](static/liquid-glass-fx.js)）**：对标 Apple iOS 26 / macOS Tahoe 与 `liquidglass.onemorethink.dev/docs`，落地高可读磨砂玻璃卡（`frosted`）、3D 凸面胶囊按钮（`hybrid`，苹果蓝主按钮与鼠标跟随镜面高光追踪）和内凹槽悬浮透镜标签（`liquid`）；默认浅色大气冷中性画布，一键切换黑曜石深色主题；全站 100% 严格 CSP 合规并支持 `prefers-reduced-motion` / `prefers-reduced-transparency`。
+- **动态航拍微动效驾驶舱与离线农田航拍背景（[static/v2.js](static/v2.js)、[static/images/aerial-farmland-backdrop.jpg](static/images/aerial-farmland-backdrop.jpg)）**：适飞总览升级为左航拍舞台（Ken Burns 漂移、可点击双地块 SVG、无人机轨迹与雷达脉冲、动效启停开关）+ 右侧数据与 AI 快捷控制栏，并锁定右上角同步胶囊与双田块卡片底部 `0px` 对齐。
+- **全站页面与图表同步**：登录页升级为 `34px` 连续圆角磨砂玻璃卡、胶囊输入框与统一苹果蓝图标；`model-insights.js` / `stage-b.js` ECharts 色板与双主题切换联动；修复治理页数据库迁移表第 4 列裁切（摘要截断 8 位 + 悬停完整哈希）与双卡 `0px` 底部对齐；修复 `#registry` 遗留彩色顶边与 `390px` 移动端顶部栏右缘贴边。
+- **修复 GitHub Actions Windows Quality Gate 连续失败（#13–#22）**：在 [src/fieldguardian/cli/app.py](src/fieldguardian/cli/app.py) 的 `FgGroup.main()` 新增 `_ensure_utf8_stdio()` 自动将非 UTF-8 控制台/管道（如英文 Windows Server 默认 `cp1252`）切换至 UTF-8；在 [.github/workflows/ci.yml](.github/workflows/ci.yml) 注入 `PYTHONUTF8=1` / `PYTHONIOENCODING=utf-8` 并补齐 `model-registry.js` / `disease-atlas.js` / `guided-demo.js` / `liquid-glass-fx.js` 的 `node --check` 检查；在 [tests/test_odp_cli.py](tests/test_odp_cli.py) 新增 `test_cli_check_survives_cp1252_stdout` 回归测试。GitHub Actions Run `52525867591` 实测全绿（187/187 pytest）。
+
+## [4.7.0] - 2026-12-29
+
+### Added & Verified (三大核心模块升级与独立复验)
+- **模型档案中心（`#registry`）**：新增 `V008_model_profiles_disease_atlas_calendar` 数据库迁移、版本化离线轻档案与 `.pt ↔ .onnx` SHA256 关联；重构 2×2 四卡 + 第五插件 + 五页签抽屉与 G2 跨版本对比。
+- **病害图鉴与河南发生日历（`#calendar`）**：统一 17 类病害 + 3 类健康对照单一真相源，补充 **47 张本地开源授权参考图**（42 张常规图 + 5 张候选鉴别图）与 **9 条淅川/河南官方调查事件**（2025 年 1 条 + 2026 年 8 条），支持两病并排对比、1–12 月矩阵日历与撤回审计同步。
+- **识别结果分析（`#analytics`）**：修复最新预测/有效复核/当前链路口径，CTE + 覆盖索引优化万条加载热态中位数至 `334.2 ms`，压缩 1366×768 首屏双图，新增 3 张图表、钻取/分页/一致 CSV 导出、单图多图层切换及 G4 7 步零写入分步演示。
+- **AI Agent 扩展与并发幂等**：扩展至 **20 个领域工具 / 21 个 MCP 工具 / 40 项评测用例**，补齐审批复核与并发幂等、只读地块复检助手与封包门禁；详见 [docs/verification/v4.7-three-modules/codex-acceptance.md](docs/verification/v4.7-three-modules/codex-acceptance.md)。
+
 ## [4.4.0] - 2026-12-28
 
 ### Changed & Added (ODPlatform 工程架构全面升级 · 方案 A)
@@ -16,50 +32,36 @@ All notable changes to **FieldGuardian（农田卫士）** are documented in thi
 
 ### Fixed
 - **修复 Waitress 生产服务器下 Agent SSE 流式对话 500 错误**：移除 `POST /api/agent/chat/stream` 响应中违反 PEP 3333 规范的 hop-by-hop 响应头 `Connection: keep-alive`（此前在 Flask test_client 下不报错、但在桌面端 Waitress 下触发 `AssertionError`），并在前端 [agent.js](static/agent.js) 补充流式 5xx 自动降级至 `/api/agent/chat` 兜底；新增真实 Waitress 端到端回归测试。
-- **修复「数据与闭环分析」页面 500 报错**：[ml_insights.py](farmguard/ml_insights.py) 对 v2 模型 `manifest.json` 改为全防御性 `.get(...)` 读取并补齐 `limitations` / `evaluation_scope` / `calibration` 默认口径，解决 `KeyError: 'limitations'` 导致的 `/api/models/report` 500 故障。
-- **修复深/浅双主题切换时白天（浅色）模式字体看不清及图表不同步问题**：全面补齐 [linear-theme.css](static/linear-theme.css) 中针对 `theme.css` / `workflow.css` / `v2.css` / `model-insights.css` 的浅色高对比度字体、提示框与控件 `color-scheme: light` 覆盖，修复 `.cmd-overlay` 指挥大屏在浅色模式下的暗色作用域隔离，并为 [model-insights.js](static/model-insights.js) 全部 11 类 ECharts 图表接入 `mlTheme()` 双主题色板与 `fg:theme-change` 实时重绘。
+- **修复「数据与闭环分析」页面 500 报错**：对 v2 模型 `manifest.json` 改为全防御性 `.get(...)` 读取并补齐 `limitations` / `evaluation_scope` / `calibration` 默认口径，解决 `KeyError: 'limitations'` 导致的 `/api/models/report` 500 故障。
+- **修复深/浅双主题切换时白天（浅色）模式字体看不清及图表不同步问题**：全面补齐浅色高对比度字体、提示框与控件 `color-scheme: light` 覆盖，修复 `.cmd-overlay` 指挥大屏在浅色模式下的暗色作用域隔离，并为 [model-insights.js](static/model-insights.js) 全部 ECharts 图表接入 `mlTheme()` 双主题色板与 `fg:theme-change` 实时重绘。
 
 ## [4.3.0] - 2026-12-28
 
 ### Added
 - **SSE 真流式推理与实时工具进度推送（`POST /api/agent/chat/stream`）**：新增 `text/event-stream` 流式接口与 `stream_openai_chat`，实时推送 `session` / `tool_start` / `tool_result` / `action_card` / `token` / `done` 事件；离线确定性引擎与在线 LLM Function Calling 均支持流式呈现与零依赖自动降级。
-- **AI 农艺副驾驶摘要嵌入 A4 中文 PDF 处方报告**：[pdf_report.py](farmguard/pdf_report.py) 新增「五、AI 农艺副驾驶综合研判与复检建议」独立专章，自动融合实时气象适飞校核、严重度分级优先级、MoA 轮换与近期副驾驶会诊摘要（支持 `?include_agent=0/1` 与 `?agent_summary=...`）。
-- **`Ctrl+K` 全局命令面板 + 浏览器原生语音问诊**：顶栏与 `Ctrl+K` 一键唤起全键盘命令面板（支持 9 大工作台跳转、监测地块 AI 直达、演示控制与高频指令检索）；副驾驶输入框接入零体积 Web Speech API（`zh-CN`）中文语音转写。
-- **主动巡检预警 Agent（`GET /api/agent/alerts`）**：自动扫描多区气象适飞红线、未处置重度病害（≥3 级）、实时摄像头重度检出与 24h 内到期复检工单，在顶栏显示告警角标并在副驾驶抽屉内支持一键交由 AI 处置。
-- **零依赖标准 MCP Server 桥接脚本（[fieldguardian_mcp.py](scripts/fieldguardian_mcp.py)）**：纯 Python JSON-RPC 2.0 over stdio 暴露 12 个确定性农田工具与主动巡检预警工具（共 13 个工具），严格保持写操作 HITL 审批与物理安全红线不可绕过。
+- **AI 农艺副驾驶摘要嵌入 A4 中文 PDF 处方报告**：新增「五、AI 农艺副驾驶综合研判与复检建议」独立专章，自动融合实时气象适飞校核、严重度分级优先级、MoA 轮换与近期副驾驶会诊摘要。
+- **`Ctrl+K` 全局命令面板 + 浏览器原生语音问诊**：顶栏与 `Ctrl+K` 一键唤起全键盘命令面板；副驾驶输入框接入零体积 Web Speech API（`zh-CN`）中文语音转写。
+- **主动巡检预警 Agent（`GET /api/agent/alerts`）**：自动扫描多区气象适飞红线、未处置重度病害、实时摄像头重度检出与 24h 内到期复检工单。
+- **零依赖标准 MCP Server 桥接脚本**：纯 Python JSON-RPC 2.0 over stdio 暴露确定性农田工具与主动巡检预警工具，严格保持写操作 HITL 审批与物理安全红线不可绕过。
 
 ## [4.2.0] - 2026-12-27
 
 ### Added
-- **电子农田矢量地块热力态势图**：全离线 SVG 精耕农田地块沙盘，实时按地块最新病害严重度自动着色，联动显示无人机航线、适飞评级与风速，点击地块一键唤起 AI 副驾驶诊治。
-- **一键 16:9 汇报指挥大屏模式（`Alt+P`）**：全屏融合电子农田热力图、实时时钟、多区适飞遥测、核心 KPI 与 AI 快捷指挥台，专为答辩投影演示设计。
-- **复检防效 Before / After 拉帘滑块对比器**：100% 严格 CSP 合规的 SVG `<clipPath>` 拉帘交互，支持左右拖动对比施药前与复检后叶片病斑、病情指数 DI 及防效下降率。
-- **25 题农田 Agent 评测基准（[eval_agent_benchmark.py](scripts/eval_agent_benchmark.py)）**：实测总通过率 **25/25（100.0%）**、工具路由准确率 **100.0%**、安全红线与 RBAC 越权拦截率 **100.0%（5/5）**、端到端响应 P50 `2.3 ms` / P95 `36.1 ms`，并同步扩展全部 20 类病害别名与读写意图分离。
-- **全量回归扩充**：全仓自动化测试达 **122 项**，更新 6 张 `2160×1350` Linear 双主题与新功能实机截图。
+- **电子农田矢量地块热力态势图**、**一键 16:9 汇报指挥大屏模式（`Alt+P`）**、**复检防效 Before / After 拉帘滑块对比器**与 **25 题农田 Agent 评测基准（[eval_agent_benchmark.py](scripts/eval_agent_benchmark.py)）**。
+- 全仓自动化测试达 **122 项**。
 
 ## [4.1.0] - 2026-12-27
 
 ### Added
-- **农田卫士 AI 农艺副驾驶（Agent 模块）**：新增 12 个确定性农田领域工具（8 只读 + 4 强审批写工具）与双引擎 ReAct 编排器（OpenAI 兼容 Function Calling + 零依赖离线确定性兜底）。
-- **HITL 安全审批闸门与红线拦截**：起草分级配药处方、排程 7/14 天复检、热切换实时模型与 PDF 导出均生成待审批卡片，人工确认后落库并记入 `audit_logs`；高风速/降雨/超温/0 级健康自动触发安全硬拦截。
-- **全局右滑 AI 副驾驶抽屉与多模态拖图问诊**：支持顶部入口与 `Ctrl+J` 快捷键、工具调用轨迹折叠核查、直接拖入病叶图片走本地 ONNX 视觉诊断、会话历史持久化，以及界面内可视化配置云端/本地 Ollama LLM。
-- **Linear 精密农艺双主题 UI**：全面替换为 Linear 风格近黑翡翠绿主题与真实红黄绿交通灯语义，并在顶部栏新增「深色 / 强光投影浅色」一键双主题切换（同步适配登录页）。
-- **自动化回归覆盖**：新增 6 项 Agent、安全红线、RBAC 与多模态测试（全仓达 120 项自动化测试）。
+- **农田卫士 AI 农艺副驾驶（Agent 模块）**：新增 12 个确定性农田领域工具与双引擎 ReAct 编排器、HITL 安全审批闸门、全局右滑抽屉与多模态拖图问诊、Linear 精密农艺双主题 UI。
 
 ## [4.0.0] - 2026-12-27
 
 ### Added
-- **ONNX-Lite 独立桌面发行版**：通过 PyInstaller + Inno Setup 6 构建纯 ONNX Runtime 桌面端，零 PyTorch / Ultralytics / Anaconda 依赖；发布标准安装包 `FieldGuardian-Desktop-Setup-4.0.0.exe`（139.54 MB）与免安装绿色压缩包（184.54 MB），较完整训练环境体积缩小约 **7×**。
-- **冻结模式可写目录与自动释放数据**：首次在只读安装目录下启动时自动释放内置 `seed_data`（SQLite 数据库与演示样本）至 `%LOCALAPPDATA%\FieldGuardian`（支持 `FARMGUARD_DATA_DIR` 覆盖）。
-- **YOLOv8n-det 弱监督病斑目标检测插件**：新增并注册 `wheat_lesion_det_v1.onnx`（11.54 MB），支持病斑边界框检测与严重度分级。
-- **视觉模型 v2（224×224 两阶段重训）**：基于 pHash 去重后的 5,990 张多作物图像重训 4 组 `YOLOv8n-cls` 模型（路由 + 小麦 + 玉米 + 大豆），885 张独立测试集端到端 Top-1 准确率由 `78.91%` 提升至 **`84.52%`**，Macro-F1 由 `0.7881` 提升至 **`0.8458`**，作物路由准确率 **`98.76%`**。
-- **置信度校准与 OOD 拒识**：内置在线温度缩放（$T=1.325$，ECE `0.0515 → 0.0386`，Brier `0.0940 → 0.0903`）与熵阈值 OOD 未知样本拦截（20/20 OOD 样本 100% 触发人工复核，域内误报率仅 `2.0%`）。
-- **适飞预测模型 v3.0（`flight-hgb-mlp-v3.0`）**：升级为 `HistGradientBoosting + MLP (96-48)` 软投票集成模型，融合 5,878 条 Open-Meteo 真实气象逐时观测，测试准确率 **`94.19%`**、Macro-F1 **`0.8937`**（5 折 CV `0.8952 ± 0.0031`）。
-- **零磁盘 I/O 实时摄像头巡检与桌面体验增强**：支持内存直推识别、滑动窗口平滑、RTSP/USB 指数退避断线重连、Windows 摄像头友好名称识别、本地 MP4 录像、重度病害自动抓拍、窗口几何记忆、系统托盘通知与 Edge WebView2 检测回退。
-- **主动学习样本回流与企业级工程治理**：新增人工复核纠偏样本导出队列（`farmguard/active_learning.py`）、OpenAPI 文档、Waitress 并发压测报告、GitHub Actions CI 质量门禁与 114 项全量自动化测试。
+- **ONNX-Lite 独立桌面发行版**：PyInstaller + Inno Setup 6 构建纯 ONNX Runtime 桌面端（安装包 `139.54 MB` / 绿色压缩包 `184.54 MB`）。
+- **YOLOv8n-det 弱监督病斑目标检测插件**（`wheat_lesion_det_v1.onnx`）、**视觉模型 v2（Top-1 `84.52%` / Macro-F1 `0.8458`）**、**在线温度缩放校准（T=1.325）与 OOD 拒识（100%）**、**适飞预测模型 v3.0（HGB+MLP，准确率 `94.19%`）**与**零拷贝实时摄像头巡检**。
 
 ## [2.0.0] - 2026-11-30
 
 ### Added
 - 初版「巡—诊—治—评」全闭环 Web 工作台（Flask + SQLite + Three.js + ECharts + YOLOv8n-cls + RandomForest `flight-rf-v2.0` + OpenCV 采集）。
-- 支持 3D 农田闭环流程演示、气象与土壤适飞看板、手机扫码上传、智能路由与人工复核、分级配药工单及 7/14 天复检闭环。
