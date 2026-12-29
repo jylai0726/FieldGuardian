@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='20261227-linear-v1') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='20261229-lg-v5b') }}">
   <link rel="stylesheet" href="/static/desktop.css?v=20261208-v2.3">
-  <script defer src="/static/theme-toggle.js?v=20261227-linear-v1"></script>
+  <script defer src="/static/theme-toggle.js?v=20261229-lg-v5"></script>
+  <script defer src="/static/liquid-glass-fx.js?v=20261229-lg-v5"></script>
   <script defer src="{{ url_for('static', filename='login.js') }}"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
 </head>
 <body>
   <header class="login-header">
-    <a href="{{ url_for('login') }}" class="login-brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><img src="{{ url_for('static', filename='favicon.svg') }}" alt=""><strong>农田卫士</strong><span>河南农田监测工作台</span></a>
+    <a href="{{ url_for('login') }}" class="login-brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><span class="login-brand-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V7m0 6C5 13 4 8 5 5c5 0 7 4 7 8Zm0 4c6 0 8-5 7-8-5 1-7 4-7 8Z"/></svg></span><strong>农田卫士</strong><span>河南农田监测工作台</span></a>
     <span class="local-mode"><span></span>本地工作空间</span>
   </header>
   <main class="login-layout">

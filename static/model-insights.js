@@ -13,7 +13,7 @@ let mlCharts = [];
 let mlReqSeq = 0;
 let mlResizeTimer = null;
 
-const mlColors = ['#10b981', '#38bdf8', '#f59e0b', '#a78bfa', '#ef4444', '#14b8a6', '#eab308', '#ec4899'];
+const mlColors = ['#007aff', '#149a68', '#e58a18', '#e02f52', '#6366f1', '#0ea5e9', '#c07a1a', '#8b5cf6'];
 const mlPercent = v => (v != null && Number.isFinite(Number(v))) ? `${(Number(v) * 100).toFixed(1)}%` : '—';
 
 function mlTheme() {
@@ -21,43 +21,43 @@ function mlTheme() {
   return isLight
     ? {
         isLight: true,
-        text: '#11181c',
-        textSub: '#33413c',
-        muted: '#5d6b65',
-        tooltipBg: '#ffffff',
-        tooltipBorder: '#c4cfc9',
-        tooltipText: '#11181c',
-        splitLine: '#dce3df',
-        axisLine: '#b8c5be',
+        text: '#1d1d1f',
+        textSub: '#3a3a42',
+        muted: '#63636c',
+        tooltipBg: 'rgba(255, 255, 255, 0.94)',
+        tooltipBorder: 'rgba(15, 23, 42, 0.12)',
+        tooltipText: '#1d1d1f',
+        splitLine: 'rgba(15, 23, 42, 0.075)',
+        axisLine: 'rgba(15, 23, 42, 0.16)',
         itemBorder: '#ffffff',
-        heatRange: ['#eef2f0', '#86efac', '#16a34a', '#14532d'],
-        heatLabel: '#11181c',
-        calEmpty: '#eef2f0',
+        heatRange: ['#eef4fc', '#b6d8ff', '#4b9cff', '#0062e6'],
+        heatLabel: '#1d1d1f',
+        calEmpty: '#eef1f7',
         calBorder: '#ffffff',
-        calSplit: '#cbd5d0',
-        boxFill: 'rgba(21,128,61,0.18)',
-        boxBorder: '#15803d',
+        calSplit: 'rgba(15, 23, 42, 0.12)',
+        boxFill: 'rgba(0, 122, 255, 0.16)',
+        boxBorder: '#007aff',
         exportBg: '#ffffff',
       }
     : {
         isLight: false,
-        text: '#f1f5f3',
-        textSub: '#cbd5d0',
-        muted: '#8b9892',
-        tooltipBg: '#111518',
-        tooltipBorder: 'rgba(255,255,255,0.18)',
-        tooltipText: '#f1f5f3',
-        splitLine: 'rgba(255,255,255,0.08)',
-        axisLine: 'rgba(255,255,255,0.20)',
-        itemBorder: '#111518',
-        heatRange: ['#161b20', '#166534', '#10b981', '#6ee7b7'],
-        heatLabel: '#f1f5f3',
-        calEmpty: '#15191d',
-        calBorder: '#0a0c0e',
-        calSplit: 'rgba(255,255,255,0.16)',
-        boxFill: 'rgba(16,185,129,0.22)',
-        boxBorder: '#10b981',
-        exportBg: '#0a0c0e',
+        text: '#f5f5f7',
+        textSub: '#d1d3dc',
+        muted: '#989aa6',
+        tooltipBg: 'rgba(24, 26, 34, 0.94)',
+        tooltipBorder: 'rgba(255, 255, 255, 0.16)',
+        tooltipText: '#f5f5f7',
+        splitLine: 'rgba(255, 255, 255, 0.08)',
+        axisLine: 'rgba(255, 255, 255, 0.18)',
+        itemBorder: '#181a22',
+        heatRange: ['#161a24', '#163866', '#2675e6', '#7ac0ff'],
+        heatLabel: '#f5f5f7',
+        calEmpty: '#1b1e28',
+        calBorder: '#090a0e',
+        calSplit: 'rgba(255, 255, 255, 0.15)',
+        boxFill: 'rgba(50, 145, 255, 0.22)',
+        boxBorder: '#5aa8ff',
+        exportBg: '#090a0e',
       };
 }
 
@@ -343,7 +343,8 @@ function buildBusinessOption(key) {
           crop: x.crop,
           labelName: x.label,
           itemStyle: {
-            color: x.bucket_type === 'healthy' ? '#10b981' : x.bucket_type === 'rejected' ? '#ef4444' : x.bucket_type === 'no_candidate' ? '#64748b' : '#38bdf8',
+            color: x.bucket_type === 'healthy' ? '#149a68' : x.bucket_type === 'rejected' ? '#e02f52' : x.bucket_type === 'no_candidate' ? '#8c909c' : '#007aff',
+            borderRadius: [0, 6, 6, 0],
           },
         })),
       }],
@@ -385,9 +386,9 @@ function buildBusinessOption(key) {
       xAxis: { type: 'category', data: g.bins, axisLabel: { color: t.textSub, fontSize: 11 } },
       yAxis: mlAxis('照片数'),
       series: [
-        { name: '人工确认', type: 'bar', stack: 's', data: g.confirmed, itemStyle: { color: '#10b981' }, markLine: { silent: true, symbol: 'none', label: { formatter: `参考阈值 ${(g.threshold * 100).toFixed(0)}%`, color: t.textSub, fontSize: 10 }, lineStyle: { type: 'dashed', color: '#f59e0b' }, data: [{ xAxis: g.threshold >= 0.7 ? '[0.7,0.8)' : '[0,0.5)' }] } },
-        { name: '人工修正', type: 'bar', stack: 's', data: g.corrected, itemStyle: { color: '#f59e0b' } },
-        { name: '未有效复核', type: 'bar', stack: 's', data: g.unreviewed_current, itemStyle: { color: '#64748b' } },
+        { name: '人工确认', type: 'bar', stack: 's', data: g.confirmed, itemStyle: { color: '#149a68' }, markLine: { silent: true, symbol: 'none', label: { formatter: `参考阈值 ${(g.threshold * 100).toFixed(0)}%`, color: t.textSub, fontSize: 10 }, lineStyle: { type: 'dashed', color: '#e58a18' }, data: [{ xAxis: g.threshold >= 0.7 ? '[0.7,0.8)' : '[0,0.5)' }] } },
+        { name: '人工修正', type: 'bar', stack: 's', data: g.corrected, itemStyle: { color: '#e58a18' } },
+        { name: '未有效复核', type: 'bar', stack: 's', data: g.unreviewed_current, itemStyle: { color: '#8c909c' } },
       ],
     };
   }
@@ -409,7 +410,7 @@ function buildBusinessOption(key) {
     const data = (agg.sunburst || []).map((c, i) => ({
       name: c.name,
       itemStyle: { color: mlColors[i % mlColors.length] },
-      children: c.children.map(ch => ({ ...ch, itemStyle: { color: ch.name === '健康' ? '#10b981' : undefined } })),
+      children: c.children.map(ch => ({ ...ch, itemStyle: { color: ch.name === '健康' ? '#149a68' : undefined } })),
     }));
     return { ...base, series: [{ type: 'sunburst', data, radius: ['14%', '86%'], label: { fontSize: 11, color: t.text }, itemStyle: { borderColor: t.itemBorder, borderWidth: 2 } }] };
   }
@@ -444,7 +445,7 @@ function buildBusinessOption(key) {
       ...base,
       xAxis: { ...mlAxis('经度'), scale: true },
       yAxis: { ...mlAxis('纬度'), scale: true },
-      series: [{ type: 'scatter', data: geo.map(g => ({ name: g.name, value: [g.lon, g.lat, g.count], fieldId: g.field_id })), symbolSize: v => 14 + Math.sqrt(v[2]) * 6, label: { show: true, position: 'top', formatter: '{b}', fontSize: 11, color: t.textSub }, itemStyle: { color: '#10b981', opacity: 0.8 } }],
+      series: [{ type: 'scatter', data: geo.map(g => ({ name: g.name, value: [g.lon, g.lat, g.count], fieldId: g.field_id })), symbolSize: v => 14 + Math.sqrt(v[2]) * 6, label: { show: true, position: 'top', formatter: '{b}', fontSize: 11, color: t.textSub }, itemStyle: { color: '#2d6b73', opacity: 0.85 } }],
     };
   }
 

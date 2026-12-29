@@ -12,11 +12,11 @@
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved === 'light' || saved === 'dark') return saved;
     } catch (_) {}
-    return 'dark';
+    return 'light';
   }
 
   function applyTheme(theme) {
-    const mode = theme === 'light' ? 'light' : 'dark';
+    const mode = theme === 'dark' ? 'dark' : 'light';
     root.setAttribute('data-theme', mode);
     if (metaScheme) metaScheme.setAttribute('content', mode);
     try {
@@ -26,8 +26,8 @@
     if (btn) {
       const isLight = mode === 'light';
       btn.innerHTML = isLight ? MOON_SVG : SUN_SVG;
-      btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
-      btn.title = isLight ? '切换回 Linear 暗色主题' : '切换为强光投影浅色主题';
+      btn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
+      btn.title = isLight ? '切换为深色液态玻璃主题' : '切换为浅色液态玻璃主题';
       btn.setAttribute('aria-label', btn.title);
     }
     window.dispatchEvent(new CustomEvent('fg:theme-change', { detail: { theme: mode } }));
@@ -50,7 +50,7 @@
         const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         applyTheme(next);
         if (typeof window.toast === 'function') {
-          window.toast(next === 'light' ? '已切换至强光投影浅色主题' : '已切换至 Linear 精密暗色主题');
+          window.toast(next === 'light' ? '已切换至浅色液态玻璃主题' : '已切换至深色液态玻璃主题');
         }
       });
     }

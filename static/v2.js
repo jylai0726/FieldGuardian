@@ -15,6 +15,141 @@
   let autoSyncTimer = null;
   let autoSyncRemain = 3;
   let autoSyncBusy = false;
+  let activeHeroZoneId = null;
+  let heroMotionPaused = sessionStorage.getItem('fg-aerial-motion-paused') === '1';
+
+  const HERO_PARCEL_SLOTS_2 = [
+    { poly: '322,226 502,196 522,318 334,336', cx: 422, cy: 266, pillW: 158 },
+    { poly: '528,196 718,224 704,338 540,320', cx: 626, cy: 268, pillW: 158 },
+  ];
+  const HERO_PARCEL_SLOTS_4 = [
+    { poly: '326,162 504,148 514,236 334,244', cx: 420, cy: 196, pillW: 152 },
+    { poly: '526,150 714,166 704,246 534,236', cx: 622, cy: 198, pillW: 152 },
+    { poly: '334,258 514,252 522,340 342,346', cx: 428, cy: 298, pillW: 152 },
+    { poly: '532,254 710,264 700,346 540,340', cx: 622, cy: 300, pillW: 152 },
+  ];
+
+  function resolveHeroZone(zones) {
+    const list = Array.isArray(zones) ? zones : [];
+    if (!list.length) return null;
+    if (activeHeroZoneId && list.some(z => z.id === activeHeroZoneId)) {
+      return list.find(z => z.id === activeHeroZoneId);
+    }
+    activeHeroZoneId = list[0].id;
+    return list[0];
+  }
+
+  function renderAerialParcelSvg(zones, activeId) {
+    const list = (zones || []).slice(0, 4);
+    const slots = list.length <= 2 ? HERO_PARCEL_SLOTS_2 : HERO_PARCEL_SLOTS_4;
+    const parcels = list.map((z, idx) => {
+      const s = slots[idx];
+      const a = z.latest_assessment || {};
+      const sev = z.latest_severity;
+      const lvl = sev ? Math.max(0, Math.min(4, Number(sev.effective_level ?? sev.severity_level ?? 0))) : 0;
+      const sel = z.id === activeId ? ' is-selected' : '';
+      const shortName = String(z.name || `区域${idx + 1}`).replace(/^区域\d+[·\-\s]*/, '');
+      const scoreFmt = a.ml_score != null ? `${Number(a.ml_score).toFixed(1)}分` : '';
+      const meta = `${cropName(z.crop)} · ${z.area_mu}亩 · ${a.grade || '-'}级 ${scoreFmt}`.trim();
+      return `
+        <g class="lg-svg-parcel sev-${lvl}${sel}" data-lg-zone="${e(z.id)}" tabindex="0" role="button" aria-label="选中监测地块 ${e(z.name)}">
+          <polygon class="lg-svg-parcel-poly" points="${s.poly}" />
+          <rect class="lg-svg-parcel-pill" x="${s.cx - s.pillW / 2}" y="${s.cy - 20}" width="${s.pillW}" height="38" rx="19" />
+          <text class="lg-svg-parcel-title" x="${s.cx}" y="${s.cy - 3}" text-anchor="middle">${e(shortName.slice(0, 10))}</text>
+          <text class="lg-svg-parcel-meta" x="${s.cx}" y="${s.cy + 12}" text-anchor="middle">${e(meta)}</text>
+        </g>`;
+    }).join('');
+
+    return `
+      <svg class="lg-aerial-svg" viewBox="0 0 760 480" preserveAspectRatio="xMidYMid meet" role="img" aria-label="动态航拍地块态势与无人机巡检航线">
+        <path class="lg-svg-route" d="M 310 342 Q 418 228 525 256 T 668 232" />
+        ${parcels}
+        <g transform="translate(310, 342)">
+          <circle class="lg-svg-radar" cx="0" cy="0" r="11" />
+          <circle class="lg-svg-wp" cx="0" cy="0" r="9" />
+          <text class="lg-svg-wp-txt" x="0" y="3" text-anchor="middle">01</text>
+        </g>
+        <g transform="translate(525, 256)">
+          <circle class="lg-svg-wp" cx="0" cy="0" r="9" />
+          <text class="lg-svg-wp-txt" x="0" y="3" text-anchor="middle">02</text>
+        </g>
+        <g transform="translate(668, 232)">
+          <circle class="lg-svg-wp" cx="0" cy="0" r="9" />
+          <text class="lg-svg-wp-txt" x="0" y="3" text-anchor="middle">03</text>
+        </g>
+        <g class="lg-svg-drone" aria-hidden="true">
+          <circle class="lg-svg-drone-halo" cx="0" cy="0" r="8" />
+          <circle class="lg-svg-drone-core" cx="0" cy="0" r="3" />
+        </g>
+      </svg>`;
+  }
+
+  function renderHeroReadout(z) {
+    if (!z) {
+      return `
+        <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot"></span>ZHENGZHOU · 实时适飞监测</div>
+        <h1 class="lg-hero-title">环境感知与适飞总览</h1>
+        <p class="lg-hero-sub">请先新增监测区域或点击上方同步实时天气。</p>`;
+    }
+    const a = z.latest_assessment || {};
+    const r = z.latest_reading || {};
+    const fc = a.feature_contributions?.weather_summary || r.weather_api_json || {};
+    const scoreTxt = a.ml_score != null ? `${Number(a.ml_score).toFixed(1)} 分` : '待评估';
+    const gradeTxt = a.grade ? `适飞 ${a.grade} 级 · ${scoreTxt}` : '待完成适飞评估';
+    const wx = fc.weather || '实时监测';
+    const temp = r.air_temp_c != null ? `${Number(r.air_temp_c).toFixed(1)}℃` : '-';
+    const hum = r.air_humidity_pct != null ? `${Number(r.air_humidity_pct).toFixed(0)}%` : '-';
+    const wind = r.wind_speed_ms != null ? `${Number(r.wind_speed_ms).toFixed(1)} m/s` : '-';
+    return `
+      <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot"></span>${e(z.region || '监测区')} · ${e(z.name)} · 实时适飞评估</div>
+      <h1 class="lg-hero-title">${e(gradeTxt)}</h1>
+      <p class="lg-hero-sub">${e(wx)} · 温度 ${e(temp)} · 湿度 ${e(hum)} · 风速 ${e(wind)} · ${e(z.soil_type || '潮土')} pH ${e(z.soil_ph ?? 7.1)}</p>
+      <div class="lg-hero-cta-row">
+        <button class="lg-glass-btn is-primary" type="button" data-v2="auto-dispatch" data-zone="${e(z.id)}">自动检索并派发 →</button>
+        <button class="lg-glass-btn" type="button" data-v2="manual-dispatch" data-zone="${e(z.id)}" data-grade="${e(a.grade || 'C')}">人工确认派发</button>
+        <button class="lg-glass-btn" type="button" data-v2="sync-zone" data-zone="${e(z.id)}">刷新该区气象</button>
+      </div>`;
+  }
+
+  function renderHeroRailZone(zones, active) {
+    if (!active) return '<div class="v2-muted">暂无启用监测地块。</div>';
+    const a = active.latest_assessment || {};
+    const r = active.latest_reading || {};
+    const s = active.latest_severity;
+    const sevNames = ['健康', '轻度', '中度', '重度', '极重度'];
+    const lvl = s ? Math.max(0, Math.min(4, Number(s.effective_level ?? s.severity_level ?? 0))) : 0;
+    const cls = gradeColor(a.grade);
+    const diseaseTxt = s ? `${s.primary_target} (${sevNames[lvl] || `${lvl}级`})` : '正常巡测 · 无告警';
+    const tabsHtml = (zones || []).map(z => `<button type="button" class="lg-zone-chip ${z.id === active.id ? 'is-active' : ''}" data-lg-pick-zone="${e(z.id)}">${e(z.name)}</button>`).join('');
+    return `
+      <div class="lg-rail-head">
+        <div>
+          <div class="v2-kicker">PARCEL TELEMETRY</div>
+          <h3>${e(active.name)}</h3>
+        </div>
+        <span class="v2-grade-pill ${cls}">${e(a.grade || '-')} 级 · ${a.ml_score != null ? Number(a.ml_score).toFixed(1) : '-'}分</span>
+      </div>
+      <div class="lg-zone-tabs">${tabsHtml}</div>
+      <div class="lg-rail-metrics">
+        <div class="lg-rail-tile"><small>当前病害态势</small><strong>${e(diseaseTxt)}</strong></div>
+        <div class="lg-rail-tile"><small>作物 / 面积 / 土壤</small><strong>${e(cropName(active.crop))} ${e(active.area_mu)}亩 · pH ${e(active.soil_ph ?? '-')}</strong></div>
+        <div class="lg-rail-tile"><small>实时温湿度</small><strong>${e(r.air_temp_c ?? '-')}℃ / ${e(r.air_humidity_pct ?? '-')}%</strong></div>
+        <div class="lg-rail-tile"><small>风速 / 阵风 / 降雨</small><strong>${e(r.wind_speed_ms ?? '-')} / ${e(r.wind_gust_ms ?? '-')} m/s · ${e(r.rainfall_mm ?? 0)}mm</strong></div>
+      </div>
+      <div class="lg-rail-actions">
+        <button type="button" class="btn primary" data-lg-ask-zone="${e(active.name)}">✦ 问 AI 副驾驶诊治</button>
+        <button type="button" class="btn" data-v2="assess-spray" data-zone="${e(active.id)}">适喷校验</button>
+      </div>`;
+  }
+
+  function renderHeroCopilotNote(active) {
+    if (!active) return '随时向 AI 农艺副驾驶查询适飞评估、病害诊断与轮换处方建议。';
+    const a = active.latest_assessment || {};
+    const soilAdv = a.feature_contributions?.soil_profile?.advisory;
+    if (soilAdv) return `${active.name}：${soilAdv}`;
+    if (a.summary) return `${active.name}：${a.summary}`;
+    return `已连接「${active.name}」实时气象与土壤数据，可直接提问飞防窗口或用药复检建议。`;
+  }
 
   function getAutoSyncSec() {
     const saved = sessionStorage.getItem('farmguard-autosync-sec');
@@ -88,37 +223,102 @@
     const fm = data.flight_model || {};
     const scenarios = data.scenarios || {};
     const syncSec = getAutoSyncSec();
+    const activeZone = resolveHeroZone(window.v2Zones);
+    const motionCls = heroMotionPaused ? ' is-motion-paused' : '';
+    const mlAcc = fm.test_accuracy ? `${(fm.test_accuracy * 100).toFixed(1)}%` : '-';
 
-    return heading(
-      '环境感知与适飞总览',
-      '实时接入多地区准确天气 API、田间 8 维传感器与土壤理化微量元素，支持每 3 秒自动同步动态演变并由 ML 模型直观呈现适飞等级。',
-      `<span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s 后同步` : '已暂停'}</span></span><button class="btn primary" data-v2="sync-all">立即同步实时天气</button><button class="btn" data-v2="open-new-zone">+ 新增监测地区</button>`
-    ) + `
+    return `
     <div class="v2-page">
-      <section class="v2-card">
-        <div class="v2-card-head">
-          <div><div class="v2-kicker">CLOSED-LOOP COMMAND CENTER</div><h3>全闭环运行态势</h3></div>
-          <span class="v2-grade-pill good">适飞 ML 模型 ${e(fm.model_version || 'flight-rf-v2.0')} · 测试准确率 ${fm.test_accuracy ? (fm.test_accuracy*100).toFixed(1)+'%' : '-'} / F1 ${fm.test_macro_f1 || '-'}</span>
+      <section id="lg-cockpit-hero" class="lg-cockpit-hero">
+        <div id="lg-aerial-stage" class="lg-aerial-stage${motionCls}">
+          <div class="lg-aerial-media">
+            <img class="lg-aerial-photo" src="/static/images/aerial-farmland-backdrop.jpg" alt="" aria-hidden="true">
+          </div>
+          <div class="lg-aerial-atmosphere" aria-hidden="true"></div>
+          <div class="lg-aerial-sunveil" aria-hidden="true"></div>
+          <div id="lg-aerial-svg-wrap" class="lg-aerial-svg-wrap">${renderAerialParcelSvg(window.v2Zones, activeZone?.id)}</div>
+
+          <div class="lg-hero-top-row">
+            <div id="lg-hero-readout" class="lg-hero-readout">
+              ${renderHeroReadout(activeZone)}
+            </div>
+
+            <div class="lg-glass-topbar">
+              <div class="lg-glass-sync-group">
+                <span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s` : '停'}</span></span>
+              </div>
+              <div class="lg-glass-topbar-actions">
+                <button class="lg-glass-btn" type="button" data-v2="sync-all">同步天气</button>
+                <button class="lg-glass-btn" type="button" data-v2="open-new-zone">+ 地区</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg-hero-bottom">
+            <div class="lg-lens-pair">
+              <div class="lg-lens-card">
+                <small>当前适飞区域 (A/B 级)</small>
+                <strong data-kpi-flyable>${c.zones_flyable || 0} / ${c.zones_total || 0}</strong>
+                <span>ML 准确率 ${e(mlAcc)}</span>
+              </div>
+              <div class="lg-lens-card">
+                <small>活跃模型 / 已派发</small>
+                <strong>${c.active_models || 0}<em>模型</em> / ${c.dispatched_tasks || 0}<em>派发</em></strong>
+                <span>待审核 ${c.pending_routes || 0} · 闭环 ${c.efficacy_closed || 0}</span>
+              </div>
+            </div>
+
+            <nav class="lg-glass-dock" aria-label="快捷工作台入口">
+              <a class="lg-dock-btn" href="#showcase" title="查看 3D 系统工作流程">3D 流程</a>
+              <a class="lg-dock-btn" href="#upload" title="进入航拍采集与回传">航拍采集</a>
+              <a class="lg-dock-btn" href="#calendar" title="查阅作物病害图鉴与日历">病害图鉴</a>
+              <a class="lg-dock-btn" href="#analytics" title="查看识别结果分析">识别分析</a>
+              <button id="lg-motion-toggle" class="lg-dock-btn ${heroMotionPaused ? '' : 'is-active'}" type="button" aria-pressed="${heroMotionPaused ? 'false' : 'true'}" title="切换动态航拍微动效">${heroMotionPaused ? '动效已停' : '动态航拍'}</button>
+            </nav>
+          </div>
         </div>
-        <div class="v2-kpi-strip">
-          <div class="v2-kpi good"><strong data-kpi-flyable>${c.zones_flyable || 0} / ${c.zones_total || 0}</strong><span>当前适飞区域 (A/B级)</span></div>
-          <div class="v2-kpi accent"><strong>${c.dispatched_tasks || 0}</strong><span>已派发巡检任务</span></div>
-          <div class="v2-kpi warn"><strong>${c.pending_routes || 0}</strong><span>待审核模型路由</span></div>
-          <div class="v2-kpi"><strong>${c.active_models || 0}</strong><span>注册表活跃模型</span></div>
-          <div class="v2-kpi warn"><strong>${c.pending_prescriptions || 0}</strong><span>待签发智能处方</span></div>
-          <div class="v2-kpi accent"><strong>${c.active_sprays || 0}</strong><span>进行中无人喷洒</span></div>
-          <div class="v2-kpi"><strong>${c.pending_followups || 0}</strong><span>待 24h 药效复检</span></div>
-          <div class="v2-kpi good"><strong>${c.efficacy_closed || 0}</strong><span>已完成闭环评估</span></div>
-        </div>
-        <div class="v2-pipeline-steps">
-          <div class="v2-pipe-step"><b>1. 气象+土壤感知</b><span>3秒动态同步 · 8维传感+微量元素</span></div>
-          <div class="v2-pipe-step"><b>2. 间隔检索派发</b><span>A/B 级自动派发 · C 级人工确认</span></div>
-          <div class="v2-pipe-step"><b>3. Agent 智能选模</b><span>气候+季节+土壤+作物+视觉 5步推理</span></div>
-          <div class="v2-pipe-step"><b>4. 病斑分级 (DI)</b><span>0-4 级病斑面积与批次病情指数</span></div>
-          <div class="v2-pipe-step"><b>5. 历史优选配药</b><span>抗药性轮换 + 历史防效 + 微肥协同</span></div>
-          <div class="v2-pipe-step"><b>6. 喷洒与 24h 闭环</b><span>二次适喷校验 → 24h 自动复飞评估</span></div>
-        </div>
+
+        <aside class="lg-cockpit-rail" aria-label="地块遥测与快速协同面板">
+          <div id="lg-rail-zone-card" class="lg-rail-card">
+            ${renderHeroRailZone(window.v2Zones, activeZone)}
+          </div>
+
+          <div class="lg-rail-card">
+            <div class="lg-rail-head">
+              <div>
+                <div class="v2-kicker">CLOSED-LOOP PIPELINE</div>
+                <h3>全闭环运行态势</h3>
+              </div>
+              <a href="#closedloop" class="btn link-btn">进入闭环 →</a>
+            </div>
+            <div class="lg-loop-list">
+              <a class="lg-loop-item" href="#routes"><small>待审核模型路由</small><strong>${c.pending_routes || 0}</strong></a>
+              <a class="lg-loop-item" href="#closedloop"><small>待签发智能处方</small><strong>${c.pending_prescriptions || 0}</strong></a>
+              <a class="lg-loop-item" href="#closedloop"><small>进行中无人喷洒</small><strong>${c.active_sprays || 0}</strong></a>
+              <a class="lg-loop-item" href="#closedloop"><small>待 24h 药效复检</small><strong>${c.pending_followups || 0}</strong></a>
+            </div>
+          </div>
+
+          <div class="lg-rail-card is-mist">
+            <div class="lg-rail-head">
+              <div>
+                <div class="v2-kicker">AI AGRONOMY COPILOT</div>
+                <h3>AI 农艺副驾驶速问</h3>
+              </div>
+            </div>
+            <p id="lg-copilot-note" class="lg-copilot-note">${e(renderHeroCopilotNote(activeZone))}</p>
+            <form id="lg-copilot-quick-form" class="lg-copilot-form">
+              <input id="lg-copilot-quick-input" type="text" placeholder="问适飞窗口、病害鉴别或轮换处方…" aria-label="向 AI 农艺副驾驶提问">
+              <button type="submit">提问</button>
+            </form>
+          </div>
+        </aside>
       </section>
+
+      <div class="lg-section-divider">
+        <h2>各监测区域传感器、土壤理化配置与快捷工况演练</h2>
+        <span class="v2-muted">点击上方航拍地块可切换焦点，下方保留完整 8 维传感与土壤微肥调参能力</span>
+      </div>
 
       <div class="v2-grid">
         ${data.zones.map(z => {
@@ -292,6 +492,7 @@
       window.v2Zones = res.zones || [];
       const flyEl = $('[data-kpi-flyable]');
       if (flyEl) flyEl.textContent = `${res.zones_flyable} / ${res.zones_total}`;
+      refreshHeroFocus();
       for (const z of res.zones || []) {
         const gaugeWrap = $(`[data-zone-gauge="${z.id}"]`);
         if (gaugeWrap) {
@@ -345,7 +546,78 @@
     }, 1000);
   }
 
+  function bindHeroZoneInteractions() {
+    $$('[data-lg-zone]').forEach(node => {
+      const pick = () => {
+        activeHeroZoneId = node.getAttribute('data-lg-zone');
+        refreshHeroFocus();
+      };
+      node.addEventListener('click', pick);
+      node.addEventListener('keydown', ev => {
+        if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); pick(); }
+      });
+    });
+    $$('[data-lg-pick-zone]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeHeroZoneId = btn.getAttribute('data-lg-pick-zone');
+        refreshHeroFocus();
+      });
+    });
+    const askBtn = $('[data-lg-ask-zone]');
+    if (askBtn) {
+      askBtn.addEventListener('click', () => {
+        const zName = askBtn.getAttribute('data-lg-ask-zone');
+        if (window.fgAgent && typeof window.fgAgent.ask === 'function') {
+          window.fgAgent.ask(`帮我分析「${zName}」今天适不适合飞防打药，结合近期病害给出合规用药或复检建议。`);
+        }
+      });
+    }
+  }
+
+  function refreshHeroFocus() {
+    if (!$('#lg-cockpit-hero')) return;
+    const active = resolveHeroZone(window.v2Zones);
+    const svgWrap = $('#lg-aerial-svg-wrap');
+    const readout = $('#lg-hero-readout');
+    const railCard = $('#lg-rail-zone-card');
+    const noteEl = $('#lg-copilot-note');
+    if (svgWrap) svgWrap.innerHTML = renderAerialParcelSvg(window.v2Zones, active?.id);
+    if (readout) readout.innerHTML = renderHeroReadout(active);
+    if (railCard) railCard.innerHTML = renderHeroRailZone(window.v2Zones, active);
+    if (noteEl) noteEl.textContent = renderHeroCopilotNote(active);
+    bindHeroZoneInteractions();
+  }
+
   window.mountCockpitPage = () => {
+    bindHeroZoneInteractions();
+
+    const motionBtn = $('#lg-motion-toggle');
+    if (motionBtn) {
+      motionBtn.addEventListener('click', () => {
+        heroMotionPaused = !heroMotionPaused;
+        sessionStorage.setItem('fg-aerial-motion-paused', heroMotionPaused ? '1' : '0');
+        const stage = $('#lg-aerial-stage');
+        if (stage) stage.classList.toggle('is-motion-paused', heroMotionPaused);
+        motionBtn.classList.toggle('is-active', !heroMotionPaused);
+        motionBtn.setAttribute('aria-pressed', heroMotionPaused ? 'false' : 'true');
+        motionBtn.textContent = heroMotionPaused ? '动效已停' : '动态航拍';
+      });
+    }
+
+    const quickForm = $('#lg-copilot-quick-form');
+    if (quickForm) {
+      quickForm.addEventListener('submit', ev => {
+        ev.preventDefault();
+        const input = $('#lg-copilot-quick-input');
+        const q = (input?.value || '').trim();
+        if (!q) return;
+        if (window.fgAgent && typeof window.fgAgent.ask === 'function') {
+          window.fgAgent.ask(q);
+          input.value = '';
+        }
+      });
+    }
+
     $('#auto-sync-mode')?.addEventListener('change', ev => {
       sessionStorage.setItem('farmguard-autosync-sec', ev.target.value);
       startCockpitAutoSync();

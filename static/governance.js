@@ -68,13 +68,13 @@
             <span class="v2-grade-pill good">Schema V${e(mig.current_version)} · ${fmtBytes(mig.database_size_bytes)}</span>
           </div>
           <div class="v2-scroll-x">
-            <table class="v2-table">
+            <table class="v2-table gov-mig-table">
               <thead><tr><th>版本</th><th>迁移名称</th><th>校验摘要</th><th>执行时间</th></tr></thead>
               <tbody>
                 ${(mig.migrations || []).map(m => `<tr>
                   <td><strong>V${m.version}</strong></td>
                   <td><code>${e(m.name)}</code></td>
-                  <td class="v2-muted"><code>${e(m.checksum)}</code></td>
+                  <td class="v2-muted"><code title="${e(m.checksum)}">${e(String(m.checksum || '').slice(0, 8))}</code></td>
                   <td class="v2-muted">${e(when(m.applied_at))}</td>
                 </tr>`).join('')}
               </tbody>

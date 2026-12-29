@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20261127-readability-v1') }}">
   <script defer src="{{ url_for('static', filename='app.js', v='20261229-v4.7') }}"></script>
   <link rel="stylesheet" href="/static/v2.css?v=20261227-p2">
-  <script defer src="/static/v2.js?v=20261227-p2"></script>
-  <script defer src="/static/governance.js?v=20261227-p2"></script>
+  <script defer src="/static/v2.js?v=20261229-lg-v2"></script>
+  <script defer src="/static/governance.js?v=20261229-lg-v5b"></script>
   <link rel="stylesheet" href="/static/theme.css?v=20261127-readability-v1">
   <script defer src="/static/insights.js?v=20261127-readability-v1"></script>
   <script defer src="/static/fullscreen.js?v=20261127-readability-v1"></script>
@@ -26,15 +26,17 @@
   <link rel="stylesheet" href="/static/agent.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/guided-demo.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/stage-b.css?v=20261228-v4.4.0">
-  <script defer src="/static/theme-toggle.js?v=20261228-v4.4.1"></script>
+  <link rel="stylesheet" href="/static/liquid-glass-theme.css?v=20261229-lg-v5b">
+  <script defer src="/static/theme-toggle.js?v=20261229-lg-v5"></script>
+  <script defer src="/static/liquid-glass-fx.js?v=20261229-lg-v5"></script>
   <script defer src="/static/vendor/echarts.min.js?v=5.6.0"></script>
-  <script defer src="/static/model-insights.js?v=20261229-v4.7"></script>
+  <script defer src="/static/model-insights.js?v=20261229-lg-v5"></script>
   <script defer src="/static/model-registry.js?v=20261229-v4.7"></script>
   <script defer src="/static/disease-atlas.js?v=20261229-v4.7"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
   <script defer src="/static/agent.js?v=20261229-v4.7"></script>
   <script defer src="/static/guided-demo.js?v=20261229-v4.7"></script>
-  <script defer src="/static/stage-b.js?v=20261228-v4.4.1"></script>
+  <script defer src="/static/stage-b.js?v=20261229-lg-v5"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">跳至主要内容</a>
@@ -61,7 +63,7 @@
     <div class="content-shell">
       <div class="contextbar"><div class="breadcrumb"><span>工作空间</span><span>/</span><strong id="breadcrumb-current">监测总览</strong></div><span id="system-date"></span></div>
       <main id="main" tabindex="-1"><div class="loading">正在读取本地工作台…</div></main>
-      <footer class="footer"><span>农田卫士 <span class="muted">/ v4.3 AI 副驾驶全能企业版</span></span><span>SSE 流式副驾驶 · Ctrl+K 命令面板 · 语音问诊 · 主动巡检预警 · MCP 协议 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
+      <footer class="footer"><span>农田卫士 <span class="muted">/ v4.8 液态玻璃工作台</span></span><span>SSE 流式副驾驶 · Ctrl+K 命令面板 · 语音问诊 · 主动巡检预警 · MCP 协议 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a></span></footer>
     </div>
   </div>
   <dialog id="dialog"><div id="dialog-content"></div></dialog>

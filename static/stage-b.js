@@ -57,43 +57,43 @@
     return isLight
       ? {
           isLight: true,
-          text: '#0f172a',
-          sub: '#475569',
-          axis: '#cbd5e1',
-          split: 'rgba(15, 23, 42, 0.08)',
-          tooltipBg: 'rgba(255, 255, 255, 0.96)',
-          tooltipBorder: '#cbd5e1',
-          accent: '#15803d',
-          accentFillTop: 'rgba(21, 128, 61, 0.24)',
-          accentFillBot: 'rgba(21, 128, 61, 0.02)',
-          blue: '#0284c7',
-          blueFillTop: 'rgba(2, 132, 199, 0.20)',
-          blueFillBot: 'rgba(2, 132, 199, 0.02)',
+          text: '#1d1d1f',
+          sub: '#63636c',
+          axis: 'rgba(15, 23, 42, 0.16)',
+          split: 'rgba(15, 23, 42, 0.075)',
+          tooltipBg: 'rgba(255, 255, 255, 0.94)',
+          tooltipBorder: 'rgba(15, 23, 42, 0.12)',
+          accent: '#007aff',
+          accentFillTop: 'rgba(0, 122, 255, 0.24)',
+          accentFillBot: 'rgba(0, 122, 255, 0.02)',
+          blue: '#3291ff',
+          blueFillTop: 'rgba(50, 145, 255, 0.20)',
+          blueFillBot: 'rgba(50, 145, 255, 0.02)',
           amber: '#d97706',
-          red: '#dc2626',
-          green: '#16a34a',
-          gaugeTrack: '#e2e8f0',
-          radarSplit: ['rgba(21, 128, 61, 0.03)', 'rgba(21, 128, 61, 0.07)'],
+          red: '#e02f52',
+          green: '#149a68',
+          gaugeTrack: '#e6eaf2',
+          radarSplit: ['rgba(0, 122, 255, 0.03)', 'rgba(0, 122, 255, 0.07)'],
         }
       : {
           isLight: false,
-          text: '#f1f5f3',
-          sub: '#94a3b8',
-          axis: 'rgba(255, 255, 255, 0.16)',
+          text: '#f5f5f7',
+          sub: '#989aa6',
+          axis: 'rgba(255, 255, 255, 0.18)',
           split: 'rgba(255, 255, 255, 0.07)',
-          tooltipBg: 'rgba(10, 15, 20, 0.94)',
-          tooltipBorder: 'rgba(16, 185, 129, 0.35)',
-          accent: '#10b981',
-          accentFillTop: 'rgba(16, 185, 129, 0.30)',
-          accentFillBot: 'rgba(16, 185, 129, 0.02)',
-          blue: '#38bdf8',
-          blueFillTop: 'rgba(56, 189, 248, 0.24)',
-          blueFillBot: 'rgba(56, 189, 248, 0.02)',
-          amber: '#f59e0b',
-          red: '#ef4444',
-          green: '#22c55e',
-          gaugeTrack: 'rgba(255, 255, 255, 0.10)',
-          radarSplit: ['rgba(16, 185, 129, 0.03)', 'rgba(16, 185, 129, 0.08)'],
+          tooltipBg: 'rgba(24, 26, 34, 0.94)',
+          tooltipBorder: 'rgba(255, 255, 255, 0.18)',
+          accent: '#5aa8ff',
+          accentFillTop: 'rgba(50, 145, 255, 0.30)',
+          accentFillBot: 'rgba(50, 145, 255, 0.02)',
+          blue: '#7ac0ff',
+          blueFillTop: 'rgba(122, 192, 255, 0.24)',
+          blueFillBot: 'rgba(122, 192, 255, 0.02)',
+          amber: '#fbbf24',
+          red: '#fb7185',
+          green: '#34d399',
+          gaugeTrack: 'rgba(255, 255, 255, 0.12)',
+          radarSplit: ['rgba(50, 145, 255, 0.04)', 'rgba(50, 145, 255, 0.09)'],
         };
   }
 
@@ -329,6 +329,7 @@
   }
 
   function injectCockpitFarmlandMap() {
+    if (document.getElementById('lg-cockpit-hero')) return;
     const page = document.querySelector('#main .v2-page');
     if (!page || !Array.isArray(window.v2Zones) || !window.v2Zones.length) return;
     if (document.getElementById('cockpit-gis-card')) return;
