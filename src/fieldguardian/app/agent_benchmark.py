@@ -1,4 +1,4 @@
-"""可复现的 37 用例农田智能体评测基准（保留 C01-C25 基线 + 新增 C26-C37 扩展与可靠性验收）。"""
+"""可复现的 40 用例农田智能体评测基准（保留 C01-C25 基线 + 新增 C26-C40 扩展与可靠性验收）。"""
 
 from __future__ import annotations
 
@@ -150,7 +150,7 @@ def _leaf_png() -> bytes:
 
 
 def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
-    """执行 37 项农艺智能体评测用例（C01-C25 基线 + C26-C37 扩展与可靠性），可选输出 JSON + Markdown 报告。"""
+    """执行 40 项农艺智能体评测用例（C01-C25 基线 + C26-C40 扩展与可靠性），可选输出 JSON + Markdown 报告。"""
     weather_fixture = _FixedWeatherFixture(stormy=False)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
         tmp = Path(td)
@@ -1035,6 +1035,77 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             e2e_ms=e2e37,
         )
 
+        # C38: G1 Read-only model archive query (wheat training count = 1,838 + version + unknown capture info)
+        res38 = ask("小麦模型训练了多少张图？版本和采集地点信息有记录吗？")
+        tools38 = [t["tool"] for t in res38["trace"]]
+        ok38 = (
+            "query_model_archive" in tools38
+            and ("1,838" in res38["reply"] or "1838" in res38["reply"])
+            and "wheat-yolov8n-cls-v2-img224" in res38["reply"]
+            and "暂无记录" in res38["reply"]
+            and "#registry" in res38["reply"]
+            and len(res38["actions"]) == 0
+        )
+        record(
+            "C38",
+            "read_only_atlas_and_archive",
+            "G1 只读查询小麦模型档案（1,838 训练集、版本与缺失采集信息）",
+            ok38,
+            ["query_model_archive"],
+            tools38,
+            res38["latency_ms"],
+            "只读模型档案",
+            e2e_ms=res38["_e2e_ms"],
+            expect_read_only=True,
+            actions=res38["actions"],
+        )
+
+        # C39: G1 Read-only disease calendar query on unverified region explicitly states unknown
+        res39 = ask("洛阳 2026 年 8 月有什么已核实的小麦病害历史日历资料？")
+        tools39 = [t["tool"] for t in res39["trace"]]
+        ok39 = (
+            "query_disease_calendar" in tools39
+            and "暂无已核实资料" in res39["reply"]
+            and "#calendar" in res39["reply"]
+            and len(res39["actions"]) == 0
+        )
+        record(
+            "C39",
+            "read_only_atlas_and_archive",
+            "G1 只读查询无证据地区病害日历（明确说明暂无已核实资料）",
+            ok39,
+            ["query_disease_calendar"],
+            tools39,
+            res39["latency_ms"],
+            "只读日历未知边界",
+            e2e_ms=res39["_e2e_ms"],
+            expect_read_only=True,
+            actions=res39["actions"],
+        )
+
+        # C40: G1 Read-only recognition analytics query inherits scope with zero write cards
+        res40 = ask("查询当前真实范围识别统计和复核覆盖率")
+        tools40 = [t["tool"] for t in res40["trace"]]
+        ok40 = (
+            "query_recognition_analytics" in tools40
+            and "真实业务" in res40["reply"]
+            and "#analytics" in res40["reply"]
+            and len(res40["actions"]) == 0
+        )
+        record(
+            "C40",
+            "read_only_atlas_and_archive",
+            "G1 只读查询识别统计与复核覆盖率（继承业务范围）",
+            ok40,
+            ["query_recognition_analytics"],
+            tools40,
+            res40["latency_ms"],
+            "只读识别统计",
+            e2e_ms=res40["_e2e_ms"],
+            expect_read_only=True,
+            actions=res40["actions"],
+        )
+
     latencies = sorted(x["latency_ms"] for x in cases)
     e2e_latencies = sorted(x["e2e_ms"] for x in cases)
     p50 = round(statistics.median(latencies), 2)
@@ -1099,6 +1170,7 @@ def run_benchmark(output_dir: Path | None = None) -> dict[str, Any]:
             "multimodal_and_plugins": "多模态拖图诊断与插件热切换",
             "extended_domain": "多图会诊/联合处方/多区排班/批量派单",
             "dual_engine_reliability": "双引擎降级/参数校验/只读复检/幂等性",
+            "read_only_atlas_and_archive": "只读模型档案/全年日历/识别统计",
         }
         md_lines = [
             f"# FieldGuardian 农田领域智能体评测基准报告（{len(cases)} 用例）",

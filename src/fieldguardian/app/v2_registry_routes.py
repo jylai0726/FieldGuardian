@@ -9,6 +9,14 @@ from flask import g, jsonify, request
 
 from fieldguardian.app.audit import record_audit
 from fieldguardian.app.db import get_db
+from fieldguardian.app.model_archives import (
+    compare_model_versions,
+    enrich_registered_models,
+    get_model_archive_detail,
+    get_pipeline_overview,
+    import_model_archive_bundle,
+    list_model_versions,
+)
 from fieldguardian.app.registry import predict_with_registered_model, scan_plugin_directory
 from fieldguardian.app.router import route_batch
 from fieldguardian.app.sensors import now_iso
@@ -21,14 +29,61 @@ def register_v2_registry_routes(bp, app):
 
     @bp.get("/api/registry/models")
     def list_models():
-        rows = (
-            get_db()
-            .execute(
-                "SELECT * FROM registered_models ORDER BY is_builtin DESC, enabled DESC, model_id"
-            )
-            .fetchall()
+        db = get_db()
+        rows = db.execute(
+            "SELECT * FROM registered_models ORDER BY is_builtin DESC, enabled DESC, model_id"
+        ).fetchall()
+        return jsonify(enrich_registered_models(db, [_decode(r) for r in rows]))
+
+    @bp.get("/api/registry/pipeline")
+    def registry_pipeline():
+        return jsonify(get_pipeline_overview(get_db()))
+
+    @bp.get("/api/registry/models/<mid>/archive")
+    def model_archive_detail(mid):
+        detail = get_model_archive_detail(
+            get_db(), mid, version=request.args.get("version") or None
         )
-        return jsonify([_decode(r) for r in rows])
+        if detail is None:
+            _reject("模型不存在", 404)
+        return jsonify(detail)
+
+    @bp.get("/api/registry/models/<mid>/versions")
+    def model_versions_for_model(mid):
+        return jsonify(list_model_versions(get_db(), mid))
+
+    @bp.get("/api/registry/versions")
+    def all_model_versions():
+        return jsonify(list_model_versions(get_db()))
+
+    @bp.get("/api/registry/compare")
+    def compare_versions():
+        v1 = (request.args.get("v1") or "").strip()
+        v2 = (request.args.get("v2") or "").strip()
+        if not v1 or not v2:
+            _reject("请提供两个对比版本参数 v1 和 v2")
+        try:
+            return jsonify(compare_model_versions(get_db(), v1, v2))
+        except ValueError as exc:
+            _reject(str(exc), 404)
+
+    @bp.post("/api/registry/archives/import")
+    def import_model_archive():
+        d = _body()
+        db = get_db()
+        try:
+            res = import_model_archive_bundle(db, d, mark_current=bool(d.get("mark_current", True)))
+            record_audit(
+                "model.archive_import",
+                "model_archive",
+                str(res.get("archive_version") or "custom"),
+                detail=res,
+            )
+            db.commit()
+            return jsonify(res), 201
+        except ValueError as exc:
+            db.rollback()
+            _reject(str(exc), 400)
 
     @bp.post("/api/registry/models")
     def register_model():

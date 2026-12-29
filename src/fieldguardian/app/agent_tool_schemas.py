@@ -195,6 +195,62 @@ TOOL_SPECS: list[dict[str, Any]] = [
             "required": [],
         },
     },
+    {
+        "name": "query_model_archive",
+        "access": "read",
+        "title": "查询模型版本档案、训练数据规模与评测边界（只读）",
+        "description": "只读查询指定作物或模型的训练/验证/测试图片数量、Top-1/Macro F1、数据采集时间地点核实状态及权重版本依据，严禁虚构未知字段。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "model_id": {
+                    "type": "string",
+                    "description": "可选，模型 ID 或作物关键词（如 wheat_disease_v2、小麦、玉米、大豆、检测）",
+                },
+                "version": {"type": "string", "description": "可选，指定历史版本号"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "query_disease_calendar",
+        "access": "read",
+        "title": "查询病害历史监测日历与已核实地区时间证据（只读）",
+        "description": "只读按地区、年份、月份、作物查询已核实的官方历史预报、田间调查（发现/未发现）及本地人工核验案例；无证据时明确说明未知，绝不跨地区或跨年份外推。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "region": {
+                    "type": "string",
+                    "description": "可选，地市名称（如 郑州、许昌、洛阳，默认 all）",
+                },
+                "year": {"type": "integer", "description": "可选，资料年份（默认 2026）"},
+                "month": {"type": "integer", "description": "可选，查询月份 1-12"},
+                "crop": {"type": "string", "description": "可选，作物标识 wheat / corn / soybean"},
+                "disease": {"type": "string", "description": "可选，病害名称关键词"},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "query_recognition_analytics",
+        "access": "read",
+        "title": "查询识别分析统计、复核覆盖率与排行汇总（只读）",
+        "description": "只读按当前业务范围（真实/演示）查询已保存照片、最新预测数、有效复核覆盖率、当前链路已通知照片数及病害排行，严格隔离演示与真实统计。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "scope": {
+                    "type": "string",
+                    "enum": ["real", "demo", "all"],
+                    "description": "数据范围：real 真实业务（默认）/ demo 演示记录 / all 分栏对照",
+                },
+                "crop": {"type": "string", "description": "可选，作物过滤 wheat / corn / soybean"},
+                "model_version": {"type": "string", "description": "可选，按最新预测模型版本过滤"},
+            },
+            "required": [],
+        },
+    },
     # ---- 6 HITL Write-Approved Tools ----
     {
         "name": "propose_prescription_order",
@@ -423,6 +479,8 @@ def validate_tool_args(
         ("window_hours", 12, 336, "回溯时间窗小时数"),
         ("page", 1, 1000, "页码"),
         ("page_size", 1, 100, "每页条数"),
+        ("year", 2000, 2100, "资料年份"),
+        ("month", 1, 12, "月份"),
     ):
         if field in clean and clean[field] is not None and clean[field] != "":
             val = clean[field]
@@ -514,6 +572,23 @@ def summarize_tool_output(tool_name: str, out: dict[str, Any]) -> str:
             f"核查 {out.get('total', 0)} 项复检记录：需补拍/跟进 {out.get('needs_reshoot_count', 0)} 项，"
             f"前后可比 {out.get('comparable_count', 0)} 项"
         )
+    if tool_name == "query_model_archive":
+        items = out.get("models") or []
+        if len(items) == 1:
+            m = items[0]
+            return f"已查询 {m.get('display_name')} ({m.get('version')})：训练 {m.get('train_images') if m.get('train_images') is not None else '待核实'} 张，采集时间/地点 {m.get('capture_time_status', '暂无记录')}"
+        return f"已查询 {len(items)} 个已登记模型版本档案"
+    if tool_name == "query_disease_calendar":
+        cnt = out.get("matched_event_count", 0)
+        return (
+            f"检索 {out.get('region_label')} {out.get('year')} 年：{cnt} 条已核实历史记录"
+            if cnt
+            else f"{out.get('region_label')} {out.get('year')} 年：暂无已核实资料"
+        )
+    if tool_name == "query_recognition_analytics":
+        cov = out.get("review_coverage")
+        cov_str = f"{cov * 100:.1f}%" if cov is not None else "—"
+        return f"[{out.get('scope_label')}] 保存 {out.get('total', 0)} 张 · 预测 {out.get('predicted', 0)} 张 · 复核覆盖率 {cov_str} · 已通知 {out.get('notifications', 0)} 张"
     if tool_name == "get_cockpit_overview":
         k = out.get("kpis", {})
         return f"已读取 {out.get('zone_count', 0)} 个监测区；待复核 {k.get('pending_reviews', 0)}、待审处方 {k.get('pending_prescriptions', 0)}、待复检 {k.get('scheduled_followups', 0)}"

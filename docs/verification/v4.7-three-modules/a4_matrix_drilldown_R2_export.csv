@@ -1,0 +1,2 @@
+﻿id,business_scope,created_at,field_name,crop,model_version,label,disease_confidence,review_action,review_label,review_current,notification_status,historical_notification_status,filename,crop_confidence,inference_ms,is_demo
+2,真实记录,2026-05-10T10:00:00+08:00,A4测试田块,wheat,v2,甲,0.5,corrected,乙,是,,,R2.jpg,,,0

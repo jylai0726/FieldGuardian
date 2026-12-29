@@ -838,3 +838,111 @@ def update_reinspection_todo(
         "updated_by": updated["updated_by"],
         "updated_at": updated["updated_at"],
     }
+
+
+def get_field_reinspection_timeline(
+    db,
+    *,
+    zone_id: str | None = None,
+    field_id: int | None = None,
+    scope: str = "real",
+    limit: int = 40,
+) -> dict[str, Any]:
+    """G3 Read-Only Field Reinspection Timeline: chronological photos, predictions & reviews without inferring progression."""
+    clauses = ["p.deleted_at IS NULL", "p.upload_status='success'"]
+    params: list[Any] = []
+    if scope == "real":
+        clauses.append("t.is_demo=0")
+    elif scope == "demo":
+        clauses.append("t.is_demo=1")
+    if zone_id:
+        clauses.append("t.zone_id=?")
+        params.append(zone_id)
+    if field_id is not None:
+        clauses.append("t.field_id=?")
+        params.append(int(field_id))
+
+    lim = max(1, min(100, int(limit or 40)))
+    rows = db.execute(
+        f"""SELECT p.id, p.filename, p.created_at, p.analysis_status, p.review_status,
+                   t.id AS task_id, t.name AS task_name, t.captured_at, t.is_demo,
+                   t.zone_id, t.field_id, t.crop AS registered_crop,
+                   COALESCE(z.name, f.name, '未关联田块') AS parcel_name,
+                   COALESCE(NULLIF(TRIM(z.region), ''), NULLIF(TRIM(f.region), ''), '') AS region,
+                   pr.id AS prediction_id, pr.crop AS pred_crop, pr.model_version, pr.payload,
+                   pr.created_at AS predicted_at,
+                   r.id AS review_id, r.action AS review_action, r.crop AS review_crop,
+                   r.label AS review_label, r.reviewer, r.note AS review_note,
+                   r.prediction_id AS review_prediction_id, r.created_at AS reviewed_at
+            FROM photos p
+            JOIN tasks t ON t.id = p.task_id
+            LEFT JOIN sensor_zones z ON z.id = t.zone_id
+            LEFT JOIN fields f ON f.id = t.field_id
+            LEFT JOIN predictions pr ON pr.id = (SELECT MAX(x.id) FROM predictions x WHERE x.photo_id = p.id)
+            LEFT JOIN reviews r ON r.id = (SELECT MAX(x.id) FROM reviews x WHERE x.photo_id = p.id)
+            WHERE {" AND ".join(clauses)}
+            ORDER BY COALESCE(NULLIF(TRIM(t.captured_at), ''), p.created_at) ASC, p.id ASC
+            LIMIT ?""",
+        [*params, lim],
+    ).fetchall()
+
+    timeline: list[dict[str, Any]] = []
+    for row in rows:
+        has_captured = bool(row["captured_at"] and str(row["captured_at"]).strip())
+        display_time = str(row["captured_at"]).strip() if has_captured else row["created_at"]
+        payload = _safe_json(row["payload"], {})
+        cands = payload.get("disease_candidates") or []
+        top = max(cands, key=lambda c: c.get("confidence", -1), default={}) if cands else {}
+        review_current = bool(
+            row["prediction_id"] is not None
+            and row["review_prediction_id"] == row["prediction_id"]
+            and row["review_action"] in ("confirmed", "corrected")
+        )
+        timeline.append(
+            {
+                "photo_id": row["id"],
+                "filename": row["filename"],
+                "photo_url": f"/api/photos/{row['id']}/image",
+                "parcel_name": row["parcel_name"],
+                "zone_id": row["zone_id"],
+                "field_id": row["field_id"],
+                "region": row["region"],
+                "is_demo": bool(row["is_demo"]),
+                "display_time": display_time,
+                "time_basis": "captured_at" if has_captured else "upload_time_only",
+                "time_basis_label": "实采/巡检时间" if has_captured else "仅上传时间（无实采时间）",
+                "captured_at": row["captured_at"] if has_captured else None,
+                "uploaded_at": row["created_at"],
+                "prediction": {
+                    "prediction_id": row["prediction_id"],
+                    "model_version": row["model_version"],
+                    "crop": row["pred_crop"] or row["registered_crop"],
+                    "label": top.get("label"),
+                    "confidence": top.get("confidence"),
+                    "predicted_at": row["predicted_at"],
+                }
+                if row["prediction_id"] is not None
+                else None,
+                "review": {
+                    "review_id": row["review_id"],
+                    "action": row["review_action"],
+                    "label": row["review_label"],
+                    "reviewer": row["reviewer"],
+                    "note": row["review_note"],
+                    "reviewed_at": row["reviewed_at"],
+                    "review_current": review_current,
+                }
+                if row["review_id"] is not None
+                else None,
+            }
+        )
+
+    return {
+        "zone_id": zone_id,
+        "field_id": field_id,
+        "scope": scope,
+        "total": len(timeline),
+        "items": timeline,
+        "inferred_progression": None,
+        "progression_guard_note": "仅按真实拍摄或上传时间并排展示历史原图、模型输出与人工复核记录；缺少实采时间时已明确标为「仅上传时间」，严禁自动推断病情轻重演变趋势。",
+    }

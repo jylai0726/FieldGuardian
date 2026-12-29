@@ -8,7 +8,7 @@
   <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20261127-readability-v1') }}">
-  <script defer src="{{ url_for('static', filename='app.js', v='20261227-p2') }}"></script>
+  <script defer src="{{ url_for('static', filename='app.js', v='20261229-v4.7') }}"></script>
   <link rel="stylesheet" href="/static/v2.css?v=20261227-p2">
   <script defer src="/static/v2.js?v=20261227-p2"></script>
   <script defer src="/static/governance.js?v=20261227-p2"></script>
@@ -18,16 +18,22 @@
   <link rel="stylesheet" href="/static/workflow.css?v=20261228-v4.4.1">
   <script defer src="/static/workflow.js?v=20261126-v1"></script>
   <script defer src="/static/drone-return.js?v=20261208-v2"></script>
-  <link rel="stylesheet" href="/static/model-insights.css?v=20261127-readability-v1">
+  <link rel="stylesheet" href="/static/model-insights.css?v=20261229-v4.7">
+  <link rel="stylesheet" href="/static/model-registry.css?v=20261229-v4.7">
+  <link rel="stylesheet" href="/static/disease-atlas.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/desktop.css?v=20261208-v2.3.1">
   <link rel="stylesheet" href="/static/linear-theme.css?v=20261228-v4.3.1">
-  <link rel="stylesheet" href="/static/agent.css?v=20261228-v4.5.0">
+  <link rel="stylesheet" href="/static/agent.css?v=20261229-v4.7">
+  <link rel="stylesheet" href="/static/guided-demo.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/stage-b.css?v=20261228-v4.4.0">
   <script defer src="/static/theme-toggle.js?v=20261228-v4.4.1"></script>
   <script defer src="/static/vendor/echarts.min.js?v=5.6.0"></script>
-  <script defer src="/static/model-insights.js?v=20261228-v4.3.1"></script>
+  <script defer src="/static/model-insights.js?v=20261229-v4.7"></script>
+  <script defer src="/static/model-registry.js?v=20261229-v4.7"></script>
+  <script defer src="/static/disease-atlas.js?v=20261229-v4.7"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
-  <script defer src="/static/agent.js?v=20261228-v4.5.0"></script>
+  <script defer src="/static/agent.js?v=20261229-v4.7"></script>
+  <script defer src="/static/guided-demo.js?v=20261229-v4.7"></script>
   <script defer src="/static/stage-b.js?v=20261228-v4.4.1"></script>
 </head>
 <body>
@@ -37,6 +43,7 @@
     <a href="#showcase" class="brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><span class="brand-icon" id="brand-icon"></span><strong>农田卫士</strong><span class="brand-divider"></span><span class="brand-sub">河南农田监测工作台</span></a>
     <form id="global-search" class="global-search"><span id="search-icon"></span><input aria-label="搜索照片或任务" placeholder="搜索照片、任务名称…"><kbd>↵</kbd></form>
     <button id="cmd-palette-toggle" class="topbar-kbd-btn" type="button" title="打开全局命令面板 (Ctrl+K)"><span>命令</span><kbd>Ctrl+K</kbd></button>
+    <button id="guided-demo-toggle" class="topbar-kbd-btn" type="button" title="启动 7 步只读分步演示（零业务写入）"><span>分步演示</span></button>
     <button id="command-toggle" class="topbar-cmd-btn" type="button" title="一键进入 16:9 汇报指挥大屏 (Alt+P)"><span>指挥大屏</span></button>
     <button id="agent-toggle" class="topbar-agent-btn" type="button" title="打开 AI 农艺副驾驶 (Ctrl+J)"><span class="topbar-agent-dot"></span><span class="topbar-agent-label">AI 副驾驶</span><span id="agent-alert-badge" class="topbar-alert-badge is-hidden" aria-label="主动预警数">0</span></button>
     <button id="theme-toggle" class="icon-button" type="button" aria-label="切换深浅主题" aria-pressed="false" title="切换为强光投影浅色主题"></button>

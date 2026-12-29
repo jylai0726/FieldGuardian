@@ -372,7 +372,11 @@ async function showPhoto(id) {
   const sev = p.severity;
   const boxes = sev?.overlay_json?.detections || last?.payload?.detections || [];
   const overlayHtml = boxes.length ? `<svg class="photo-overlay-svg" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-label="病斑检测框叠加">${boxes.map(b => {
-    const [x1,y1,x2,y2] = b.bbox || [0,0,0,0];
+    let [x1,y1,x2,y2] = b.bbox || [0,0,0,0];
+    if (Math.max(x1, y1, x2, y2) > 1.01) {
+      const iw = Number(p.width) || 1000, ih = Number(p.height) || 1000;
+      x1 /= iw; x2 /= iw; y1 /= ih; y2 /= ih;
+    }
     const rx = (x1 * 1000).toFixed(1), ry = (y1 * 1000).toFixed(1);
     const rw = Math.max(20, (x2 - x1) * 1000).toFixed(1), rh = Math.max(20, (y2 - y1) * 1000).toFixed(1);
     const tagY = Math.max(30, y1 * 1000);

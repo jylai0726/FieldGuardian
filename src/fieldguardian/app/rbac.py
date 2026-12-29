@@ -29,6 +29,7 @@ _ADMIN_ONLY_WRITE_PATTERNS = (
     re.compile(r"^/api/crops$"),
     re.compile(r"^/api/registry/models(?:/scan)?$"),
     re.compile(r"^/api/registry/models/[^/]+$"),
+    re.compile(r"^/api/registry/archives(?:/.*)?$"),
     re.compile(r"^/api/agent/llm-config(?:/test)?$"),
 )
 
@@ -40,6 +41,7 @@ _AGRONOMIST_WRITE_PATTERNS = (
     re.compile(r"^/api/photos/\d+/(?:reviews|notifications)$"),
     re.compile(r"^/api/notifications(?:/.*)?$"),
     re.compile(r"^/api/ml/active-learning/export$"),
+    re.compile(r"^/api/diseases/(?:events|references)/[^/]+/(?:retract|restore)$"),
 )
 
 

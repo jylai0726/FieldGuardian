@@ -17,6 +17,7 @@ from fieldguardian.app.closed_loop import trigger_followup_recheck
 from fieldguardian.app.db import get_db
 from fieldguardian.app.flight_ml import load_flight_model, resolve_flight_model_dir
 from fieldguardian.app.migrations import run_migrations
+from fieldguardian.app.model_archives import sync_model_archives
 from fieldguardian.app.prescription import seed_pesticide_catalog
 from fieldguardian.app.registry import registry_root, sync_registry
 from fieldguardian.app.sensors import now_iso, seed_default_zones
@@ -139,6 +140,7 @@ def setup_v2(app):
             app.config["REGISTRY_DIR"],
             builtin_reg_dir=app.config.get("BUILTIN_REGISTRY_DIR"),
         )
+        sync_model_archives(db, app.config["MODEL_RELEASE_DIR"])
         if not app.testing:
             try:
                 load_flight_model(app.config["FLIGHT_MODEL_DIR"])

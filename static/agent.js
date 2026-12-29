@@ -73,6 +73,15 @@
 
     function fmtInline(raw) {
       let s = esc(raw);
+      s = s.replace(/\[([^\]]+)\]\(((?:#|\/|https?:\/\/)[^)\s]+)\)/g, (_, label, url) => {
+        if (url.startsWith('#')) {
+          return `<a class="agent-md-link" href="${url}" data-agent-hash="1">${label}</a>`;
+        }
+        if (url.startsWith('/')) {
+          return `<a class="agent-md-link" href="${url}" target="_blank" rel="noopener">${label}</a>`;
+        }
+        return `<a class="agent-md-link" href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+      });
       s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
       s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
       return s;
@@ -938,6 +947,7 @@
       }, 150);
     }
   }
+  window.fgAgentOpen = setOpen;
 
   function bindEvents(drawer, backdrop) {
     backdrop.addEventListener('click', () => setOpen(false));
@@ -982,6 +992,11 @@
     });
 
     drawer.querySelector('#agent-messages').addEventListener('click', (ev) => {
+      const hashLink = ev.target.closest('a[data-agent-hash]');
+      if (hashLink) {
+        setOpen(false);
+        return;
+      }
       const confirmBtn = ev.target.closest('[data-agent-confirm]');
       if (confirmBtn) {
         handleActionDecision(confirmBtn.dataset.agentConfirm, 'confirm');
@@ -1140,6 +1155,7 @@
       { group: '智能体与演示控制', title: '48h 多田块协同联防排班规划', sub: '统筹未来 48h 气象窗口、无人机航次、电池与药箱补给', kbd: 'Fleet', run: () => { setOpen(true); sendMessage('结合未来 48 小时逐小时气象预报，帮我统筹规划所有监测区的无人机联防飞防航次、电池与药箱补给，并生成批量排班审批单。'); } },
       { group: '智能体与演示控制', title: '启动语音问诊（中文语音转指令）', sub: '打开 AI 副驾驶并调用 Web Speech API 麦克风', kbd: 'Voice', run: () => { setOpen(true); setTimeout(toggleVoiceRecognition, 180); } },
       { group: '智能体与演示控制', title: '进入 / 退出 16:9 汇报指挥大屏', sub: '答辩投影总控大屏（矢量农田热力图 + 适飞遥测）', kbd: 'Alt+P', run: () => { const b = document.getElementById('command-toggle'); if (b) b.click(); } },
+      { group: '智能体与演示控制', title: '启动 7 步只读分步演示（G4）', sub: '采集→作物路由→病害识别→图鉴→复核→Agent解读→通知归档（零写入）', kbd: 'Demo', run: () => { if (typeof window.fgStartGuidedDemo === 'function') window.fgStartGuidedDemo(0); } },
       { group: '智能体与演示控制', title: '切换深色 / 强光投影浅色主题', sub: 'Linear 精密农艺双主题一键切换', kbd: 'Theme', run: () => { const b = document.getElementById('theme-toggle'); if (b) b.click(); } },
       { group: '智能体与演示控制', title: '刷新主动巡检预警扫描', sub: '立即复查气象红线、重度病害、摄像头告警与复检到期', kbd: 'Alerts', run: async () => { await refreshProactiveAlerts(); setOpen(true); const p = document.getElementById('agent-alerts-panel'); if (p) p.open = true; } },
       // 2. Workbench Module Navigation

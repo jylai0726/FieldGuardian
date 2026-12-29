@@ -400,11 +400,11 @@ def test_mcp_stdio_server_protocol_and_hitl_safety(tmp_path):
     )
     assert handle_mcp_request(app, {"jsonrpc": "2.0", "id": 2, "method": "ping"})["result"] == {}
 
-    # tools/list returns all 17 domain tools + proactive alerts = 18 tools
+    # tools/list returns all 20 domain tools + proactive alerts = 21 tools
     r_list = handle_mcp_request(app, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
     tools = r_list["result"]["tools"]
     names = {t["name"] for t in tools}
-    assert len(tools) == 18
+    assert len(tools) == 21
     assert {
         "get_cockpit_overview",
         "get_reinspection_assistant",

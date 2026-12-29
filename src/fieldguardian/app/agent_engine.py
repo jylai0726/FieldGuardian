@@ -28,8 +28,9 @@ SYSTEM_PROMPT = """你是「农田卫士 FieldGuardian」的专业智慧植保 A
 4. 多田块 48h 协同联防排班：当用户询问多田块排班、联防调度、48h 适飞窗口或电池补液规划时，调用 plan_multi_zone_flight_schedule 并按需调用 propose_batch_flight_dispatch 生成带版本计划审批单；离线推演仅生成草案，不可替代实测预报。
 5. 地块复检助手（只读）：当用户询问已处理地块哪些需要补拍、复检证据或防效是否可比时，仅调用只读工具 get_reinspection_assistant，绝不生成额外写操作卡片；前后不可比时不输出防效百分比。
 6. 参数明确：多地块场景中若工具提示缺少 zone_id 或关键参数，明确请用户补充，绝不默选第一块地。
-7. 人工审批（HITL）：所有写操作均通过 propose_* 生成待审批卡片，由用户二次确认并经服务端复核后执行。
-8. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
+7. 档案、日历与统计只读检索：涉及模型训练数/版本评测时调用 query_model_archive；涉及某地区/月份病害历史证据时调用 query_disease_calendar（无证据明确说明未知）；涉及识别统计/复核覆盖率时调用 query_recognition_analytics（继承当前业务范围）。回答须给出可点击页面链接（#registry / #calendar / #analytics）与来源依据。
+8. 人工审批（HITL）：所有写操作均通过 propose_* 生成待审批卡片，由用户二次确认并经服务端复核后执行。
+9. 回答简洁、结构化（使用中文要点与关键数据），给出可执行的农艺建议。"""
 
 QUICK_PROMPTS: list[dict[str, str]] = [
     {
@@ -633,6 +634,199 @@ def _iter_deterministic_react(
             bool(image_result),
         )
     )
+
+    # ---- G1 Read-Only Queries: Model Archive / Disease Calendar / Recognition Analytics ----
+    want_model_archive = not any(
+        k in q for k in ("切换", "换成", "改为", "摄像头", "图传")
+    ) and any(
+        k in q
+        for k in (
+            "训练了多少",
+            "训练样本",
+            "训练集",
+            "训练数",
+            "模型档案",
+            "测试集",
+            "top-1",
+            "top1",
+            "macro f1",
+            "弱监督",
+            "采集地点",
+            "采集时间",
+        )
+    )
+    if want_model_archive and not image_result and not consultation_result:
+        ma_args: dict[str, Any] = {}
+        if "检测" in q or "病斑" in q or "det" in q:
+            ma_args["model_id"] = "wheat_lesion_det_v1"
+        elif "小麦" in q:
+            ma_args["model_id"] = "wheat_disease_v2"
+        elif "玉米" in q:
+            ma_args["model_id"] = "corn_disease_v2"
+        elif "大豆" in q:
+            ma_args["model_id"] = "soybean_disease_v2"
+        ma_out = yield from _exec("query_model_archive", ma_args)
+        lines = ["### 📦 模型版本档案与训练数据核实（只读）"]
+        for m in ma_out.get("models") or []:
+            tr_txt = f"{m['train_images']:,} 张" if m.get("train_images") is not None else "待核实"
+            va_txt = f"{m['val_images']:,} 张" if m.get("val_images") is not None else "待核实"
+            te_txt = f"{m['test_images']:,} 张" if m.get("test_images") is not None else "待核实"
+            if m.get("task_type") == "detect":
+                met_txt = f"弱监督原型 · 独立人工框评测：**{m.get('independent_eval_status', '暂无独立评测')}**"
+                if m.get("pseudo_val_map50") is not None:
+                    met_txt += (
+                        f"（伪标签验证 mAP50 `{m['pseudo_val_map50'] * 100:.2f}%`，不可作独立测试）"
+                    )
+            else:
+                t1 = f"{m['test_top1'] * 100:.2f}%" if m.get("test_top1") is not None else "待核实"
+                f1 = (
+                    f"{m['test_macro_f1'] * 100:.2f}%"
+                    if m.get("test_macro_f1") is not None
+                    else "待核实"
+                )
+                met_txt = f"独立测试 Top-1 `{t1}` · Macro F1 `{f1}`"
+            lines.append(
+                f"- **{m['display_name']}**（版本 `{m['version']}`，输入 `{m.get('image_size')}`px）：训练 `{tr_txt}` / 验证 `{va_txt}` / 测试 `{te_txt}`；{met_txt}；原始采集时间：`{m.get('capture_time_status')}`，采集地点：`{m.get('location_status')}`（来源 `{m.get('source_ref')}`）。"
+            )
+        lines.append("- 查看完整五页签档案：[模型注册中心](#registry)")
+        yield from _finish("\n".join(lines))
+        return
+
+    want_disease_calendar = any(
+        k in q
+        for k in (
+            "历史日历",
+            "病害日历",
+            "监测日历",
+            "实采证据",
+            "发生月份",
+            "历史预报",
+            "官方调查",
+            "有证据吗",
+            "有什么病害资料",
+        )
+    ) or (
+        re.search(r"(?:20\d{2}\s*年|[1-9]\d?\s*月)", q)
+        and any(
+            k in q for k in ("病害", "条锈", "白粉", "叶锈", "小麦", "玉米", "大豆", "资料", "预报")
+        )
+        and not any(k in q for k in ("48小时", "48h", "排班", "起草", "处方"))
+    )
+    if want_disease_calendar and not image_result and not consultation_result:
+        cal_args: dict[str, Any] = {}
+        ym = re.search(r"(20\d{2})\s*年", q)
+        if ym:
+            cal_args["year"] = int(ym.group(1))
+        mm = re.search(r"(1[0-2]|[1-9])\s*月", q)
+        if mm:
+            cal_args["month"] = int(mm.group(1))
+        for city in (
+            "郑州",
+            "许昌",
+            "驻马店",
+            "南阳",
+            "信阳",
+            "平顶山",
+            "周口",
+            "商丘",
+            "新乡",
+            "洛阳",
+            "安阳",
+            "开封",
+        ):
+            if city in q:
+                cal_args["region"] = city
+                break
+        if "小麦" in q:
+            cal_args["crop"] = "wheat"
+        elif "玉米" in q:
+            cal_args["crop"] = "corn"
+        elif "大豆" in q:
+            cal_args["crop"] = "soybean"
+        if disease_hint:
+            cal_args["disease"] = disease_hint
+        cal_out = yield from _exec("query_disease_calendar", cal_args)
+        lines = [
+            f"### 📅 病害监测日历与地区时间证据（{cal_out.get('region_label')} · {cal_out.get('year')} 年）"
+        ]
+        evts = cal_out.get("events") or []
+        if not evts:
+            lines.append(
+                f"- **核查结果**：**{cal_out.get('unknown_notice') or '暂无已核实资料，无法据此判断风险'}**。"
+            )
+            lines.append(
+                "- 系统严格不跨地区或跨年份外推历史预报，也不将境外资料或演示情境作为本地时间证据。"
+            )
+        else:
+            for ev in evts:
+                et = (
+                    "官方历史预报"
+                    if ev["event_type"] == "official_forecast"
+                    else (
+                        "官方田间调查（未发现）"
+                        if ev.get("survey_result") == "not_detected"
+                        else "官方田间调查（发现）"
+                    )
+                )
+                src_str = (
+                    f"[{ev['source_title']}]({ev['source_url']})"
+                    if ev.get("source_url")
+                    else (ev.get("source_title") or "本地核验")
+                )
+                lines.append(
+                    f"- **{ev['disease_label']}** · `{et}` · 范围 `{ev['region_scope']}` · 时段 `{ev['original_time_expr']}`（发布 `{ev.get('published_at') or '—'}`）：{ev['summary']} 来源：{src_str}"
+                )
+        lines.append("- 查看完整 1–12 月矩阵与原文核查表：[病害图鉴与全年日历](#calendar)")
+        yield from _finish("\n".join(lines))
+        return
+
+    want_analytics_query = any(
+        k in q
+        for k in (
+            "识别统计",
+            "复核覆盖率",
+            "识别结果分析",
+            "预测数量排行",
+            "已通知照片",
+            "真实范围识别",
+            "演示范围识别",
+        )
+    )
+    if want_analytics_query and not image_result and not consultation_result:
+        sc = (
+            "demo"
+            if "演示" in q
+            else (
+                "all"
+                if "对比" in q or "全部范围" in q
+                else str((ui_context or {}).get("scope") or "real")
+            )
+        )
+        an_args: dict[str, Any] = {"scope": sc if sc in ("real", "demo", "all") else "real"}
+        if "小麦" in q:
+            an_args["crop"] = "wheat"
+        elif "玉米" in q:
+            an_args["crop"] = "corn"
+        elif "大豆" in q:
+            an_args["crop"] = "soybean"
+        an_out = yield from _exec("query_recognition_analytics", an_args)
+        cov = an_out.get("review_coverage")
+        cov_txt = f"{cov * 100:.1f}%" if cov is not None else "—"
+        lines = [
+            f"### 📊 识别结果分析汇总（范围：{an_out.get('scope_label')}）",
+            f"- **已保存照片**：`{an_out.get('total', 0)}` 张 · **已完成预测（最新）**：`{an_out.get('predicted', 0)}` 张",
+            f"- **有效复核覆盖率**：**`{cov_txt}`**（有效复核 `{an_out.get('reviewed', 0)}` 张：确认 `{an_out.get('confirmed', 0)}` / 修正 `{an_out.get('corrected', 0)}`；未有效复核 `{an_out.get('unreviewed_predicted', 0)}` 张）",
+            f"- **当前链路已通知照片**：`{an_out.get('notifications', 0)}` 张（旧预测历史通知 `{an_out.get('historical_notifications', 0)}` 张，不计入当前链路）",
+        ]
+        top_ds = an_out.get("top_predicted_diseases") or []
+        if top_ds:
+            lines.append(
+                "- **预测排行前项**："
+                + "、".join(f"{x['display_name']}({x['count']}张)" for x in top_ds[:4])
+            )
+        lines.append("- 查看完整图表、下钻照片与导出明细：[识别结果分析](#analytics)")
+        yield from _finish("\n".join(lines))
+        return
 
     # ---- PR 3: Read-Only Field Reinspection Assistant (NEVER creates write cards) ----
     want_reinspection = any(

@@ -315,6 +315,308 @@ def _m007_agent_v46_plans_turns_reinspection(db) -> None:
     )
 
 
+def _m008_model_profiles_disease_atlas_calendar(db) -> None:
+    """Create normalized model archive (M4) and disease atlas/calendar (D4) tables."""
+    # --- M4: Versioned Model Archives ---
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS model_versions (
+             id TEXT PRIMARY KEY,
+             model_id TEXT NOT NULL,
+             version TEXT NOT NULL,
+             display_name TEXT NOT NULL,
+             task_type TEXT NOT NULL,
+             architecture TEXT NOT NULL DEFAULT '',
+             runtime TEXT NOT NULL DEFAULT '',
+             crop_scope TEXT NOT NULL DEFAULT '[]',
+             image_size INTEGER,
+             weights_format TEXT NOT NULL DEFAULT '',
+             weights_sha256 TEXT NOT NULL DEFAULT '',
+             source_weights_sha256 TEXT NOT NULL DEFAULT '',
+             release_batch TEXT NOT NULL DEFAULT '',
+             released_at TEXT,
+             trained_at TEXT,
+             is_current INTEGER NOT NULL DEFAULT 1,
+             is_weakly_supervised INTEGER NOT NULL DEFAULT 0,
+             pipeline_note TEXT NOT NULL DEFAULT '',
+             archive_status TEXT NOT NULL DEFAULT 'verified',
+             extra_json TEXT NOT NULL DEFAULT '{}',
+             imported_at TEXT NOT NULL,
+             UNIQUE(model_id, version)
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_versions_mid ON model_versions(model_id, is_current DESC, version)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS dataset_versions (
+             id TEXT PRIMARY KEY,
+             name TEXT NOT NULL,
+             data_type TEXT NOT NULL DEFAULT '',
+             annotation_method TEXT NOT NULL DEFAULT '',
+             total_original_count INTEGER,
+             dedup_group_count INTEGER,
+             delivered_sample_count INTEGER,
+             capture_start TEXT,
+             capture_end TEXT,
+             capture_time_precision TEXT NOT NULL DEFAULT 'none',
+             capture_time_status TEXT NOT NULL DEFAULT '暂无记录',
+             location_text TEXT,
+             location_granularity TEXT NOT NULL DEFAULT 'none',
+             location_status TEXT NOT NULL DEFAULT '暂无记录',
+             license_summary TEXT NOT NULL DEFAULT '',
+             evidence_note TEXT NOT NULL DEFAULT '',
+             verification_status TEXT NOT NULL DEFAULT '待核实',
+             extra_json TEXT NOT NULL DEFAULT '{}'
+           )"""
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS dataset_sources (
+             id TEXT PRIMARY KEY,
+             dataset_version_id TEXT NOT NULL REFERENCES dataset_versions(id) ON DELETE CASCADE,
+             source_name TEXT NOT NULL,
+             source_type TEXT NOT NULL DEFAULT '',
+             license TEXT NOT NULL DEFAULT '',
+             known_coverage_count INTEGER,
+             unknown_coverage_count INTEGER,
+             capture_time_range TEXT,
+             capture_time_status TEXT NOT NULL DEFAULT '暂无记录',
+             location_text TEXT,
+             location_status TEXT NOT NULL DEFAULT '暂无记录',
+             evidence_url TEXT,
+             evidence_note TEXT NOT NULL DEFAULT '',
+             verification_status TEXT NOT NULL DEFAULT '待核实'
+           )"""
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS model_dataset_splits (
+             id TEXT PRIMARY KEY,
+             model_version_id TEXT NOT NULL REFERENCES model_versions(id) ON DELETE CASCADE,
+             dataset_version_id TEXT REFERENCES dataset_versions(id) ON DELETE SET NULL,
+             split_name TEXT NOT NULL,
+             class_key TEXT NOT NULL DEFAULT '',
+             class_label TEXT NOT NULL DEFAULT '',
+             image_count INTEGER,
+             bbox_count INTEGER,
+             is_total_row INTEGER NOT NULL DEFAULT 0
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_splits_mv ON model_dataset_splits(model_version_id, split_name, is_total_row)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS model_evaluations (
+             id TEXT PRIMARY KEY,
+             model_version_id TEXT NOT NULL REFERENCES model_versions(id) ON DELETE CASCADE,
+             eval_scope TEXT NOT NULL,
+             split_name TEXT NOT NULL,
+             annotation_nature TEXT NOT NULL DEFAULT '',
+             is_independent_human_test INTEGER NOT NULL DEFAULT 0,
+             sample_count INTEGER,
+             top1 REAL,
+             macro_f1 REAL,
+             precision_score REAL,
+             recall_score REAL,
+             map50 REAL,
+             map50_95 REAL,
+             mean_inference_ms REAL,
+             operating_threshold REAL,
+             calibration_json TEXT NOT NULL DEFAULT '{}',
+             per_class_json TEXT NOT NULL DEFAULT '[]',
+             confusion_json TEXT NOT NULL DEFAULT '{}',
+             limitations_json TEXT NOT NULL DEFAULT '[]',
+             source_ref TEXT NOT NULL DEFAULT ''
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_evals_mv ON model_evaluations(model_version_id, split_name)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS model_training_history (
+             id TEXT PRIMARY KEY,
+             model_version_id TEXT NOT NULL REFERENCES model_versions(id) ON DELETE CASCADE,
+             stage TEXT NOT NULL DEFAULT 'train',
+             epoch INTEGER NOT NULL,
+             elapsed_seconds REAL,
+             train_loss REAL,
+             val_loss REAL,
+             val_top1 REAL,
+             val_top5 REAL,
+             precision_score REAL,
+             recall_score REAL,
+             map50 REAL,
+             map50_95 REAL,
+             lr REAL,
+             log_source TEXT NOT NULL DEFAULT '',
+             extra_json TEXT NOT NULL DEFAULT '{}'
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_history_mv ON model_training_history(model_version_id, stage, epoch)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS model_inference_examples (
+             id TEXT PRIMARY KEY,
+             model_version_id TEXT NOT NULL REFERENCES model_versions(id) ON DELETE CASCADE,
+             crop TEXT NOT NULL DEFAULT '',
+             truth_label TEXT NOT NULL DEFAULT '',
+             image_url TEXT NOT NULL,
+             thumb_url TEXT NOT NULL,
+             source_label TEXT NOT NULL DEFAULT '',
+             license TEXT NOT NULL DEFAULT '',
+             author_or_org TEXT NOT NULL DEFAULT '',
+             predicted_label TEXT NOT NULL DEFAULT '',
+             confidence REAL,
+             candidates_json TEXT NOT NULL DEFAULT '[]',
+             detections_json TEXT NOT NULL DEFAULT '[]',
+             supports_gradcam INTEGER NOT NULL DEFAULT 0,
+             supports_bbox INTEGER NOT NULL DEFAULT 0,
+             note TEXT NOT NULL DEFAULT ''
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_model_examples_mv ON model_inference_examples(model_version_id)"
+    )
+
+    # --- D4: Disease Atlas, Images, References, Calendar Events & Review History ---
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_profiles (
+             disease_id TEXT PRIMARY KEY,
+             crop TEXT NOT NULL,
+             raw_label TEXT NOT NULL,
+             canonical_name TEXT NOT NULL,
+             reference_name TEXT NOT NULL DEFAULT '',
+             is_healthy INTEGER NOT NULL DEFAULT 0,
+             pathogen_type TEXT NOT NULL DEFAULT '待核实',
+             pathogen_status TEXT NOT NULL DEFAULT '待核实',
+             mapping_status TEXT NOT NULL DEFAULT '已保留原标签',
+             mapping_note TEXT NOT NULL DEFAULT '',
+             model_supported INTEGER NOT NULL DEFAULT 1,
+             supported_model_ids_json TEXT NOT NULL DEFAULT '[]',
+             affected_parts TEXT NOT NULL DEFAULT '',
+             symptom_summary TEXT NOT NULL DEFAULT '',
+             symptoms_json TEXT NOT NULL DEFAULT '[]',
+             occurrence_conditions TEXT NOT NULL DEFAULT '',
+             lookalikes TEXT NOT NULL DEFAULT '',
+             capture_tip TEXT NOT NULL DEFAULT '',
+             observation_stage TEXT NOT NULL DEFAULT '',
+             authority_control_ref TEXT NOT NULL DEFAULT '',
+             sample_count INTEGER,
+             henan_time_status TEXT NOT NULL DEFAULT '待补充资料',
+             henan_time_summary TEXT NOT NULL DEFAULT '',
+             submission_json TEXT NOT NULL DEFAULT '{}',
+             data_status TEXT NOT NULL DEFAULT '待补充资料',
+             revision TEXT NOT NULL DEFAULT '2026-12-29.1'
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_disease_profiles_crop ON disease_profiles(crop, is_healthy)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_aliases (
+             id TEXT PRIMARY KEY,
+             disease_id TEXT NOT NULL REFERENCES disease_profiles(disease_id) ON DELETE CASCADE,
+             alias_text TEXT NOT NULL,
+             alias_type TEXT NOT NULL DEFAULT 'confirmed',
+             verification_status TEXT NOT NULL DEFAULT '已确认'
+           )"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_disease_aliases_did ON disease_aliases(disease_id)")
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_images (
+             image_id TEXT PRIMARY KEY,
+             disease_id TEXT NOT NULL REFERENCES disease_profiles(disease_id) ON DELETE CASCADE,
+             body_part TEXT NOT NULL DEFAULT '叶片',
+             caption TEXT NOT NULL DEFAULT '',
+             alt_text TEXT NOT NULL DEFAULT '',
+             image_url TEXT NOT NULL,
+             thumb_url TEXT NOT NULL,
+             width INTEGER,
+             height INTEGER,
+             sha256 TEXT NOT NULL DEFAULT '',
+             author_or_org TEXT NOT NULL DEFAULT '',
+             source_title TEXT NOT NULL DEFAULT '',
+             source_url TEXT NOT NULL DEFAULT '',
+             license TEXT NOT NULL DEFAULT '',
+             license_url TEXT NOT NULL DEFAULT '',
+             license_status TEXT NOT NULL DEFAULT '待核实',
+             pathology_review_status TEXT NOT NULL DEFAULT '待核实',
+             is_published INTEGER NOT NULL DEFAULT 1,
+             verified_at TEXT
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_disease_images_did ON disease_images(disease_id, is_published)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_references (
+             ref_id TEXT PRIMARY KEY,
+             title TEXT NOT NULL,
+             publisher TEXT NOT NULL DEFAULT '',
+             url TEXT NOT NULL DEFAULT '',
+             published_at TEXT,
+             evidence_excerpt TEXT NOT NULL DEFAULT '',
+             supported_fields_json TEXT NOT NULL DEFAULT '[]',
+             checked_at TEXT,
+             review_status TEXT NOT NULL DEFAULT '已核对原文',
+             agronomist_reviewed INTEGER NOT NULL DEFAULT 0,
+             reviewer_note TEXT NOT NULL DEFAULT '',
+             revision TEXT NOT NULL DEFAULT '2026-12-29.1',
+             retracted INTEGER NOT NULL DEFAULT 0
+           )"""
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_calendar_events (
+             event_id TEXT PRIMARY KEY,
+             disease_id TEXT NOT NULL REFERENCES disease_profiles(disease_id) ON DELETE CASCADE,
+             region_scope TEXT NOT NULL,
+             matched_regions_json TEXT NOT NULL DEFAULT '[]',
+             year INTEGER NOT NULL,
+             event_type TEXT NOT NULL,
+             survey_result TEXT,
+             start_date TEXT,
+             end_date TEXT,
+             months_json TEXT NOT NULL DEFAULT '[]',
+             original_time_expr TEXT NOT NULL DEFAULT '',
+             time_granularity TEXT NOT NULL DEFAULT 'period',
+             published_at TEXT,
+             ingested_at TEXT NOT NULL,
+             reference_id TEXT REFERENCES disease_references(ref_id) ON DELETE SET NULL,
+             summary TEXT NOT NULL DEFAULT '',
+             is_demo INTEGER NOT NULL DEFAULT 0,
+             status TEXT NOT NULL DEFAULT 'verified',
+             retracted INTEGER NOT NULL DEFAULT 0
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_disease_events_year_did ON disease_calendar_events(year, disease_id, retracted, is_demo)"
+    )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS disease_review_history (
+             id INTEGER PRIMARY KEY AUTOINCREMENT,
+             target_type TEXT NOT NULL,
+             target_id TEXT NOT NULL,
+             action TEXT NOT NULL,
+             status_before TEXT NOT NULL DEFAULT '',
+             status_after TEXT NOT NULL DEFAULT '',
+             reviewer TEXT NOT NULL DEFAULT '',
+             note TEXT NOT NULL DEFAULT '',
+             revision TEXT NOT NULL DEFAULT '',
+             created_at TEXT NOT NULL
+           )"""
+    )
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_disease_review_target ON disease_review_history(target_type, target_id, created_at DESC)"
+    )
+    # Covering indexes for fast O(N) latest-prediction / latest-review / notification analytics on 10k+ photos
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_predictions_photo_id ON predictions(photo_id, id DESC)"
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_reviews_photo_id ON reviews(photo_id, id DESC)")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_notifications_photo_id ON notifications(photo_id, id DESC)"
+    )
+
+
 MIGRATIONS: list[tuple[int, str, Callable]] = [
     (1, "V001_legacy_core_columns", _m001_legacy_core_columns),
     (2, "V002_v2_closed_loop_columns", _m002_v2_closed_loop_columns),
@@ -323,6 +625,7 @@ MIGRATIONS: list[tuple[int, str, Callable]] = [
     (5, "V005_sqlite_backup_records", _m005_backup_records),
     (6, "V006_agent_sessions_and_actions", _m006_agent_sessions_and_actions),
     (7, "V007_agent_v46_plans_turns_reinspection", _m007_agent_v46_plans_turns_reinspection),
+    (8, "V008_model_profiles_disease_atlas_calendar", _m008_model_profiles_disease_atlas_calendar),
 ]
 
 

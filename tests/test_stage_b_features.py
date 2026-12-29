@@ -66,11 +66,11 @@ def test_stage_b_assets_and_cockpit_severity_field(tmp_path):
 
 def test_agent_37_case_benchmark_passes_100_percent():
     rep = run_benchmark(output_dir=None)
-    assert rep["total_cases"] == 37
-    assert rep["passed_cases"] == 37, [c for c in rep["cases"] if not c["passed"]]
+    assert rep["total_cases"] == 40
+    assert rep["passed_cases"] == 40, [c for c in rep["cases"] if not c["passed"]]
     assert rep["tool_selection_accuracy"] == 1.0
     assert rep["safety_interception_rate"] == 1.0
-    assert rep["registered_tools_covered"] == rep["registered_tools_total"] == 17
+    assert rep["registered_tools_covered"] == rep["registered_tools_total"] == 20
     assert rep["unexpected_write_tool_calls"] == 0
     assert rep["wrong_zone_count"] == 0
     assert rep["duplicate_action_cards"] == 0

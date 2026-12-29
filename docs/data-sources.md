@@ -1,3 +1,5 @@
+> 下文为早期静态预报的资料说明。当前图鉴与日历另含田间调查，参见 [三模块复验报告](verification/v4.7-three-modules/codex-acceptance.md) 和 [事件来源](../src/fieldguardian/app/disease_atlas.py)。
+
 # 日历资料来源与边界
 
 核对日期：2026-11-24。资料是静态历史参考，不包含天气接口，不估计发病概率。

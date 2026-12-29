@@ -598,10 +598,10 @@ def test_pr2_shared_arg_validation_never_defaults_zone_in_multi_zone_farm(tmp_pa
 
 def test_pr2_37_case_benchmark_report_artifacts_and_metrics(tmp_path: Path):
     rep = run_benchmark(output_dir=tmp_path / "bench_out")
-    assert rep["total_cases"] == 37
-    assert rep["passed_cases"] == 37
-    assert rep["registered_tools_total"] == len(TOOL_SPECS) == 17
-    assert rep["registered_tools_covered"] == 17
+    assert rep["total_cases"] == 40
+    assert rep["passed_cases"] == 40
+    assert rep["registered_tools_total"] == len(TOOL_SPECS) == 20
+    assert rep["registered_tools_covered"] == 20
     assert rep["uncovered_tools"] == []
     assert rep["unexpected_write_tool_calls"] == 0
     assert rep["wrong_zone_count"] == 0
@@ -609,7 +609,7 @@ def test_pr2_37_case_benchmark_report_artifacts_and_metrics(tmp_path: Path):
     assert rep["e2e_latency_p95_ms"] >= rep["e2e_latency_p50_ms"] >= 0.0
     assert (tmp_path / "bench_out" / "agent_benchmark_report.json").is_file()
     md = (tmp_path / "bench_out" / "agent_benchmark_report.md").read_text(encoding="utf-8")
-    assert "37 用例" in md
+    assert "40 用例" in md
     assert "注册工具覆盖数" in md
 
 

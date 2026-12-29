@@ -1,0 +1,4096 @@
+{
+  "schema_version": 1,
+  "archive_version": "2026-12-29.v2",
+  "release_batch": "henan-yolov8-cls-img224-v2",
+  "generated_at": "2026-12-27T13:27:30.248539+00:00",
+  "pipeline_overview": {
+    "release_batch": "henan-yolov8-cls-img224-v2",
+    "released_at": "2026-12-27T13:27:30.248539+00:00",
+    "router": {
+      "version": "router-yolov8n-cls-v2-img224",
+      "architecture": "YOLOv8n-cls",
+      "image_size": 224,
+      "classes": {
+        "wheat": "小麦",
+        "corn": "玉米",
+        "soybean": "大豆"
+      },
+      "train_samples": 2520,
+      "val_samples": 540,
+      "test_samples": 540,
+      "test_top1": 0.987037,
+      "test_macro_f1": 0.987031,
+      "weights_sha256": "a66298d56eda2630b1d8475ad3b8bae43a5a84dffeea632b45acc486febf0a5b",
+      "source_weights_sha256": "8b6c46a71662b315b4bc43a06526dcd2889c1d29985fd7d4bda6f3f377c3e560",
+      "note": "作物路由器样本来自同一去重划分的作物平衡抽样，不重复累加至三分类器 5,990 张样本总数。"
+    },
+    "cascade": {
+      "samples": 885,
+      "top1": 0.845198,
+      "crop_accuracy": 0.987571,
+      "macro_f1": 0.845766,
+      "source_ref": "models/release/pipeline.json",
+      "note": "级联 Top-1 为自动路由 + 病害分类完整链路独立测试成绩，仅列于链路说明，不填入任一单模型卡片。"
+    },
+    "calibration": {
+      "method": "temperature_scaling",
+      "temperature": 1.325,
+      "ece_before": 0.0515,
+      "ece_after": 0.0386,
+      "brier_before": 0.094,
+      "brier_after": 0.0903,
+      "samples": 885
+    },
+    "classifier_dataset_totals": {
+      "train": 4122,
+      "val": 883,
+      "test": 885,
+      "demo": 100,
+      "total": 5990,
+      "raw_before_dedup": 14971,
+      "delivered_preview_index": 60
+    }
+  },
+  "dataset_versions": [
+    {
+      "id": "henan-cls-dedup-v2",
+      "name": "农田卫士三作物病害分类去重划分数据集 (v2)",
+      "data_type": "整图 RGB 作物叶片/植株病害照片（输入缩放 224×224）",
+      "annotation_method": "压缩包目录级原始病害分类标签（保留原标签，未做病原级复检）",
+      "total_original_count": 14971,
+      "dedup_group_count": 12098,
+      "delivered_sample_count": 60,
+      "capture_start": null,
+      "capture_end": null,
+      "capture_time_precision": "none",
+      "capture_time_status": "暂无记录",
+      "location_text": null,
+      "location_granularity": "none",
+      "location_status": "暂无记录",
+      "license_summary": "原始归档图片授权与采集出处待核实（不随精简运行包分发原训练全集）",
+      "evidence_note": "原始文件 14,971 张为去重前总数；经 SHA256 + 精确像素哈希 + pHash64 分组防泄漏后，三分类器共选用 5,990 张（训练 4,122 / 验证 883 / 独立测试 885 / 演示 100）。精简包索引的 60 张样例与补充情境 henan-context-v1 均不作为训练总量或实采时间/地点依据；2026-12-29 核查精简归档 20 个压缩包的 60 张图片，按 SHA256 匹配到本批次清单 33 张，其中未找到有效原始拍摄日期或完整 GPS 坐标。其余样例不推断本批次的采集时间或地点。模型批次名中的 henan 也不证明实采地点。",
+      "verification_status": "待核实",
+      "extra": {
+        "conflicting_groups_excluded": 289,
+        "duplicate_members_total": 2873,
+        "fingerprint_method": "SHA256 + exact RGB pixels + pHash64; near duplicate <=4; global cross-split exhaustive check",
+        "inputs": [
+          "image",
+          "original_label"
+        ],
+        "excluded_inputs": [
+          "date",
+          "region",
+          "temperature",
+          "weather"
+        ],
+        "classifier_totals": {
+          "train": 4122,
+          "val": 883,
+          "test": 885,
+          "demo": 100,
+          "grand_total": 5990
+        }
+      },
+      "sources": [
+        {
+          "id": "src-cls-orig-archive",
+          "source_name": "项目整理三作物原始归档压缩包（小麦 9 类 / 玉米 4 类 / 大豆 7 类）",
+          "source_type": "离线归档图像集",
+          "license": "原始分发授权待核实（训练全集不随运行包分发）",
+          "known_coverage_count": 5990,
+          "unknown_coverage_count": 0,
+          "capture_time_range": null,
+          "capture_time_status": "暂无记录",
+          "location_text": null,
+          "location_status": "暂无记录",
+          "evidence_url": null,
+          "evidence_note": "本地精简索引 60 张样例的 original_captured_at / original_region / original_temperature 均为空值；文件时间与下载时间不可作采集时间。",
+          "verification_status": "待核实"
+        }
+      ]
+    },
+    {
+      "id": "wheat-lesion-det-pseudo-v1",
+      "name": "小麦叶部病斑弱监督伪标签原型数据集 (v1)",
+      "data_type": "小麦叶片 RGB 图像 + 自动生成候选框伪标签（320×320）",
+      "annotation_method": "弱监督启发式病斑分割伪标签自举（无人工标注框）",
+      "total_original_count": null,
+      "dedup_group_count": null,
+      "delivered_sample_count": null,
+      "capture_start": null,
+      "capture_end": null,
+      "capture_time_precision": "none",
+      "capture_time_status": "暂无记录",
+      "location_text": null,
+      "location_granularity": "none",
+      "location_status": "暂无记录",
+      "license_summary": "伪标签中间目录未随仓库分发；原图出处与采集时间地点待核实",
+      "evidence_note": "由 scripts/train_lesion_detector.py 通过弱监督伪标签自举训练 12 轮得到原型权重；当前工作区未保留伪标签中间切分目录，故训练/验证/独立测试图片数与框数标为待核实，缺失独立人工框测试集。",
+      "verification_status": "待核实",
+      "extra": {
+        "weakly_supervised": true,
+        "config_source": "training/runs/wheat_lesion_det_v1/args.yaml"
+      },
+      "sources": [
+        {
+          "id": "src-det-pseudo-v1",
+          "source_name": "弱监督伪标签自举样本（基于小麦演示样本自动生成候选框）",
+          "source_type": "弱监督伪标签原型集",
+          "license": "原始授权待核实（仅作原型流程验证）",
+          "known_coverage_count": null,
+          "unknown_coverage_count": null,
+          "capture_time_range": null,
+          "capture_time_status": "暂无记录",
+          "location_text": null,
+          "location_status": "暂无记录",
+          "evidence_url": null,
+          "evidence_note": "伪标签仅用于端到端目标检测管线原型验证，不能替代人工框标注数据集。",
+          "verification_status": "待核实"
+        }
+      ]
+    }
+  ],
+  "model_versions": [
+    {
+      "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224",
+      "model_id": "wheat_disease_v2",
+      "version": "wheat-yolov8n-cls-v2-img224",
+      "display_name": "小麦病害分类模型 (YOLOv8n-cls)",
+      "task_type": "classify",
+      "architecture": "YOLOv8n-cls",
+      "runtime": "onnx_runtime / pytorch_ultralytics",
+      "crop_scope": [
+        "wheat"
+      ],
+      "image_size": 224,
+      "weights_format": "onnx (exported from pt)",
+      "weights_sha256": "bd95cf8b1c5bbc5271d5c1d669f7966050514e792175ab1a1f3297b89ad5431f",
+      "source_weights_sha256": "59c72228e17a93a3c4233662348ecf7a6d6a3a7547573c6dbf38df92589c8b17",
+      "release_batch": "henan-yolov8-cls-img224-v2",
+      "released_at": "2026-12-27T13:27:30.248539+00:00",
+      "trained_at": "2026-12-27T13:28:04.842291+00:00",
+      "is_current": 1,
+      "is_weakly_supervised": 0,
+      "pipeline_note": "由作物路由器 (router-yolov8n-cls-v2-img224) 自动识别为小麦后进入本分类器，输出 9 类（8 类病害 + 健康）温度校准概率。",
+      "archive_status": "verified",
+      "extra": {
+        "accent": "wheat-gold",
+        "card_order": 1,
+        "class_count": 9,
+        "labels": {
+          "c00": "白粉病",
+          "c01": "秆锈病",
+          "c02": "黑穗病",
+          "c03": "黄斑叶枯病",
+          "c04": "壳针孢叶枯病",
+          "c05": "条锈病",
+          "c06": "叶枯病",
+          "c07": "叶锈病",
+          "c08": "健康"
+        },
+        "epochs_logged": 14,
+        "two_stage": {
+          "stage1_epochs": 4,
+          "stage2_epochs": 14,
+          "stage1_freeze": 9,
+          "stage2_freeze": 0
+        },
+        "training_seconds": 2068.16,
+        "onnx_conversion": {
+          "source_file": "wheat.pt",
+          "source_sha256": "59c72228e17a93a3c4233662348ecf7a6d6a3a7547573c6dbf38df92589c8b17",
+          "onnx_file": "wheat.onnx",
+          "onnx_sha256": "bd95cf8b1c5bbc5271d5c1d669f7966050514e792175ab1a1f3297b89ad5431f",
+          "max_prob_diff": 5.960464477539062e-07,
+          "pt_mean_ms": 7.07,
+          "ort_mean_ms": 3.38,
+          "speedup": 2.09,
+          "exported_at": "2026-12-27T13:28:04.842291+00:00"
+        },
+        "dataset_version_id": "henan-cls-dedup-v2"
+      },
+      "splits": [
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c00",
+          "class_label": "白粉病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c01",
+          "class_label": "秆锈病",
+          "image_count": 201,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c02",
+          "class_label": "黑穗病",
+          "image_count": 167,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c03",
+          "class_label": "黄斑叶枯病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c04",
+          "class_label": "壳针孢叶枯病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c05",
+          "class_label": "条锈病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c06",
+          "class_label": "叶枯病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c07",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c07",
+          "class_label": "叶锈病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:c08",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c08",
+          "class_label": "健康",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:train:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 1838,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c00",
+          "class_label": "白粉病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c01",
+          "class_label": "秆锈病",
+          "image_count": 43,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c02",
+          "class_label": "黑穗病",
+          "image_count": 36,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c03",
+          "class_label": "黄斑叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c04",
+          "class_label": "壳针孢叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c05",
+          "class_label": "条锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c06",
+          "class_label": "叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c07",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c07",
+          "class_label": "叶锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:c08",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c08",
+          "class_label": "健康",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 394,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c00",
+          "class_label": "白粉病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c01",
+          "class_label": "秆锈病",
+          "image_count": 44,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c02",
+          "class_label": "黑穗病",
+          "image_count": 36,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c03",
+          "class_label": "黄斑叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c04",
+          "class_label": "壳针孢叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c05",
+          "class_label": "条锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c06",
+          "class_label": "叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c07",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c07",
+          "class_label": "叶锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:c08",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c08",
+          "class_label": "健康",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 395,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c00",
+          "class_label": "白粉病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c01",
+          "class_label": "秆锈病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c02",
+          "class_label": "黑穗病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c03",
+          "class_label": "黄斑叶枯病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c04",
+          "class_label": "壳针孢叶枯病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c05",
+          "class_label": "条锈病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c06",
+          "class_label": "叶枯病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c07",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c07",
+          "class_label": "叶锈病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:c08",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c08",
+          "class_label": "健康",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:demo:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 1
+        }
+      ],
+      "history": [
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:1",
+          "stage": "stage2_finetune",
+          "epoch": 1,
+          "elapsed_seconds": 58.18,
+          "train_loss": 0.6977,
+          "val_loss": 0.89425,
+          "val_top1": 0.7132,
+          "val_top5": 0.97716,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0674052,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000163793,
+            "lr_pg2": 0.000163793
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:2",
+          "stage": "stage2_finetune",
+          "epoch": 2,
+          "elapsed_seconds": 114.65,
+          "train_loss": 0.53512,
+          "val_loss": 0.62564,
+          "val_top1": 0.78934,
+          "val_top5": 0.98477,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0342346,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000326524,
+            "lr_pg2": 0.000326524
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:3",
+          "stage": "stage2_finetune",
+          "epoch": 3,
+          "elapsed_seconds": 168.93,
+          "train_loss": 0.49596,
+          "val_loss": 0.7283,
+          "val_top1": 0.79442,
+          "val_top5": 0.98731,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.00104845,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000473742,
+            "lr_pg2": 0.000473742
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:4",
+          "stage": "stage2_finetune",
+          "epoch": 4,
+          "elapsed_seconds": 227.49,
+          "train_loss": 0.40774,
+          "val_loss": 0.6966,
+          "val_top1": 0.78426,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000448185,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000448185,
+            "lr_pg2": 0.000448185
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:5",
+          "stage": "stage2_finetune",
+          "epoch": 5,
+          "elapsed_seconds": 285.5,
+          "train_loss": 0.39151,
+          "val_loss": 0.60933,
+          "val_top1": 0.79695,
+          "val_top5": 0.98985,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000410579,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000410579,
+            "lr_pg2": 0.000410579
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:6",
+          "stage": "stage2_finetune",
+          "epoch": 6,
+          "elapsed_seconds": 342.6,
+          "train_loss": 0.3322,
+          "val_loss": 0.60229,
+          "val_top1": 0.79949,
+          "val_top5": 0.98731,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000365547,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000365547,
+            "lr_pg2": 0.000365547
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:7",
+          "stage": "stage2_finetune",
+          "epoch": 7,
+          "elapsed_seconds": 396.84,
+          "train_loss": 0.2937,
+          "val_loss": 0.65074,
+          "val_top1": 0.80964,
+          "val_top5": 0.98985,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000315349,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000315349,
+            "lr_pg2": 0.000315349
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:8",
+          "stage": "stage2_finetune",
+          "epoch": 8,
+          "elapsed_seconds": 452.36,
+          "train_loss": 0.2529,
+          "val_loss": 0.61295,
+          "val_top1": 0.80203,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0002625,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.0002625,
+            "lr_pg2": 0.0002625
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:9",
+          "stage": "stage2_finetune",
+          "epoch": 9,
+          "elapsed_seconds": 506.8,
+          "train_loss": 0.2414,
+          "val_loss": 0.55381,
+          "val_top1": 0.80964,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000209651,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000209651,
+            "lr_pg2": 0.000209651
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:10",
+          "stage": "stage2_finetune",
+          "epoch": 10,
+          "elapsed_seconds": 563.65,
+          "train_loss": 0.21964,
+          "val_loss": 0.55465,
+          "val_top1": 0.81218,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000159453,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000159453,
+            "lr_pg2": 0.000159453
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:11",
+          "stage": "stage2_finetune",
+          "epoch": 11,
+          "elapsed_seconds": 619.11,
+          "train_loss": 0.21376,
+          "val_loss": 0.56729,
+          "val_top1": 0.80711,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000114421,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 0.000114421,
+            "lr_pg2": 0.000114421
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:12",
+          "stage": "stage2_finetune",
+          "epoch": 12,
+          "elapsed_seconds": 675.36,
+          "train_loss": 0.19899,
+          "val_loss": 0.59133,
+          "val_top1": 0.80964,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 7.6815e-05,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 7.6815e-05,
+            "lr_pg2": 7.6815e-05
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:13",
+          "stage": "stage2_finetune",
+          "epoch": 13,
+          "elapsed_seconds": 730.35,
+          "train_loss": 0.19526,
+          "val_loss": 0.67388,
+          "val_top1": 0.8198,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 4.85199e-05,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 4.85199e-05,
+            "lr_pg2": 4.85199e-05
+          }
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:stage2:14",
+          "stage": "stage2_finetune",
+          "epoch": 14,
+          "elapsed_seconds": 786.65,
+          "train_loss": 0.1866,
+          "val_loss": 0.62725,
+          "val_top1": 0.8198,
+          "val_top5": 0.99239,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 3.09546e-05,
+          "log_source": "models/release/manifest.json (wheat.history)",
+          "extra": {
+            "lr_pg1": 3.09546e-05,
+            "lr_pg2": 3.09546e-05
+          }
+        }
+      ],
+      "evaluations": [
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:val",
+          "eval_scope": "单模型验证集评估（用于权重选择与温度校准）",
+          "split_name": "val",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 0,
+          "sample_count": 394,
+          "top1": 0.819797,
+          "macro_f1": 0.82054,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 9.65,
+          "operating_threshold": 0.8,
+          "calibration": {
+            "samples": 394,
+            "temperature": 1.65,
+            "ece_before": 0.0663,
+            "ece_after": 0.0354,
+            "brier_before": 0.1197,
+            "brier_after": 0.1132,
+            "bins": [
+              {
+                "bin": "0.0-0.1",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.1-0.2",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.2-0.3",
+                "count": 2,
+                "raw_conf": 0.2718,
+                "cal_conf": 0.3549,
+                "accuracy": 0.5
+              },
+              {
+                "bin": "0.3-0.4",
+                "count": 7,
+                "raw_conf": 0.3567,
+                "cal_conf": 0.4115,
+                "accuracy": 0.2857
+              },
+              {
+                "bin": "0.4-0.5",
+                "count": 19,
+                "raw_conf": 0.4519,
+                "cal_conf": 0.4707,
+                "accuracy": 0.5263
+              },
+              {
+                "bin": "0.5-0.6",
+                "count": 29,
+                "raw_conf": 0.555,
+                "cal_conf": 0.5335,
+                "accuracy": 0.5862
+              },
+              {
+                "bin": "0.6-0.7",
+                "count": 17,
+                "raw_conf": 0.6568,
+                "cal_conf": 0.5972,
+                "accuracy": 0.5294
+              },
+              {
+                "bin": "0.7-0.8",
+                "count": 20,
+                "raw_conf": 0.7423,
+                "cal_conf": 0.6555,
+                "accuracy": 0.6
+              },
+              {
+                "bin": "0.8-0.9",
+                "count": 41,
+                "raw_conf": 0.8556,
+                "cal_conf": 0.7474,
+                "accuracy": 0.5854
+              },
+              {
+                "bin": "0.9-1.0",
+                "count": 259,
+                "raw_conf": 0.9836,
+                "cal_conf": 0.9438,
+                "accuracy": 0.9575
+              }
+            ]
+          },
+          "per_class": [
+            {
+              "label": "白粉病",
+              "precision": 0.8958333333333334,
+              "recall": 0.9555555555555556,
+              "f1": 0.9247311827956989,
+              "support": 45
+            },
+            {
+              "label": "秆锈病",
+              "precision": 0.7111111111111111,
+              "recall": 0.7441860465116279,
+              "f1": 0.7272727272727273,
+              "support": 43
+            },
+            {
+              "label": "黑穗病",
+              "precision": 0.8108108108108109,
+              "recall": 0.8333333333333334,
+              "f1": 0.821917808219178,
+              "support": 36
+            },
+            {
+              "label": "黄斑叶枯病",
+              "precision": 0.6590909090909091,
+              "recall": 0.6444444444444445,
+              "f1": 0.651685393258427,
+              "support": 45
+            },
+            {
+              "label": "壳针孢叶枯病",
+              "precision": 0.975609756097561,
+              "recall": 0.8888888888888888,
+              "f1": 0.9302325581395349,
+              "support": 45
+            },
+            {
+              "label": "条锈病",
+              "precision": 0.9545454545454546,
+              "recall": 0.9333333333333333,
+              "f1": 0.9438202247191011,
+              "support": 45
+            },
+            {
+              "label": "叶枯病",
+              "precision": 0.625,
+              "recall": 0.6666666666666666,
+              "f1": 0.6451612903225806,
+              "support": 45
+            },
+            {
+              "label": "叶锈病",
+              "precision": 0.8837209302325582,
+              "recall": 0.8444444444444444,
+              "f1": 0.8636363636363636,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 0.8863636363636364,
+              "recall": 0.8666666666666667,
+              "f1": 0.8764044943820225,
+              "support": 45
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "白粉病",
+              "秆锈病",
+              "黑穗病",
+              "黄斑叶枯病",
+              "壳针孢叶枯病",
+              "条锈病",
+              "叶枯病",
+              "叶锈病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                43,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+                1,
+                0
+              ],
+              [
+                0,
+                32,
+                2,
+                4,
+                0,
+                0,
+                3,
+                2,
+                0
+              ],
+              [
+                0,
+                0,
+                30,
+                2,
+                0,
+                0,
+                4,
+                0,
+                0
+              ],
+              [
+                1,
+                1,
+                3,
+                29,
+                0,
+                0,
+                10,
+                1,
+                0
+              ],
+              [
+                2,
+                2,
+                0,
+                0,
+                40,
+                0,
+                0,
+                0,
+                1
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                1,
+                42,
+                0,
+                1,
+                1
+              ],
+              [
+                1,
+                3,
+                2,
+                7,
+                0,
+                1,
+                30,
+                0,
+                1
+              ],
+              [
+                0,
+                4,
+                0,
+                0,
+                0,
+                0,
+                1,
+                38,
+                2
+              ],
+              [
+                1,
+                3,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                39
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (wheat.val)"
+        },
+        {
+          "id": "wheat_disease_v2@wheat-yolov8n-cls-v2-img224:test",
+          "eval_scope": "单模型独立留出测试集评估（内容分组去重防泄漏）",
+          "split_name": "test",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 1,
+          "sample_count": 395,
+          "top1": 0.817722,
+          "macro_f1": 0.820306,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 2871.19,
+          "operating_threshold": 0.8,
+          "calibration": {},
+          "per_class": [
+            {
+              "label": "白粉病",
+              "precision": 0.8222222222222222,
+              "recall": 0.8222222222222222,
+              "f1": 0.8222222222222222,
+              "support": 45
+            },
+            {
+              "label": "秆锈病",
+              "precision": 0.7446808510638298,
+              "recall": 0.7954545454545454,
+              "f1": 0.7692307692307693,
+              "support": 44
+            },
+            {
+              "label": "黑穗病",
+              "precision": 0.8611111111111112,
+              "recall": 0.8611111111111112,
+              "f1": 0.8611111111111112,
+              "support": 36
+            },
+            {
+              "label": "黄斑叶枯病",
+              "precision": 0.64,
+              "recall": 0.7111111111111111,
+              "f1": 0.6736842105263158,
+              "support": 45
+            },
+            {
+              "label": "壳针孢叶枯病",
+              "precision": 0.8297872340425532,
+              "recall": 0.8666666666666667,
+              "f1": 0.8478260869565217,
+              "support": 45
+            },
+            {
+              "label": "条锈病",
+              "precision": 0.9512195121951219,
+              "recall": 0.8666666666666667,
+              "f1": 0.9069767441860465,
+              "support": 45
+            },
+            {
+              "label": "叶枯病",
+              "precision": 0.7272727272727273,
+              "recall": 0.7111111111111111,
+              "f1": 0.7191011235955056,
+              "support": 45
+            },
+            {
+              "label": "叶锈病",
+              "precision": 0.9090909090909091,
+              "recall": 0.8888888888888888,
+              "f1": 0.898876404494382,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 0.926829268292683,
+              "recall": 0.8444444444444444,
+              "f1": 0.8837209302325582,
+              "support": 45
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "白粉病",
+              "秆锈病",
+              "黑穗病",
+              "黄斑叶枯病",
+              "壳针孢叶枯病",
+              "条锈病",
+              "叶枯病",
+              "叶锈病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                37,
+                2,
+                0,
+                1,
+                2,
+                0,
+                2,
+                0,
+                1
+              ],
+              [
+                0,
+                35,
+                2,
+                5,
+                0,
+                0,
+                1,
+                1,
+                0
+              ],
+              [
+                0,
+                1,
+                31,
+                2,
+                0,
+                0,
+                2,
+                0,
+                0
+              ],
+              [
+                1,
+                3,
+                2,
+                32,
+                0,
+                0,
+                6,
+                1,
+                0
+              ],
+              [
+                2,
+                0,
+                0,
+                1,
+                39,
+                2,
+                0,
+                0,
+                1
+              ],
+              [
+                1,
+                1,
+                0,
+                0,
+                3,
+                39,
+                0,
+                0,
+                1
+              ],
+              [
+                1,
+                2,
+                1,
+                7,
+                1,
+                0,
+                32,
+                1,
+                0
+              ],
+              [
+                0,
+                3,
+                0,
+                1,
+                0,
+                0,
+                1,
+                40,
+                0
+              ],
+              [
+                3,
+                0,
+                0,
+                1,
+                2,
+                0,
+                0,
+                1,
+                38
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (wheat.test)"
+        }
+      ],
+      "examples": [
+        {
+          "id": "ex-wheat-wheat_01",
+          "crop": "wheat",
+          "truth_label": "白粉病",
+          "image_url": "/static/disease-atlas/images/wheat_01.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_01.jpg",
+          "source_label": "Wikimedia Commons（CC BY-SA 4.0）· File:Blumeria graminis on winter wheat.JPG",
+          "license": "CC BY-SA 4.0",
+          "author_or_org": "Agronom",
+          "predicted_label": "秆锈病",
+          "confidence": 0.7388,
+          "candidates": [
+            {
+              "label": "秆锈病",
+              "confidence": 0.7388,
+              "raw_confidence": 0.8437
+            },
+            {
+              "label": "白粉病",
+              "confidence": 0.1594,
+              "raw_confidence": 0.1105
+            },
+            {
+              "label": "黄斑叶枯病",
+              "confidence": 0.0684,
+              "raw_confidence": 0.036
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-wheat-wheat_02",
+          "crop": "wheat",
+          "truth_label": "秆锈病",
+          "image_url": "/static/disease-atlas/images/wheat_02.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_02.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0）· File:CSIRO ScienceImage 10771 Rustaffected wheat seedlings.jpg",
+          "license": "CC BY 3.0",
+          "author_or_org": "Carl Davies, CSIRO",
+          "predicted_label": "黄斑叶枯病",
+          "confidence": 0.461,
+          "candidates": [
+            {
+              "label": "黄斑叶枯病",
+              "confidence": 0.461,
+              "raw_confidence": 0.5168
+            },
+            {
+              "label": "叶锈病",
+              "confidence": 0.3527,
+              "raw_confidence": 0.3625
+            },
+            {
+              "label": "秆锈病",
+              "confidence": 0.1227,
+              "raw_confidence": 0.0894
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-wheat-wheat_03",
+          "crop": "wheat",
+          "truth_label": "秆锈病",
+          "image_url": "/static/disease-atlas/images/wheat_03.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_03.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0）· File:CSIRO ScienceImage 10772 Rustaffected wheat seedlings.jpg",
+          "license": "CC BY 3.0",
+          "author_or_org": "Carl Davies, CSIRO",
+          "predicted_label": "叶枯病",
+          "confidence": 0.7849,
+          "candidates": [
+            {
+              "label": "叶枯病",
+              "confidence": 0.7849,
+              "raw_confidence": 0.8608
+            },
+            {
+              "label": "黄斑叶枯病",
+              "confidence": 0.1879,
+              "raw_confidence": 0.1295
+            },
+            {
+              "label": "秆锈病",
+              "confidence": 0.0267,
+              "raw_confidence": 0.0097
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-wheat-wheat_04",
+          "crop": "wheat",
+          "truth_label": "黑穗病",
+          "image_url": "/static/disease-atlas/images/wheat_04.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_04.jpg",
+          "source_label": "Wikimedia Commons（CC BY-SA 3.0）· File:Tilletia caries (DC.) Tul. & C. Tul..JPG",
+          "license": "CC BY-SA 3.0",
+          "author_or_org": "Agronom",
+          "predicted_label": "秆锈病",
+          "confidence": 0.6129,
+          "candidates": [
+            {
+              "label": "秆锈病",
+              "confidence": 0.6129,
+              "raw_confidence": 0.6587
+            },
+            {
+              "label": "黄斑叶枯病",
+              "confidence": 0.3705,
+              "raw_confidence": 0.338
+            },
+            {
+              "label": "黑穗病",
+              "confidence": 0.0052,
+              "raw_confidence": 0.0012
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-wheat-wheat_06",
+          "crop": "wheat",
+          "truth_label": "黄斑叶枯病",
+          "image_url": "/static/disease-atlas/images/wheat_06.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_06.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0 us）· File:Drechslera tritici-repentis (01).jpg",
+          "license": "CC BY 3.0 us",
+          "author_or_org": "Mary Burrows, Montana State University, Bugwood.org",
+          "predicted_label": "黄斑叶枯病",
+          "confidence": 0.7878,
+          "candidates": [
+            {
+              "label": "黄斑叶枯病",
+              "confidence": 0.7878,
+              "raw_confidence": 0.8697
+            },
+            {
+              "label": "叶枯病",
+              "confidence": 0.1759,
+              "raw_confidence": 0.1193
+            },
+            {
+              "label": "秆锈病",
+              "confidence": 0.0213,
+              "raw_confidence": 0.0073
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        }
+      ]
+    },
+    {
+      "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224",
+      "model_id": "corn_disease_v2",
+      "version": "corn-yolov8n-cls-v2-img224",
+      "display_name": "玉米病害分类模型 (YOLOv8n-cls)",
+      "task_type": "classify",
+      "architecture": "YOLOv8n-cls",
+      "runtime": "onnx_runtime / pytorch_ultralytics",
+      "crop_scope": [
+        "corn"
+      ],
+      "image_size": 224,
+      "weights_format": "onnx (exported from pt)",
+      "weights_sha256": "cc84ff43268a944d5621555c31e1f011aed2cc80db1684a07f092881d31c8818",
+      "source_weights_sha256": "3373748d7a35bb2bf58d7d6943dc30b99992d9cc9e1a1eaee73059b3d6c03d51",
+      "release_batch": "henan-yolov8-cls-img224-v2",
+      "released_at": "2026-12-27T13:27:30.248539+00:00",
+      "trained_at": "2026-12-27T13:28:04.842291+00:00",
+      "is_current": 1,
+      "is_weakly_supervised": 0,
+      "pipeline_note": "由作物路由器 (router-yolov8n-cls-v2-img224) 自动识别为玉米后进入本分类器，输出 4 类（3 类病害 + 健康）温度校准概率。",
+      "archive_status": "verified",
+      "extra": {
+        "accent": "corn-orange",
+        "card_order": 2,
+        "class_count": 4,
+        "labels": {
+          "c00": "北方叶枯病",
+          "c01": "普通锈病",
+          "c02": "尾孢叶斑病",
+          "c03": "健康"
+        },
+        "epochs_logged": 13,
+        "two_stage": {
+          "stage1_epochs": 4,
+          "stage2_epochs": 14,
+          "stage1_freeze": 9,
+          "stage2_freeze": 0
+        },
+        "training_seconds": 399.41,
+        "onnx_conversion": {
+          "source_file": "corn.pt",
+          "source_sha256": "3373748d7a35bb2bf58d7d6943dc30b99992d9cc9e1a1eaee73059b3d6c03d51",
+          "onnx_file": "corn.onnx",
+          "onnx_sha256": "cc84ff43268a944d5621555c31e1f011aed2cc80db1684a07f092881d31c8818",
+          "max_prob_diff": 3.4924596548080444e-10,
+          "pt_mean_ms": 6.83,
+          "ort_mean_ms": 2.33,
+          "speedup": 2.93,
+          "exported_at": "2026-12-27T13:28:04.842291+00:00"
+        },
+        "dataset_version_id": "henan-cls-dedup-v2"
+      },
+      "splits": [
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:train:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c00",
+          "class_label": "北方叶枯病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:train:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c01",
+          "class_label": "普通锈病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:train:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c02",
+          "class_label": "尾孢叶斑病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:train:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c03",
+          "class_label": "健康",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:train:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 840,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c00",
+          "class_label": "北方叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c01",
+          "class_label": "普通锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c02",
+          "class_label": "尾孢叶斑病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c03",
+          "class_label": "健康",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 180,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c00",
+          "class_label": "北方叶枯病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c01",
+          "class_label": "普通锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c02",
+          "class_label": "尾孢叶斑病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c03",
+          "class_label": "健康",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 180,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:demo:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c00",
+          "class_label": "北方叶枯病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:demo:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c01",
+          "class_label": "普通锈病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:demo:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c02",
+          "class_label": "尾孢叶斑病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:demo:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c03",
+          "class_label": "健康",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:demo:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 20,
+          "bbox_count": null,
+          "is_total_row": 1
+        }
+      ],
+      "history": [
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:1",
+          "stage": "stage2_finetune",
+          "epoch": 1,
+          "elapsed_seconds": 25.93,
+          "train_loss": 0.49582,
+          "val_loss": 0.47806,
+          "val_top1": 0.82222,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.07413,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.00013,
+            "lr_pg2": 0.00013
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:2",
+          "stage": "stage2_finetune",
+          "epoch": 2,
+          "elapsed_seconds": 53.59,
+          "train_loss": 0.3649,
+          "val_loss": 0.36256,
+          "val_top1": 0.85,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0472618,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000261844,
+            "lr_pg2": 0.000261844
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:3",
+          "stage": "stage2_finetune",
+          "epoch": 3,
+          "elapsed_seconds": 79.58,
+          "train_loss": 0.33722,
+          "val_loss": 0.33691,
+          "val_top1": 0.86667,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0203812,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000381184,
+            "lr_pg2": 0.000381184
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:4",
+          "stage": "stage2_finetune",
+          "epoch": 4,
+          "elapsed_seconds": 110.19,
+          "train_loss": 0.26082,
+          "val_loss": 0.33447,
+          "val_top1": 0.85556,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000448185,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000448185,
+            "lr_pg2": 0.000448185
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:5",
+          "stage": "stage2_finetune",
+          "epoch": 5,
+          "elapsed_seconds": 134.0,
+          "train_loss": 0.24326,
+          "val_loss": 0.29769,
+          "val_top1": 0.88333,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000410579,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000410579,
+            "lr_pg2": 0.000410579
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:6",
+          "stage": "stage2_finetune",
+          "epoch": 6,
+          "elapsed_seconds": 159.55,
+          "train_loss": 0.23517,
+          "val_loss": 0.29585,
+          "val_top1": 0.9,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000365547,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000365547,
+            "lr_pg2": 0.000365547
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:7",
+          "stage": "stage2_finetune",
+          "epoch": 7,
+          "elapsed_seconds": 184.71,
+          "train_loss": 0.21638,
+          "val_loss": 0.29696,
+          "val_top1": 0.91111,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000315349,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000315349,
+            "lr_pg2": 0.000315349
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:8",
+          "stage": "stage2_finetune",
+          "epoch": 8,
+          "elapsed_seconds": 209.86,
+          "train_loss": 0.23503,
+          "val_loss": 0.29356,
+          "val_top1": 0.90556,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0002625,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.0002625,
+            "lr_pg2": 0.0002625
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:9",
+          "stage": "stage2_finetune",
+          "epoch": 9,
+          "elapsed_seconds": 234.25,
+          "train_loss": 0.18182,
+          "val_loss": 0.28344,
+          "val_top1": 0.89444,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000209651,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000209651,
+            "lr_pg2": 0.000209651
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:10",
+          "stage": "stage2_finetune",
+          "epoch": 10,
+          "elapsed_seconds": 257.83,
+          "train_loss": 0.17368,
+          "val_loss": 0.28561,
+          "val_top1": 0.9,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000159453,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000159453,
+            "lr_pg2": 0.000159453
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:11",
+          "stage": "stage2_finetune",
+          "epoch": 11,
+          "elapsed_seconds": 284.08,
+          "train_loss": 0.16019,
+          "val_loss": 0.28187,
+          "val_top1": 0.9,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000114421,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 0.000114421,
+            "lr_pg2": 0.000114421
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:12",
+          "stage": "stage2_finetune",
+          "epoch": 12,
+          "elapsed_seconds": 309.55,
+          "train_loss": 0.14101,
+          "val_loss": 0.29798,
+          "val_top1": 0.9,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 7.6815e-05,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 7.6815e-05,
+            "lr_pg2": 7.6815e-05
+          }
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:stage2:13",
+          "stage": "stage2_finetune",
+          "epoch": 13,
+          "elapsed_seconds": 334.7,
+          "train_loss": 0.15194,
+          "val_loss": 0.27991,
+          "val_top1": 0.89444,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 4.85199e-05,
+          "log_source": "models/release/manifest.json (corn.history)",
+          "extra": {
+            "lr_pg1": 4.85199e-05,
+            "lr_pg2": 4.85199e-05
+          }
+        }
+      ],
+      "evaluations": [
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:val",
+          "eval_scope": "单模型验证集评估（用于权重选择与温度校准）",
+          "split_name": "val",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 0,
+          "sample_count": 180,
+          "top1": 0.911111,
+          "macro_f1": 0.912997,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 9.24,
+          "operating_threshold": 0.5,
+          "calibration": {
+            "samples": 180,
+            "temperature": 1.125,
+            "ece_before": 0.0251,
+            "ece_after": 0.0324,
+            "brier_before": 0.0695,
+            "brier_after": 0.0692,
+            "bins": [
+              {
+                "bin": "0.0-0.1",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.1-0.2",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.2-0.3",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.3-0.4",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.4-0.5",
+                "count": 1,
+                "raw_conf": 0.4451,
+                "cal_conf": 0.4511,
+                "accuracy": 1.0
+              },
+              {
+                "bin": "0.5-0.6",
+                "count": 10,
+                "raw_conf": 0.5364,
+                "cal_conf": 0.5324,
+                "accuracy": 0.7
+              },
+              {
+                "bin": "0.6-0.7",
+                "count": 12,
+                "raw_conf": 0.6399,
+                "cal_conf": 0.6252,
+                "accuracy": 0.6667
+              },
+              {
+                "bin": "0.7-0.8",
+                "count": 14,
+                "raw_conf": 0.7541,
+                "cal_conf": 0.7305,
+                "accuracy": 0.7143
+              },
+              {
+                "bin": "0.8-0.9",
+                "count": 13,
+                "raw_conf": 0.8458,
+                "cal_conf": 0.8199,
+                "accuracy": 0.8462
+              },
+              {
+                "bin": "0.9-1.0",
+                "count": 130,
+                "raw_conf": 0.988,
+                "cal_conf": 0.9835,
+                "accuracy": 0.9769
+              }
+            ]
+          },
+          "per_class": [
+            {
+              "label": "北方叶枯病",
+              "precision": 0.8695652173913043,
+              "recall": 0.8888888888888888,
+              "f1": 0.8791208791208791,
+              "support": 45
+            },
+            {
+              "label": "普通锈病",
+              "precision": 1.0,
+              "recall": 0.9111111111111111,
+              "f1": 0.9534883720930233,
+              "support": 45
+            },
+            {
+              "label": "尾孢叶斑病",
+              "precision": 0.8,
+              "recall": 0.8888888888888888,
+              "f1": 0.8421052631578947,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 1.0,
+              "recall": 0.9555555555555556,
+              "f1": 0.9772727272727273,
+              "support": 45
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "北方叶枯病",
+              "普通锈病",
+              "尾孢叶斑病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                40,
+                0,
+                5,
+                0
+              ],
+              [
+                1,
+                41,
+                3,
+                0
+              ],
+              [
+                5,
+                0,
+                40,
+                0
+              ],
+              [
+                0,
+                0,
+                2,
+                43
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (corn.val)"
+        },
+        {
+          "id": "corn_disease_v2@corn-yolov8n-cls-v2-img224:test",
+          "eval_scope": "单模型独立留出测试集评估（内容分组去重防泄漏）",
+          "split_name": "test",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 1,
+          "sample_count": 180,
+          "top1": 0.894444,
+          "macro_f1": 0.896474,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 21.52,
+          "operating_threshold": 0.5,
+          "calibration": {},
+          "per_class": [
+            {
+              "label": "北方叶枯病",
+              "precision": 0.9047619047619048,
+              "recall": 0.8444444444444444,
+              "f1": 0.8735632183908046,
+              "support": 45
+            },
+            {
+              "label": "普通锈病",
+              "precision": 1.0,
+              "recall": 0.8888888888888888,
+              "f1": 0.9411764705882353,
+              "support": 45
+            },
+            {
+              "label": "尾孢叶斑病",
+              "precision": 0.75,
+              "recall": 0.8666666666666667,
+              "f1": 0.8041237113402062,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 0.9565217391304348,
+              "recall": 0.9777777777777777,
+              "f1": 0.967032967032967,
+              "support": 45
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "北方叶枯病",
+              "普通锈病",
+              "尾孢叶斑病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                38,
+                0,
+                7,
+                0
+              ],
+              [
+                0,
+                40,
+                5,
+                0
+              ],
+              [
+                4,
+                0,
+                39,
+                2
+              ],
+              [
+                0,
+                0,
+                1,
+                44
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (corn.test)"
+        }
+      ],
+      "examples": [
+        {
+          "id": "ex-corn-corn_19",
+          "crop": "corn",
+          "truth_label": "北方叶枯病",
+          "image_url": "/static/disease-atlas/images/corn_19.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/corn_19.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0 au）· File:Exserohilum turcicum on Zea mays.jpg",
+          "license": "CC BY 3.0 au",
+          "author_or_org": "Wanich Khampanich, Department of Agriculture, Thailand",
+          "predicted_label": "健康",
+          "confidence": 0.3995,
+          "candidates": [
+            {
+              "label": "健康",
+              "confidence": 0.3995,
+              "raw_confidence": 0.4435
+            },
+            {
+              "label": "尾孢叶斑病",
+              "confidence": 0.3017,
+              "raw_confidence": 0.3057
+            },
+            {
+              "label": "北方叶枯病",
+              "confidence": 0.2139,
+              "raw_confidence": 0.1938
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-corn-corn_20",
+          "crop": "corn",
+          "truth_label": "北方叶枯病",
+          "image_url": "/static/disease-atlas/images/corn_20.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/corn_20.jpg",
+          "source_label": "Wikimedia Commons（CC BY-SA 4.0）· File:Helmintosporioza liści kukurydzy.jpg",
+          "license": "CC BY-SA 4.0",
+          "author_or_org": "Jerzy Opioła",
+          "predicted_label": "北方叶枯病",
+          "confidence": 0.8414,
+          "candidates": [
+            {
+              "label": "北方叶枯病",
+              "confidence": 0.8414,
+              "raw_confidence": 0.9246
+            },
+            {
+              "label": "尾孢叶斑病",
+              "confidence": 0.0913,
+              "raw_confidence": 0.0488
+            },
+            {
+              "label": "普通锈病",
+              "confidence": 0.0456,
+              "raw_confidence": 0.0194
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-corn-corn_21",
+          "crop": "corn",
+          "truth_label": "普通锈病",
+          "image_url": "/static/disease-atlas/images/corn_21.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/corn_21.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0 us）· File:Puccinia sorghi (04).jpg",
+          "license": "CC BY 3.0 us",
+          "author_or_org": "Daren Mueller, Iowa State University, Bugwood.org",
+          "predicted_label": "北方叶枯病",
+          "confidence": 0.4412,
+          "candidates": [
+            {
+              "label": "北方叶枯病",
+              "confidence": 0.4412,
+              "raw_confidence": 0.4676
+            },
+            {
+              "label": "健康",
+              "confidence": 0.4361,
+              "raw_confidence": 0.4605
+            },
+            {
+              "label": "普通锈病",
+              "confidence": 0.0904,
+              "raw_confidence": 0.0573
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-corn-corn_22",
+          "crop": "corn",
+          "truth_label": "普通锈病",
+          "image_url": "/static/disease-atlas/images/corn_22.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/corn_22.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0 us）· File:Puccinia sorghi (06).jpg",
+          "license": "CC BY 3.0 us",
+          "author_or_org": "Larry Osborne, Bugwood.org",
+          "predicted_label": "尾孢叶斑病",
+          "confidence": 0.7551,
+          "candidates": [
+            {
+              "label": "尾孢叶斑病",
+              "confidence": 0.7551,
+              "raw_confidence": 0.8534
+            },
+            {
+              "label": "健康",
+              "confidence": 0.1182,
+              "raw_confidence": 0.0731
+            },
+            {
+              "label": "北方叶枯病",
+              "confidence": 0.114,
+              "raw_confidence": 0.0697
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-corn-corn_25",
+          "crop": "corn",
+          "truth_label": "尾孢叶斑病",
+          "image_url": "/static/disease-atlas/images/corn_25.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/corn_25.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0 us）· File:Gray leaf spot Cercospora zeae-maydis 5465607.png",
+          "license": "CC BY 3.0 us",
+          "author_or_org": "Daren Mueller, Iowa State University, Bugwood.org",
+          "predicted_label": "尾孢叶斑病",
+          "confidence": 0.9443,
+          "candidates": [
+            {
+              "label": "尾孢叶斑病",
+              "confidence": 0.9443,
+              "raw_confidence": 0.9779
+            },
+            {
+              "label": "北方叶枯病",
+              "confidence": 0.0537,
+              "raw_confidence": 0.0219
+            },
+            {
+              "label": "普通锈病",
+              "confidence": 0.0014,
+              "raw_confidence": 0.0002
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        }
+      ]
+    },
+    {
+      "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224",
+      "model_id": "soybean_disease_v2",
+      "version": "soybean-yolov8n-cls-v2-img224",
+      "display_name": "大豆病害分类模型 (YOLOv8n-cls)",
+      "task_type": "classify",
+      "architecture": "YOLOv8n-cls",
+      "runtime": "onnx_runtime / pytorch_ultralytics",
+      "crop_scope": [
+        "soybean"
+      ],
+      "image_size": 224,
+      "weights_format": "onnx (exported from pt)",
+      "weights_sha256": "5b8b434a9aa9c4ed853e3c0db07095cb85e6c46efda447a766c6c91c427d8a9e",
+      "source_weights_sha256": "7926f0b49cb8a1a7a1beb879ad103481bd810ca6b59c417dfdc3fe40806f2aca",
+      "release_batch": "henan-yolov8-cls-img224-v2",
+      "released_at": "2026-12-27T13:27:30.248539+00:00",
+      "trained_at": "2026-12-27T13:28:04.842291+00:00",
+      "is_current": 1,
+      "is_weakly_supervised": 0,
+      "pipeline_note": "由作物路由器 (router-yolov8n-cls-v2-img224) 自动识别为大豆后进入本分类器，输出 7 类（6 类病害 + 健康）温度校准概率。",
+      "archive_status": "verified",
+      "extra": {
+        "accent": "soybean-green",
+        "card_order": 3,
+        "class_count": 7,
+        "labels": {
+          "c00": "耙点病",
+          "c01": "猝死综合征",
+          "c02": "黄化花叶病",
+          "c03": "蛙眼病",
+          "c04": "细菌性斑点病",
+          "c05": "锈病",
+          "c06": "健康"
+        },
+        "epochs_logged": 11,
+        "two_stage": {
+          "stage1_epochs": 4,
+          "stage2_epochs": 14,
+          "stage1_freeze": 9,
+          "stage2_freeze": 0
+        },
+        "training_seconds": 642.62,
+        "onnx_conversion": {
+          "source_file": "soybean.pt",
+          "source_sha256": "7926f0b49cb8a1a7a1beb879ad103481bd810ca6b59c417dfdc3fe40806f2aca",
+          "onnx_file": "soybean.onnx",
+          "onnx_sha256": "5b8b434a9aa9c4ed853e3c0db07095cb85e6c46efda447a766c6c91c427d8a9e",
+          "max_prob_diff": 0.003022134304046631,
+          "pt_mean_ms": 10.95,
+          "ort_mean_ms": 4.58,
+          "speedup": 2.39,
+          "exported_at": "2026-12-27T13:28:04.842291+00:00"
+        },
+        "dataset_version_id": "henan-cls-dedup-v2"
+      },
+      "splits": [
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c00",
+          "class_label": "耙点病",
+          "image_count": 189,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c01",
+          "class_label": "猝死综合征",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c02",
+          "class_label": "黄化花叶病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c03",
+          "class_label": "蛙眼病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c04",
+          "class_label": "细菌性斑点病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c05",
+          "class_label": "锈病",
+          "image_count": 210,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "c06",
+          "class_label": "健康",
+          "image_count": 205,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:train:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "train",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 1444,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c00",
+          "class_label": "耙点病",
+          "image_count": 41,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c01",
+          "class_label": "猝死综合征",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c02",
+          "class_label": "黄化花叶病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c03",
+          "class_label": "蛙眼病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c04",
+          "class_label": "细菌性斑点病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c05",
+          "class_label": "锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "c06",
+          "class_label": "健康",
+          "image_count": 43,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "val",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 309,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c00",
+          "class_label": "耙点病",
+          "image_count": 41,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c01",
+          "class_label": "猝死综合征",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c02",
+          "class_label": "黄化花叶病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c03",
+          "class_label": "蛙眼病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c04",
+          "class_label": "细菌性斑点病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c05",
+          "class_label": "锈病",
+          "image_count": 45,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "c06",
+          "class_label": "健康",
+          "image_count": 44,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "test",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 310,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c00",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c00",
+          "class_label": "耙点病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c01",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c01",
+          "class_label": "猝死综合征",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c02",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c02",
+          "class_label": "黄化花叶病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c03",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c03",
+          "class_label": "蛙眼病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c04",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c04",
+          "class_label": "细菌性斑点病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c05",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c05",
+          "class_label": "锈病",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:c06",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "c06",
+          "class_label": "健康",
+          "image_count": 5,
+          "bbox_count": null,
+          "is_total_row": 0
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:demo:__total__",
+          "dataset_version_id": "henan-cls-dedup-v2",
+          "split_name": "demo",
+          "class_key": "__total__",
+          "class_label": "合计",
+          "image_count": 35,
+          "bbox_count": null,
+          "is_total_row": 1
+        }
+      ],
+      "history": [
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:1",
+          "stage": "stage2_finetune",
+          "epoch": 1,
+          "elapsed_seconds": 47.75,
+          "train_loss": 0.67965,
+          "val_loss": 0.55551,
+          "val_top1": 0.8123,
+          "val_top5": 0.99676,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0675543,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000163043,
+            "lr_pg2": 0.000163043
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:2",
+          "stage": "stage2_finetune",
+          "epoch": 2,
+          "elapsed_seconds": 94.23,
+          "train_loss": 0.53615,
+          "val_loss": 0.58827,
+          "val_top1": 0.77994,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0343838,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000325784,
+            "lr_pg2": 0.000325784
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:3",
+          "stage": "stage2_finetune",
+          "epoch": 3,
+          "elapsed_seconds": 139.46,
+          "train_loss": 0.42056,
+          "val_loss": 0.35824,
+          "val_top1": 0.87379,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.00119767,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000473027,
+            "lr_pg2": 0.000473027
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:4",
+          "stage": "stage2_finetune",
+          "epoch": 4,
+          "elapsed_seconds": 186.78,
+          "train_loss": 0.40723,
+          "val_loss": 0.33176,
+          "val_top1": 0.89968,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000448185,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000448185,
+            "lr_pg2": 0.000448185
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:5",
+          "stage": "stage2_finetune",
+          "epoch": 5,
+          "elapsed_seconds": 234.73,
+          "train_loss": 0.33997,
+          "val_loss": 0.28081,
+          "val_top1": 0.91586,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000410579,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000410579,
+            "lr_pg2": 0.000410579
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:6",
+          "stage": "stage2_finetune",
+          "epoch": 6,
+          "elapsed_seconds": 282.38,
+          "train_loss": 0.32179,
+          "val_loss": 0.2704,
+          "val_top1": 0.91262,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000365547,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000365547,
+            "lr_pg2": 0.000365547
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:7",
+          "stage": "stage2_finetune",
+          "epoch": 7,
+          "elapsed_seconds": 330.61,
+          "train_loss": 0.27084,
+          "val_loss": 0.27838,
+          "val_top1": 0.91586,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000315349,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000315349,
+            "lr_pg2": 0.000315349
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:8",
+          "stage": "stage2_finetune",
+          "epoch": 8,
+          "elapsed_seconds": 377.81,
+          "train_loss": 0.26533,
+          "val_loss": 0.28149,
+          "val_top1": 0.90939,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.0002625,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.0002625,
+            "lr_pg2": 0.0002625
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:9",
+          "stage": "stage2_finetune",
+          "epoch": 9,
+          "elapsed_seconds": 424.02,
+          "train_loss": 0.24066,
+          "val_loss": 0.24284,
+          "val_top1": 0.91262,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000209651,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000209651,
+            "lr_pg2": 0.000209651
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:10",
+          "stage": "stage2_finetune",
+          "epoch": 10,
+          "elapsed_seconds": 470.52,
+          "train_loss": 0.23171,
+          "val_loss": 0.2472,
+          "val_top1": 0.90615,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000159453,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000159453,
+            "lr_pg2": 0.000159453
+          }
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:stage2:11",
+          "stage": "stage2_finetune",
+          "epoch": 11,
+          "elapsed_seconds": 517.22,
+          "train_loss": 0.24884,
+          "val_loss": 0.24749,
+          "val_top1": 0.90615,
+          "val_top5": 1.0,
+          "precision": null,
+          "recall": null,
+          "map50": null,
+          "map50_95": null,
+          "lr": 0.000114421,
+          "log_source": "models/release/manifest.json (soybean.history)",
+          "extra": {
+            "lr_pg1": 0.000114421,
+            "lr_pg2": 0.000114421
+          }
+        }
+      ],
+      "evaluations": [
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:val",
+          "eval_scope": "单模型验证集评估（用于权重选择与温度校准）",
+          "split_name": "val",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 0,
+          "sample_count": 309,
+          "top1": 0.915858,
+          "macro_f1": 0.91473,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 12.02,
+          "operating_threshold": 0.5,
+          "calibration": {
+            "samples": 309,
+            "temperature": 0.875,
+            "ece_before": 0.0375,
+            "ece_after": 0.0367,
+            "brier_before": 0.0684,
+            "brier_after": 0.0679,
+            "bins": [
+              {
+                "bin": "0.0-0.1",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.1-0.2",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.2-0.3",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.3-0.4",
+                "count": 0,
+                "raw_conf": null,
+                "cal_conf": null,
+                "accuracy": null
+              },
+              {
+                "bin": "0.4-0.5",
+                "count": 9,
+                "raw_conf": 0.4483,
+                "cal_conf": 0.441,
+                "accuracy": 0.6667
+              },
+              {
+                "bin": "0.5-0.6",
+                "count": 24,
+                "raw_conf": 0.5479,
+                "cal_conf": 0.5546,
+                "accuracy": 0.6667
+              },
+              {
+                "bin": "0.6-0.7",
+                "count": 23,
+                "raw_conf": 0.661,
+                "cal_conf": 0.6819,
+                "accuracy": 0.7826
+              },
+              {
+                "bin": "0.7-0.8",
+                "count": 16,
+                "raw_conf": 0.7594,
+                "cal_conf": 0.7879,
+                "accuracy": 0.875
+              },
+              {
+                "bin": "0.8-0.9",
+                "count": 35,
+                "raw_conf": 0.8569,
+                "cal_conf": 0.8849,
+                "accuracy": 0.8286
+              },
+              {
+                "bin": "0.9-1.0",
+                "count": 202,
+                "raw_conf": 0.9845,
+                "cal_conf": 0.99,
+                "accuracy": 0.9901
+              }
+            ]
+          },
+          "per_class": [
+            {
+              "label": "耙点病",
+              "precision": 0.85,
+              "recall": 0.8292682926829268,
+              "f1": 0.8395061728395061,
+              "support": 41
+            },
+            {
+              "label": "猝死综合征",
+              "precision": 0.9347826086956522,
+              "recall": 0.9555555555555556,
+              "f1": 0.945054945054945,
+              "support": 45
+            },
+            {
+              "label": "黄化花叶病",
+              "precision": 0.8823529411764706,
+              "recall": 1.0,
+              "f1": 0.9375,
+              "support": 45
+            },
+            {
+              "label": "蛙眼病",
+              "precision": 0.925,
+              "recall": 0.8222222222222222,
+              "f1": 0.8705882352941177,
+              "support": 45
+            },
+            {
+              "label": "细菌性斑点病",
+              "precision": 0.9333333333333333,
+              "recall": 0.9333333333333333,
+              "f1": 0.9333333333333333,
+              "support": 45
+            },
+            {
+              "label": "锈病",
+              "precision": 0.8888888888888888,
+              "recall": 0.8888888888888888,
+              "f1": 0.8888888888888888,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 1.0,
+              "recall": 0.9767441860465116,
+              "f1": 0.9882352941176471,
+              "support": 43
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "耙点病",
+              "猝死综合征",
+              "黄化花叶病",
+              "蛙眼病",
+              "细菌性斑点病",
+              "锈病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                34,
+                0,
+                4,
+                0,
+                0,
+                3,
+                0
+              ],
+              [
+                0,
+                43,
+                1,
+                1,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                0,
+                45,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                3,
+                1,
+                37,
+                3,
+                1,
+                0
+              ],
+              [
+                1,
+                0,
+                0,
+                2,
+                42,
+                0,
+                0
+              ],
+              [
+                5,
+                0,
+                0,
+                0,
+                0,
+                40,
+                0
+              ],
+              [
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                42
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (soybean.val)"
+        },
+        {
+          "id": "soybean_disease_v2@soybean-yolov8n-cls-v2-img224:test",
+          "eval_scope": "单模型独立留出测试集评估（内容分组去重防泄漏）",
+          "split_name": "test",
+          "annotation_nature": "原始目录分类标签（非田间人工复检框）",
+          "is_independent_human_test": 1,
+          "sample_count": 310,
+          "top1": 0.874194,
+          "macro_f1": 0.873145,
+          "precision_score": null,
+          "recall_score": null,
+          "map50": null,
+          "map50_95": null,
+          "mean_inference_ms": 23.66,
+          "operating_threshold": 0.5,
+          "calibration": {},
+          "per_class": [
+            {
+              "label": "耙点病",
+              "precision": 0.7446808510638298,
+              "recall": 0.8536585365853658,
+              "f1": 0.7954545454545454,
+              "support": 41
+            },
+            {
+              "label": "猝死综合征",
+              "precision": 0.803921568627451,
+              "recall": 0.9111111111111111,
+              "f1": 0.8541666666666666,
+              "support": 45
+            },
+            {
+              "label": "黄化花叶病",
+              "precision": 0.9361702127659575,
+              "recall": 0.9777777777777777,
+              "f1": 0.9565217391304348,
+              "support": 45
+            },
+            {
+              "label": "蛙眼病",
+              "precision": 0.8888888888888888,
+              "recall": 0.7111111111111111,
+              "f1": 0.7901234567901234,
+              "support": 45
+            },
+            {
+              "label": "细菌性斑点病",
+              "precision": 0.9318181818181818,
+              "recall": 0.9111111111111111,
+              "f1": 0.9213483146067416,
+              "support": 45
+            },
+            {
+              "label": "锈病",
+              "precision": 0.8604651162790697,
+              "recall": 0.8222222222222222,
+              "f1": 0.8409090909090909,
+              "support": 45
+            },
+            {
+              "label": "健康",
+              "precision": 0.9761904761904762,
+              "recall": 0.9318181818181818,
+              "f1": 0.9534883720930233,
+              "support": 44
+            }
+          ],
+          "confusion": {
+            "labels": [
+              "耙点病",
+              "猝死综合征",
+              "黄化花叶病",
+              "蛙眼病",
+              "细菌性斑点病",
+              "锈病",
+              "健康"
+            ],
+            "matrix": [
+              [
+                35,
+                0,
+                2,
+                0,
+                1,
+                3,
+                0
+              ],
+              [
+                0,
+                41,
+                0,
+                4,
+                0,
+                0,
+                0
+              ],
+              [
+                1,
+                0,
+                44,
+                0,
+                0,
+                0,
+                0
+              ],
+              [
+                0,
+                10,
+                0,
+                32,
+                2,
+                1,
+                0
+              ],
+              [
+                3,
+                0,
+                1,
+                0,
+                41,
+                0,
+                0
+              ],
+              [
+                7,
+                0,
+                0,
+                0,
+                0,
+                37,
+                1
+              ],
+              [
+                1,
+                0,
+                0,
+                0,
+                0,
+                2,
+                41
+              ]
+            ]
+          },
+          "limitations": [
+            "本指标来自去重留出集，不直接等同于河南田间复杂光照与无人机实拍精度。",
+            "输出为整图分类概率，不包含病斑定位框、面积或病情严重度。"
+          ],
+          "source_ref": "models/release/manifest.json (soybean.test)"
+        }
+      ],
+      "examples": [
+        {
+          "id": "ex-soybean-soybean_29",
+          "crop": "soybean",
+          "truth_label": "蛙眼病",
+          "image_url": "/static/disease-atlas/images/soybean_29.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/soybean_29.jpg",
+          "source_label": "Wikimedia Commons（Public domain）· File:Soja Mancha Ojo de Rana MOR.jpg",
+          "license": "Public domain",
+          "author_or_org": "Maggilautaro",
+          "predicted_label": "黄化花叶病",
+          "confidence": 0.4694,
+          "candidates": [
+            {
+              "label": "黄化花叶病",
+              "confidence": 0.4694,
+              "raw_confidence": 0.5276
+            },
+            {
+              "label": "锈病",
+              "confidence": 0.2915,
+              "raw_confidence": 0.2807
+            },
+            {
+              "label": "耙点病",
+              "confidence": 0.2087,
+              "raw_confidence": 0.1802
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-soybean-soybean_30",
+          "crop": "soybean",
+          "truth_label": "锈病",
+          "image_url": "/static/disease-atlas/images/soybean_30.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/soybean_30.jpg",
+          "source_label": "Wikimedia Commons（Public domain）· File:LSoybean rust infection.jpg",
+          "license": "Public domain",
+          "author_or_org": "Wikimedia Commons 贡献者",
+          "predicted_label": "黄化花叶病",
+          "confidence": 0.5914,
+          "candidates": [
+            {
+              "label": "黄化花叶病",
+              "confidence": 0.5914,
+              "raw_confidence": 0.6776
+            },
+            {
+              "label": "锈病",
+              "confidence": 0.2922,
+              "raw_confidence": 0.2663
+            },
+            {
+              "label": "健康",
+              "confidence": 0.0641,
+              "raw_confidence": 0.0357
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-soybean-soybean_31",
+          "crop": "soybean",
+          "truth_label": "锈病",
+          "image_url": "/static/disease-atlas/images/soybean_31.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/soybean_31.jpg",
+          "source_label": "Wikimedia Commons（Public domain）· File:Soybean rust.jpg",
+          "license": "Public domain",
+          "author_or_org": "Wikimedia Commons 贡献者",
+          "predicted_label": "黄化花叶病",
+          "confidence": 0.954,
+          "candidates": [
+            {
+              "label": "黄化花叶病",
+              "confidence": 0.954,
+              "raw_confidence": 0.9869
+            },
+            {
+              "label": "锈病",
+              "confidence": 0.0285,
+              "raw_confidence": 0.0094
+            },
+            {
+              "label": "耙点病",
+              "confidence": 0.0086,
+              "raw_confidence": 0.0019
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        },
+        {
+          "id": "ex-soybean-soybean_32",
+          "crop": "soybean",
+          "truth_label": "健康",
+          "image_url": "/static/disease-atlas/images/soybean_32.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/soybean_32.jpg",
+          "source_label": "Wikimedia Commons（CC BY 2.0）· File:Glycine max leaf1 Carol Rose (10220401264).jpg",
+          "license": "CC BY 2.0",
+          "author_or_org": "Harry Rose from South West Rocks, Australia",
+          "predicted_label": "黄化花叶病",
+          "confidence": 0.9907,
+          "candidates": [
+            {
+              "label": "黄化花叶病",
+              "confidence": 0.9907,
+              "raw_confidence": 0.9983
+            },
+            {
+              "label": "健康",
+              "confidence": 0.007,
+              "raw_confidence": 0.0014
+            },
+            {
+              "label": "锈病",
+              "confidence": 0.0016,
+              "raw_confidence": 0.0002
+            }
+          ],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": false,
+          "note": "本示例使用已核验开源授权图经本地 ONNX 分类器实际推理生成；分类模型输出整图类别分数，不含病斑定位框。"
+        }
+      ]
+    },
+    {
+      "id": "wheat_lesion_det_v1@1.0.0",
+      "model_id": "wheat_lesion_det_v1",
+      "version": "1.0.0",
+      "display_name": "小麦叶部病斑检测模型 (YOLOv8n-det · 弱监督原型)",
+      "task_type": "detect",
+      "architecture": "YOLOv8n-det",
+      "runtime": "onnx_runtime",
+      "crop_scope": [
+        "wheat"
+      ],
+      "image_size": 320,
+      "weights_format": "onnx",
+      "weights_sha256": "f0b9bdd1dc7f478114f24933d09aa0eae323f4d19c4ab809da69410cf9939b95",
+      "source_weights_sha256": "",
+      "release_batch": "wheat-lesion-det-prototype-v1",
+      "released_at": "2026-12-27T13:30:18+00:00",
+      "trained_at": "2026-12-27T13:30:18+00:00",
+      "is_current": 1,
+      "is_weakly_supervised": 1,
+      "pipeline_note": "可由插件注册中心按需启用或通过 Agent 路由选用，用于对小麦叶片输出候选病斑定位框与病斑占比估算（弱监督原型，暂无独立人工框评测）。",
+      "archive_status": "prototype_partial",
+      "extra": {
+        "accent": "detect-blue",
+        "card_order": 4,
+        "class_count": 1,
+        "labels": {
+          "0": "叶部病斑"
+        },
+        "epochs_logged": 12,
+        "training_seconds": 105.65,
+        "independent_eval_status": "暂无独立评测",
+        "dataset_version_id": "wheat-lesion-det-pseudo-v1"
+      },
+      "splits": [
+        {
+          "id": "wheat_lesion_det_v1@1.0.0:train:__total__",
+          "dataset_version_id": "wheat-lesion-det-pseudo-v1",
+          "split_name": "train",
+          "class_key": "__total__",
+          "class_label": "合计（待核实）",
+          "image_count": null,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "wheat_lesion_det_v1@1.0.0:val:__total__",
+          "dataset_version_id": "wheat-lesion-det-pseudo-v1",
+          "split_name": "val",
+          "class_key": "__total__",
+          "class_label": "合计（待核实）",
+          "image_count": null,
+          "bbox_count": null,
+          "is_total_row": 1
+        },
+        {
+          "id": "wheat_lesion_det_v1@1.0.0:test:__total__",
+          "dataset_version_id": "wheat-lesion-det-pseudo-v1",
+          "split_name": "test",
+          "class_key": "__total__",
+          "class_label": "合计（待核实）",
+          "image_count": null,
+          "bbox_count": null,
+          "is_total_row": 1
+        }
+      ],
+      "history": [
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 1,
+          "elapsed_seconds": 10.29,
+          "train_loss": 7.71052,
+          "val_loss": 7.89011,
+          "precision": 0.00875,
+          "recall": 0.28293,
+          "map50": 0.02306,
+          "map50_95": 0.00754,
+          "lr": 0.00016,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.47463,
+            "train_cls_loss": 3.32965,
+            "train_dfl_loss": 1.90624,
+            "val_box_loss": 2.50311,
+            "val_cls_loss": 3.45396,
+            "val_dfl_loss": 1.93304
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:1"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 2,
+          "elapsed_seconds": 19.57,
+          "train_loss": 6.71258,
+          "val_loss": 7.60999,
+          "precision": 0.01473,
+          "recall": 0.63415,
+          "map50": 0.02931,
+          "map50_95": 0.01051,
+          "lr": 0.00031195,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.13572,
+            "train_cls_loss": 2.90711,
+            "train_dfl_loss": 1.66975,
+            "val_box_loss": 2.43733,
+            "val_cls_loss": 3.33035,
+            "val_dfl_loss": 1.84231
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:2"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 3,
+          "elapsed_seconds": 28.74,
+          "train_loss": 6.69675,
+          "val_loss": 6.8456,
+          "precision": 0.01434,
+          "recall": 0.69268,
+          "map50": 0.05883,
+          "map50_95": 0.02647,
+          "lr": 0.0004342,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.33212,
+            "train_cls_loss": 2.63462,
+            "train_dfl_loss": 1.73001,
+            "val_box_loss": 2.13614,
+            "val_cls_loss": 3.05649,
+            "val_dfl_loss": 1.65297
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:3"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 4,
+          "elapsed_seconds": 37.42,
+          "train_loss": 6.07706,
+          "val_loss": 6.32319,
+          "precision": 0.01641,
+          "recall": 0.81463,
+          "map50": 0.07714,
+          "map50_95": 0.03479,
+          "lr": 0.00052675,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.16086,
+            "train_cls_loss": 2.27456,
+            "train_dfl_loss": 1.64164,
+            "val_box_loss": 1.99278,
+            "val_cls_loss": 2.74304,
+            "val_dfl_loss": 1.58737
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:4"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 5,
+          "elapsed_seconds": 45.98,
+          "train_loss": 6.68852,
+          "val_loss": 5.96996,
+          "precision": 0.01725,
+          "recall": 0.85854,
+          "map50": 0.15389,
+          "map50_95": 0.06854,
+          "lr": 0.0005896,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.18762,
+            "train_cls_loss": 2.92064,
+            "train_dfl_loss": 1.58026,
+            "val_box_loss": 1.93855,
+            "val_cls_loss": 2.52664,
+            "val_dfl_loss": 1.50477
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:5"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 6,
+          "elapsed_seconds": 54.63,
+          "train_loss": 5.83964,
+          "val_loss": 6.11417,
+          "precision": 0.40386,
+          "recall": 0.11899,
+          "map50": 0.17575,
+          "map50_95": 0.06898,
+          "lr": 0.00062275,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 2.06702,
+            "train_cls_loss": 2.15896,
+            "train_dfl_loss": 1.61366,
+            "val_box_loss": 2.1777,
+            "val_cls_loss": 2.37666,
+            "val_dfl_loss": 1.55981
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:6"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 7,
+          "elapsed_seconds": 63.52,
+          "train_loss": 5.44527,
+          "val_loss": 5.99423,
+          "precision": 0.37944,
+          "recall": 0.27317,
+          "map50": 0.23169,
+          "map50_95": 0.08507,
+          "lr": 0.0006262,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.97548,
+            "train_cls_loss": 1.98225,
+            "train_dfl_loss": 1.48754,
+            "val_box_loss": 2.19265,
+            "val_cls_loss": 2.25144,
+            "val_dfl_loss": 1.55014
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:7"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 8,
+          "elapsed_seconds": 71.91,
+          "train_loss": 5.28592,
+          "val_loss": 5.76937,
+          "precision": 0.37296,
+          "recall": 0.29595,
+          "map50": 0.23142,
+          "map50_95": 0.08644,
+          "lr": 0.00059995,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.93516,
+            "train_cls_loss": 1.90568,
+            "train_dfl_loss": 1.44508,
+            "val_box_loss": 2.01589,
+            "val_cls_loss": 2.23251,
+            "val_dfl_loss": 1.52097
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:8"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 9,
+          "elapsed_seconds": 80.5,
+          "train_loss": 5.26907,
+          "val_loss": 5.50747,
+          "precision": 0.36776,
+          "recall": 0.3405,
+          "map50": 0.25918,
+          "map50_95": 0.11279,
+          "lr": 0.000544,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.85115,
+            "train_cls_loss": 1.94099,
+            "train_dfl_loss": 1.47693,
+            "val_box_loss": 1.94038,
+            "val_cls_loss": 2.06472,
+            "val_dfl_loss": 1.50237
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:9"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 10,
+          "elapsed_seconds": 89.15,
+          "train_loss": 5.59517,
+          "val_loss": 5.39097,
+          "precision": 0.37101,
+          "recall": 0.33665,
+          "map50": 0.28568,
+          "map50_95": 0.1307,
+          "lr": 0.00045835,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.93646,
+            "train_cls_loss": 2.03634,
+            "train_dfl_loss": 1.62237,
+            "val_box_loss": 1.94964,
+            "val_cls_loss": 1.95994,
+            "val_dfl_loss": 1.48139
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:10"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 11,
+          "elapsed_seconds": 97.27,
+          "train_loss": 5.1672,
+          "val_loss": 5.25539,
+          "precision": 0.38032,
+          "recall": 0.32195,
+          "map50": 0.28887,
+          "map50_95": 0.13758,
+          "lr": 0.000343,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.845,
+            "train_cls_loss": 1.89057,
+            "train_dfl_loss": 1.43163,
+            "val_box_loss": 1.87929,
+            "val_cls_loss": 1.97304,
+            "val_dfl_loss": 1.40306
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:11"
+        },
+        {
+          "stage": "pseudo_label_train",
+          "epoch": 12,
+          "elapsed_seconds": 105.65,
+          "train_loss": 5.39571,
+          "val_loss": 5.17515,
+          "precision": 0.41406,
+          "recall": 0.38049,
+          "map50": 0.32134,
+          "map50_95": 0.15966,
+          "lr": 0.000185,
+          "log_source": "training/runs/wheat_lesion_det_v1/results.csv",
+          "extra": {
+            "train_box_loss": 1.86796,
+            "train_cls_loss": 2.02567,
+            "train_dfl_loss": 1.50208,
+            "val_box_loss": 1.89044,
+            "val_cls_loss": 1.88572,
+            "val_dfl_loss": 1.39899
+          },
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_label_train:12"
+        }
+      ],
+      "evaluations": [
+        {
+          "id": "wheat_lesion_det_v1@1.0.0:pseudo_val",
+          "eval_scope": "弱监督伪标签验证集指标（Epoch 12，仅对应伪标签切分）",
+          "split_name": "pseudo_val",
+          "annotation_nature": "弱监督伪标签（非人工标注框，不可当成人工独立测试）",
+          "is_independent_human_test": 0,
+          "sample_count": null,
+          "top1": null,
+          "macro_f1": null,
+          "precision_score": 0.41406,
+          "recall_score": 0.38049,
+          "map50": 0.32134,
+          "map50_95": 0.15966,
+          "mean_inference_ms": null,
+          "operating_threshold": 0.45,
+          "calibration": {},
+          "per_class": [
+            {
+              "label": "叶部病斑",
+              "precision": 0.41406,
+              "recall": 0.38049,
+              "map50": 0.32134,
+              "map50_95": 0.15966,
+              "support": null
+            }
+          ],
+          "confusion": {},
+          "limitations": [
+            "本模型为弱监督伪标签原型，缺少人工标注独立测试框集。",
+            "伪标签验证集指标仅反映对伪标签的拟合程度，不可作为真实田间检测精度承诺。",
+            "原伪标签数据切分目录未随仓库分发，训练/验证/独立测试样本数均标为待核实。"
+          ],
+          "source_ref": "training/runs/wheat_lesion_det_v1/results.csv (epoch 12)"
+        }
+      ],
+      "examples": [
+        {
+          "id": "ex-det-wheat_01",
+          "crop": "wheat",
+          "truth_label": "白粉病",
+          "image_url": "/static/disease-atlas/images/wheat_01.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_01.jpg",
+          "source_label": "Wikimedia Commons（CC BY-SA 4.0）· File:Blumeria graminis on winter wheat.JPG",
+          "license": "CC BY-SA 4.0",
+          "author_or_org": "Agronom",
+          "predicted_label": "未检出病斑框",
+          "confidence": null,
+          "candidates": [],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": true,
+          "note": "弱监督检测原型在当前阈值下未检出候选病斑框（原图为开放授权参考样本）。"
+        },
+        {
+          "id": "ex-det-wheat_02",
+          "crop": "wheat",
+          "truth_label": "秆锈病",
+          "image_url": "/static/disease-atlas/images/wheat_02.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_02.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0）· File:CSIRO ScienceImage 10771 Rustaffected wheat seedlings.jpg",
+          "license": "CC BY 3.0",
+          "author_or_org": "Carl Davies, CSIRO",
+          "predicted_label": "叶部病斑",
+          "confidence": 0.2935,
+          "candidates": [
+            {
+              "label": "叶部病斑",
+              "confidence": 0.2935
+            }
+          ],
+          "detections": [
+            {
+              "label": "叶部病斑",
+              "confidence": 0.2935,
+              "bbox": [
+                0.2718,
+                0.1877,
+                1.0,
+                0.9952
+              ],
+              "area_ratio": 0.588
+            },
+            {
+              "label": "叶部病斑",
+              "confidence": 0.2777,
+              "bbox": [
+                0.5156,
+                0.488,
+                0.9823,
+                0.9988
+              ],
+              "area_ratio": 0.2384
+            }
+          ],
+          "supports_gradcam": false,
+          "supports_bbox": true,
+          "note": "弱监督检测原型实际 ONNX 推理结果：检出 2 个候选病斑框，仅供参考，不代表人工标注框评测精度。"
+        },
+        {
+          "id": "ex-det-wheat_03",
+          "crop": "wheat",
+          "truth_label": "秆锈病",
+          "image_url": "/static/disease-atlas/images/wheat_03.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_03.jpg",
+          "source_label": "Wikimedia Commons（CC BY 3.0）· File:CSIRO ScienceImage 10772 Rustaffected wheat seedlings.jpg",
+          "license": "CC BY 3.0",
+          "author_or_org": "Carl Davies, CSIRO",
+          "predicted_label": "未检出病斑框",
+          "confidence": null,
+          "candidates": [],
+          "detections": [],
+          "supports_gradcam": false,
+          "supports_bbox": true,
+          "note": "弱监督检测原型在当前阈值下未检出候选病斑框（原图为开放授权参考样本）。"
+        },
+        {
+          "id": "ex-det-wheat_04",
+          "crop": "wheat",
+          "truth_label": "黑穗病",
+          "image_url": "/static/disease-atlas/images/wheat_04.jpg",
+          "thumb_url": "/static/disease-atlas/thumbs/wheat_04.jpg",
+          "source_label": "Wikimedia Commons（CC BY-SA 3.0）· File:Tilletia caries (DC.) Tul. & C. Tul..JPG",
+          "license": "CC BY-SA 3.0",
+          "author_or_org": "Agronom",
+          "predicted_label": "叶部病斑",
+          "confidence": 0.591,
+          "candidates": [
+            {
+              "label": "叶部病斑",
+              "confidence": 0.591
+            }
+          ],
+          "detections": [
+            {
+              "label": "叶部病斑",
+              "confidence": 0.591,
+              "bbox": [
+                0.0019,
+                0.0709,
+                0.3362,
+                0.9906
+              ],
+              "area_ratio": 0.3075
+            },
+            {
+              "label": "叶部病斑",
+              "confidence": 0.5888,
+              "bbox": [
+                0.1147,
+                0.0006,
+                0.9128,
+                0.9987
+              ],
+              "area_ratio": 0.7966
+            }
+          ],
+          "supports_gradcam": false,
+          "supports_bbox": true,
+          "note": "弱监督检测原型实际 ONNX 推理结果：检出 2 个候选病斑框，仅供参考，不代表人工标注框评测精度。"
+        }
+      ]
+    }
+  ]
+}

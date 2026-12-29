@@ -208,6 +208,9 @@ def create_app(test_config=None):
     from fieldguardian.app.v2 import setup_v2
 
     setup_v2(app)
+    from fieldguardian.app.disease_api import setup_disease_atlas
+
+    setup_disease_atlas(app)
     from fieldguardian.app.agent_api import setup_agent
 
     setup_agent(app)

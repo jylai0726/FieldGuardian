@@ -1,0 +1,249 @@
+{
+  "generated_at": "2026-12-29T17:42:26+08:00",
+  "git_head": "e9f7d05",
+  "ui_responsive_qa": {
+    "console_errors": [],
+    "page_errors": [],
+    "checks": {
+      "M_01_02": {
+        "is_2x2_1366": true,
+        "cards_1366": [
+          {
+            "id": "wheat_disease_v2",
+            "x": 266,
+            "y": 376,
+            "w": 526,
+            "h": 335
+          },
+          {
+            "id": "corn_disease_v2",
+            "x": 808,
+            "y": 376,
+            "w": 526,
+            "h": 335
+          },
+          {
+            "id": "soybean_disease_v2",
+            "x": 266,
+            "y": 727,
+            "w": 526,
+            "h": 339
+          },
+          {
+            "id": "wheat_lesion_det_v1",
+            "x": 808,
+            "y": 727,
+            "w": 526,
+            "h": 339
+          }
+        ],
+        "fifth_plugin_status": 201,
+        "card_count_after_fifth": 5,
+        "drawer_open_after_mgmt_click": false,
+        "tabs_visited": [
+          "overview",
+          "data",
+          "training",
+          "evaluation",
+          "examples"
+        ],
+        "drawer_closed_after_esc": true,
+        "focus_restored_after_esc": true,
+        "g2_compare_modal_ok": true,
+        "overflow_1366": {
+          "scrollWidth": 1366,
+          "clientWidth": 1366,
+          "overflow": false
+        }
+      },
+      "D_01_02": {
+        "atlas_disease_cards": 17,
+        "atlas_healthy_cards": 3,
+        "detail_has_verified_img": true,
+        "zz_2026_mar_text": "—",
+        "zz_2026_apr_has_forecast_and_not_detected": true,
+        "apr_detail_mentions_zhengzhou": true,
+        "ly_empty_cell_unknown_msg": true,
+        "overflow_1366": {
+          "scrollWidth": 1366,
+          "clientWidth": 1366,
+          "overflow": false
+        }
+      },
+      "A_01_03_G3": {
+        "fold_check_1366": {
+          "vh": 768,
+          "trend_top": 445,
+          "trend_bottom": 738,
+          "ranking_top": 445,
+          "ranking_bottom": 738,
+          "both_visible_above_fold": true
+        },
+        "pagination_page1": "匹配照片明细（共 34 张 · 第 1 / 2 页）",
+        "pagination_page2": "匹配照片明细（共 34 张 · 第 2 / 2 页）",
+        "det_bbox_enabled": true,
+        "cls_bbox_disabled_with_reason": true,
+        "return_restored_crop_filter": true,
+        "g3_timeline_modal_ok": true,
+        "overflow_1366": {
+          "scrollWidth": 1366,
+          "clientWidth": 1366,
+          "overflow": false
+        }
+      },
+      "G4_guided_demo": {
+        "step6_opened_agent_drawer": true,
+        "exited_on_esc": true,
+        "mutating_requests_count": 0,
+        "mutating_requests": []
+      },
+      "viewports": {
+        "1920x1080": {
+          "registry_overflow": {
+            "scrollWidth": 1920,
+            "clientWidth": 1920,
+            "overflow": false
+          },
+          "calendar_overflow": {
+            "scrollWidth": 1920,
+            "clientWidth": 1920,
+            "overflow": false
+          },
+          "analytics_overflow": {
+            "scrollWidth": 1920,
+            "clientWidth": 1920,
+            "overflow": false
+          }
+        },
+        "2560x1440": {
+          "registry_overflow": {
+            "scrollWidth": 2560,
+            "clientWidth": 2560,
+            "overflow": false
+          },
+          "calendar_overflow": {
+            "scrollWidth": 2560,
+            "clientWidth": 2560,
+            "overflow": false
+          },
+          "analytics_overflow": {
+            "scrollWidth": 2560,
+            "clientWidth": 2560,
+            "overflow": false
+          }
+        },
+        "390x844": {
+          "registry_overflow": {
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "overflow": false
+          },
+          "mobile_single_col_registry": true,
+          "calendar_overflow": {
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "overflow": false
+          },
+          "mobile_matrix_local_scroll": true,
+          "analytics_overflow": {
+            "scrollWidth": 390,
+            "clientWidth": 390,
+            "overflow": false
+          }
+        }
+      }
+    }
+  },
+  "offline_lightweight_qa": {
+    "training_dir_present": false,
+    "datasets_dir_present": false,
+    "registry_cards_loaded": 4,
+    "atlas_local_images": {
+      "total": 20,
+      "loaded": 20
+    },
+    "analytics_echarts_canvases": 5,
+    "external_requests_blocked": [],
+    "failed_local_requests": [],
+    "console_errors": []
+  },
+  "performance_and_race_qa": {
+    "environment": {
+      "os": "Windows 11 (10.0.26300)",
+      "cpu": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+      "python": "3.12.15",
+      "viewport": "1366x768",
+      "browser": "Microsoft Edge (Chromium Headless via Playwright)"
+    },
+    "registry_4_cards_target_1000ms": {
+      "cold_ms": 198.3,
+      "hot_runs_ms": [
+        112.5,
+        112.1,
+        109.8,
+        111.8,
+        110.1
+      ],
+      "hot_median_ms": 111.8,
+      "hot_max_ms": 112.5
+    },
+    "atlas_first_screen_target_1500ms": {
+      "cold_ms": 106.3,
+      "hot_runs_ms": [
+        111.6,
+        111.7,
+        110.4,
+        112.6,
+        111.5
+      ],
+      "hot_median_ms": 111.6,
+      "hot_max_ms": 112.6
+    },
+    "analytics_filter_1k_target_500ms": {
+      "cold_ms": 113.4,
+      "hot_runs_ms": [
+        76.4,
+        67.7,
+        69.5,
+        67.0,
+        72.0
+      ],
+      "hot_median_ms": 69.5,
+      "hot_max_ms": 76.4
+    },
+    "analytics_load_10k_target_2000ms": {
+      "cold_ms": 432.3,
+      "hot_runs_ms": [
+        349.5,
+        334.2,
+        334.4,
+        331.0,
+        333.4
+      ],
+      "hot_median_ms": 334.2,
+      "hot_max_ms": 349.5
+    },
+    "rapid_consecutive_filter_race_guard": {
+      "passed": true,
+      "final_state": {
+        "selectVal": "soybean",
+        "snapCropCount": [
+          "soybean"
+        ]
+      }
+    }
+  },
+  "a4_csv_sample": {
+    "ids": {
+      "R1": 1,
+      "R2": 2,
+      "R3": 3,
+      "R4": 4,
+      "R5": 5,
+      "E1": 6
+    },
+    "real_full_rows": 4,
+    "drilldown_R2_rows": 1,
+    "drilldown_R2_id": 2
+  }
+}

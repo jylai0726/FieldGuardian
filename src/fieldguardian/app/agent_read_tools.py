@@ -295,37 +295,65 @@ def tool_diagnose_uploaded_image(
 
 
 def tool_query_disease_knowledge(db, _app, args: dict[str, Any]) -> dict[str, Any]:
-    q = str(args.get("query") or "").strip().lower()
+    from fieldguardian.app.disease_atlas import list_disease_atlas
+
+    q = str(args.get("query") or "").strip()
+    atlas = list_disease_atlas(db, query=q, include_healthy=True)
     matched_profiles = []
-    for crop_id, label_map in PROFILES.items():
-        crop_name = CROPS.get(crop_id, {}).get("name", crop_id)
-        for zh_name, prof in label_map.items():
-            sym_text = (
-                "；".join(prof.get("symptoms") or [])
-                if isinstance(prof.get("symptoms"), list)
-                else str(prof.get("symptoms") or "")
-            )
-            haystack = f"{crop_name} {crop_id} {zh_name} {prof.get('reference_name', '')} {sym_text}".lower()
-            if not q or q in haystack or any(tok in haystack for tok in q.split() if len(tok) >= 2):
-                matched_profiles.append(
-                    {
-                        "crop": crop_name,
-                        "label": zh_name,
-                        "reference_name": prof.get("reference_name"),
-                        "parts": prof.get("parts"),
-                        "symptoms": sym_text,
-                        "lookalikes": prof.get("lookalikes"),
-                        "capture_tip": prof.get("capture_tip"),
-                    }
-                )
+    for item in [*atlas["diseases"], *atlas["healthy_controls"]]:
+        matched_profiles.append(
+            {
+                "disease_id": item["disease_id"],
+                "crop": item["crop_name"],
+                "label": item["raw_label"],
+                "canonical_name": item["canonical_name"],
+                "reference_name": item["reference_name"],
+                "pathogen_type": item["pathogen_type"],
+                "mapping_status": item["mapping_status"],
+                "parts": item["affected_parts"],
+                "symptoms": "；".join(item["symptoms"]),
+                "lookalikes": item["lookalikes"],
+                "capture_tip": item["capture_tip"],
+                "verified_image_count": item["verified_image_count"],
+                "henan_time_status": item["henan_time_status"],
+                "page_link": "#calendar",
+            }
+        )
+
+    if not matched_profiles:
+        q_low = q.lower()
+        for crop_id, label_map in PROFILES.items():
+            crop_name = CROPS.get(crop_id, {}).get("name", crop_id)
+            for zh_name, prof in label_map.items():
+                sym_text = "；".join(prof.get("symptoms") or [])
+                haystack = f"{crop_name} {crop_id} {zh_name} {prof.get('reference_name', '')} {sym_text}".lower()
+                if (
+                    not q_low
+                    or q_low in haystack
+                    or any(tok in haystack for tok in q_low.split() if len(tok) >= 2)
+                ):
+                    matched_profiles.append(
+                        {
+                            "disease_id": f"{crop_id}:{zh_name}",
+                            "crop": crop_name,
+                            "label": zh_name,
+                            "reference_name": prof.get("reference_name"),
+                            "parts": prof.get("parts"),
+                            "symptoms": sym_text,
+                            "lookalikes": prof.get("lookalikes"),
+                            "capture_tip": prof.get("capture_tip"),
+                            "page_link": "#calendar",
+                        }
+                    )
 
     pests = db.execute("SELECT * FROM pesticide_catalog WHERE enabled=1").fetchall()
+    q_low = q.lower()
     matched_pests = []
     for p in pests:
         targets = safe_json(p["target_labels"], [])
         crops = safe_json(p["target_crops"], [])
         hay = f"{p['name']} {p['active_ingredient']} {' '.join(targets)} {' '.join(crops)}".lower()
-        if not q or q in hay or any(tok in hay for tok in q.split() if len(tok) >= 2):
+        if not q_low or q_low in hay or any(tok in hay for tok in q_low.split() if len(tok) >= 2):
             matched_pests.append(
                 {
                     "id": p["id"],
@@ -341,7 +369,8 @@ def tool_query_disease_knowledge(db, _app, args: dict[str, Any]) -> dict[str, An
             )
 
     return {
-        "query": args.get("query") or "",
+        "query": q,
+        "page_link": "#calendar",
         "disease_profiles": matched_profiles[:4],
         "pesticides": matched_pests[:5],
     }
@@ -531,6 +560,193 @@ def tool_get_reinspection_assistant(db, app, args: dict[str, Any]) -> dict[str, 
     )
 
 
+def tool_query_model_archive(db, _app, args: dict[str, Any]) -> dict[str, Any]:
+    """G1 Read-Only: Query grounded model archive counts, metrics & verification boundaries."""
+    from fieldguardian.app.model_archives import (
+        enrich_registered_models,
+        get_model_archive_detail,
+        get_pipeline_overview,
+    )
+    from fieldguardian.app.v2 import _decode
+
+    hint = str(args.get("model_id") or "").strip().lower()
+    req_ver = str(args.get("version") or "").strip() or None
+    rows = db.execute(
+        "SELECT * FROM registered_models ORDER BY is_builtin DESC, model_id"
+    ).fetchall()
+    models = enrich_registered_models(db, [_decode(r) for r in rows])
+
+    def _matches(m: dict[str, Any]) -> bool:
+        if not hint:
+            return True
+        if hint in m["model_id"].lower() or hint in m["name"].lower():
+            return True
+        if ("检测" in hint or "det" in hint or "病斑" in hint) and m["task_type"] == "detect":
+            return True
+        if (
+            "小麦" in hint
+            and "wheat" in (m.get("applicable_crops") or [])
+            and m["task_type"] == "classify"
+        ):
+            return True
+        if "玉米" in hint and "corn" in (m.get("applicable_crops") or []):
+            return True
+        return "大豆" in hint and "soybean" in (m.get("applicable_crops") or [])
+
+    selected = [m for m in models if _matches(m)] or models
+    out_models = []
+    for m in selected:
+        detail = get_model_archive_detail(db, m["model_id"], version=req_ver)
+        if not detail:
+            continue
+        ov = detail["overview"]
+        td = detail.get("training_data") or {}
+        st = td.get("split_totals") or {}
+        ds = td.get("dataset") or {}
+        test_ev = next(
+            (x for x in detail.get("evaluations") or [] if x["split_name"] == "test"), None
+        )
+        pseudo_ev = next(
+            (x for x in detail.get("evaluations") or [] if x["split_name"] == "pseudo_val"), None
+        )
+        out_models.append(
+            {
+                "model_id": m["model_id"],
+                "display_name": ov["display_name"],
+                "version": ov["version"],
+                "release_batch": ov.get("release_batch"),
+                "task_type": ov["task_type"],
+                "image_size": ov.get("image_size"),
+                "class_count": ov.get("class_count"),
+                "is_weakly_supervised": bool(ov.get("is_weakly_supervised")),
+                "train_images": st.get("train", {}).get("image_count"),
+                "val_images": st.get("val", {}).get("image_count"),
+                "test_images": st.get("test", {}).get("image_count"),
+                "demo_images": st.get("demo", {}).get("image_count"),
+                "test_top1": test_ev["top1"] if test_ev else None,
+                "test_macro_f1": test_ev["macro_f1"] if test_ev else None,
+                "pseudo_val_map50": pseudo_ev["map50"] if pseudo_ev else None,
+                "independent_eval_status": ov.get("independent_eval_status")
+                or ("已独立留出测试" if test_ev else "暂无独立评测"),
+                "capture_time_status": ds.get("capture_time_status", "暂无记录"),
+                "location_status": ds.get("location_status", "暂无记录"),
+                "dataset_version": ds.get("id"),
+                "source_ref": test_ev["source_ref"]
+                if test_ev
+                else (
+                    pseudo_ev["source_ref"]
+                    if pseudo_ev
+                    else "models/release/model-archives-v2.json"
+                ),
+                "page_link": "#registry",
+            }
+        )
+    return {
+        "models": out_models,
+        "pipeline_overview": get_pipeline_overview(db),
+        "page_link": "#registry",
+        "evidence_note": "所有数据均直接读取自本地版本化模型档案表；缺失采集时间、地点或独立人工框评测时显式返回「暂无记录 / 待核实 / 暂无独立评测」。",
+    }
+
+
+def tool_query_disease_calendar(db, _app, args: dict[str, Any]) -> dict[str, Any]:
+    """G1 Read-Only: Query verified historical disease calendar events with explicit unknown handling."""
+    from fieldguardian.app.disease_atlas import get_calendar_matrix
+
+    year = int(args.get("year") or 2026)
+    region = str(args.get("region") or "all").strip() or "all"
+    crop = str(args.get("crop") or "").strip()
+    month = args.get("month")
+    month_int = int(month) if month is not None and str(month).isdigit() else None
+    disease_kw = str(args.get("disease") or "").strip().lower()
+
+    matrix = get_calendar_matrix(db, year=year, region=region, crop=crop, include_demo=False)
+    matched: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in matrix["rows"]:
+        if (
+            disease_kw
+            and disease_kw not in row["raw_label"].lower()
+            and disease_kw not in row["canonical_name"].lower()
+        ):
+            continue
+        months_to_check = [month_int] if month_int else list(range(1, 13))
+        for mo in months_to_check:
+            cell = row["cells"].get(str(mo)) or {}
+            for ev in cell.get("events") or []:
+                if ev["event_id"] in seen:
+                    continue
+                seen.add(ev["event_id"])
+                matched.append(
+                    {
+                        "event_id": ev["event_id"],
+                        "disease_id": ev["disease_id"],
+                        "disease_label": f"{row['crop_name']}/{row['raw_label']}",
+                        "region_scope": ev["region_scope"],
+                        "year": ev["year"],
+                        "months": ev["months"],
+                        "event_type": ev["event_type"],
+                        "survey_result": ev.get("survey_result"),
+                        "original_time_expr": ev["original_time_expr"],
+                        "published_at": ev.get("published_at"),
+                        "summary": ev["summary"],
+                        "source_title": ev.get("ref_title"),
+                        "source_url": ev.get("ref_url"),
+                        "source_publisher": ev.get("ref_publisher"),
+                    }
+                )
+    region_label = "河南·全部已核实资料" if region == "all" else region
+    return {
+        "year": year,
+        "region": region,
+        "region_label": region_label,
+        "month": month_int,
+        "crop": crop or "all",
+        "matched_event_count": len(matched),
+        "events": matched,
+        "unknown_notice": None if matched else matrix["empty_cell_message"],
+        "boundary_note": matrix["boundary_note"],
+        "page_link": "#calendar",
+    }
+
+
+def tool_query_recognition_analytics(_db, app, args: dict[str, Any]) -> dict[str, Any]:
+    """G1 Read-Only: Query scoped latest-prediction recognition statistics inheriting scope & RBAC."""
+    from fieldguardian.app.ml_insights import (
+        _apply_post_filters,
+        _build_aggregations,
+        _query_base_latest_rows,
+        _summarize_rows,
+    )
+
+    scope_val = str(args.get("scope") or "real").strip()
+    if scope_val not in ("real", "demo", "all"):
+        scope_val = "real"
+    query_args = {"scope": scope_val}
+    if args.get("crop") in CROPS:
+        query_args["crop"] = str(args["crop"])
+    if args.get("model_version"):
+        query_args["model_version"] = str(args["model_version"]).strip()
+
+    with app.test_request_context("/api/ml/insights", query_string=query_args):
+        base = _query_base_latest_rows(query_args, apply_model_version=True)
+        rows = _apply_post_filters(base, query_args)
+        summary = _summarize_rows(rows)
+        agg = _build_aggregations(rows)
+
+    scope_label = {"real": "真实业务", "demo": "演示记录", "all": "分栏对照"}.get(
+        scope_val, scope_val
+    )
+    return {
+        "scope": scope_val,
+        "scope_label": scope_label,
+        **summary,
+        "top_predicted_diseases": (agg.get("disease_ranking", {}).get("predicted") or [])[:5],
+        "page_link": "#analytics",
+        "note": "统计严格沿用最新预测优先、有效复核关联当前预测及真实/演示隔离口径；分数不表示严重度。",
+    }
+
+
 READ_HANDLERS = {
     "get_cockpit_overview": tool_get_cockpit_overview,
     "assess_zone_flight_safety": tool_assess_zone_flight_safety,
@@ -543,4 +759,7 @@ READ_HANDLERS = {
     "consult_multi_photos_with_soil": tool_consult_multi_photos_with_soil,
     "plan_multi_zone_flight_schedule": tool_plan_multi_zone_flight_schedule,
     "get_reinspection_assistant": tool_get_reinspection_assistant,
+    "query_model_archive": tool_query_model_archive,
+    "query_disease_calendar": tool_query_disease_calendar,
+    "query_recognition_analytics": tool_query_recognition_analytics,
 }

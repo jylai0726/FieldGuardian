@@ -15,6 +15,7 @@ from fieldguardian.app.agent_engine import QUICK_PROMPTS, iter_agent_turn, run_a
 from fieldguardian.app.agent_extensions import validate_dispatch_on_site_execution
 from fieldguardian.app.agent_reinspection import (
     analyze_reinspection_needs,
+    get_field_reinspection_timeline,
     update_reinspection_todo,
 )
 from fieldguardian.app.agent_tools import (
@@ -197,6 +198,24 @@ def setup_agent(app) -> None:
         )
         db.commit()
         return jsonify(res)
+
+    @bp.get("/api/agent/reinspection/timeline")
+    def agent_reinspection_timeline():
+        zone_id = (request.args.get("zone_id") or "").strip() or None
+        field_id = request.args.get("field_id", type=int)
+        scope = (request.args.get("scope") or "real").strip()
+        if scope not in ("real", "demo", "all"):
+            scope = "real"
+        limit = request.args.get("limit", 40, type=int) or 40
+        return jsonify(
+            get_field_reinspection_timeline(
+                get_db(),
+                zone_id=zone_id,
+                field_id=field_id,
+                scope=scope,
+                limit=limit,
+            )
+        )
 
     @bp.post("/api/agent/reinspection/todos/<tid>/<action>")
     def agent_reinspection_todo_action(tid, action):

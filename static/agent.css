@@ -1165,6 +1165,25 @@
   margin-top: 6px;
 }
 
+.agent-md-link {
+  color: #34d399;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+.agent-md-link:hover {
+  color: #6ee7b7;
+}
+
+:root[data-theme="light"] .agent-md-link {
+  color: #15803d;
+}
+
+:root[data-theme="light"] .agent-md-link:hover {
+  color: #166534;
+}
+
 .agent-ev-link {
   font-size: 11px;
   padding: 2px 7px;
