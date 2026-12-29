@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import os
+import subprocess
+import sys
 from pathlib import Path
 
 from click.testing import CliRunner
@@ -84,3 +87,23 @@ def test_cli_version_help_init_runs_reset_trash_and_errors(tmp_path: Path, monke
     assert r_usage.exit_code == 2
 
     paths.clear_cache()
+
+
+def test_cli_check_survives_cp1252_stdout():
+    """回归验证：GitHub Actions windows-latest 默认 cp1252 管道下 fg check 中文输出不报 UnicodeEncodeError。"""
+    env = dict(os.environ)
+    env["PYTHONUTF8"] = "0"
+    env["PYTHONIOENCODING"] = "cp1252"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from fieldguardian.cli.app import cli; cli(['check', '--mode', 'source'])",
+        ],
+        env=env,
+        capture_output=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr.decode("utf-8", errors="replace")
+    stdout_text = proc.stdout.decode("utf-8", errors="replace")
+    assert "体检结论（source）" in stdout_text

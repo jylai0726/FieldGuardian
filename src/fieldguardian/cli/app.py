@@ -9,6 +9,7 @@
 - 其他异常是程序缺陷，原样抛出，保留完整堆栈。
 """
 
+import contextlib
 import importlib
 import sys
 
@@ -33,6 +34,18 @@ LAZY_COMMANDS: dict[str, str] = {
 }
 
 
+def _ensure_utf8_stdio() -> None:
+    """在非 UTF-8 控制台或 CI 管道（如 Windows cp1252）下安全切到 UTF-8，避免中文输出报 UnicodeEncodeError。"""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if not callable(reconfigure):
+            continue
+        encoding = (getattr(stream, "encoding", "") or "").lower().replace("_", "-")
+        if encoding != "utf-8":
+            with contextlib.suppress(Exception):
+                reconfigure(encoding="utf-8", errors="replace")
+
+
 class FgGroup(click.Group):
     """fg 的命令组：按需导入子命令，统一处理错误和退出码。"""
 
@@ -54,6 +67,7 @@ class FgGroup(click.Group):
     def main(self, *args, **kwargs):
         """运行命令，并把各类错误转换成统一的输出和退出码。"""
         kwargs.pop("standalone_mode", None)
+        _ensure_utf8_stdio()
         try:
             result = super().main(*args, standalone_mode=False, **kwargs)
         except FgError as exc:

@@ -9,6 +9,9 @@ on:
 jobs:
   quality-gate:
     runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"
+      PYTHONIOENCODING: "utf-8"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -47,6 +50,10 @@ jobs:
           node --check static/agent.js
           node --check static/stage-b.js
           node --check static/model-insights.js
+          node --check static/model-registry.js
+          node --check static/disease-atlas.js
+          node --check static/guided-demo.js
+          node --check static/liquid-glass-fx.js
 
       - name: Run full Pytest suite (architecture + ODP modules + FieldGuardian business)
         run: uv run pytest
