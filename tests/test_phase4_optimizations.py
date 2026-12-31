@@ -329,3 +329,105 @@ def test_wheat_lesion_det_onnx_plugin(tmp_path):
         assert res["inference_backend"] == "onnx_runtime"
         assert res["severity_method"] == "yolo_detect_onnx"
         assert 0 <= res["severity_level"] <= 4
+
+
+def test_camera_90fps_decoupled_capture_and_stream(tmp_path, monkeypatch):
+    import numpy as np
+
+    from fieldguardian.app.frame_source.core.base import FrameSource
+    from fieldguardian.app.frame_source.core.config import SourceConfig
+    from fieldguardian.app.frame_source.core.types import Frame, FrameInfo, SourceType
+
+    class _Synthetic90FpsSource(FrameSource):
+        def __init__(self):
+            super().__init__(SourceConfig())
+            self._idx = 0
+            self._fps = 90.0
+            self._img = np.zeros((480, 640, 3), dtype=np.uint8)
+            self._img[:, :, 1] = 160
+            self._last = 0.0
+
+        def _open(self) -> None:
+            self._last = time.perf_counter()
+
+        def _read(self) -> Frame | None:
+            # Pace to ~95 FPS (~10.5 ms per frame)
+            target = self._last + 0.0105
+            now = time.perf_counter()
+            if target > now:
+                time.sleep(target - now)
+            self._last = time.perf_counter()
+            idx = self._idx
+            self._idx += 1
+            return Frame(
+                image=self._img,
+                info=FrameInfo(
+                    width=640,
+                    height=480,
+                    source_type=SourceType.CAMERA,
+                    source="synthetic:90fps",
+                    frame_index=idx,
+                    total_frames=None,
+                    timestamp=self._last,
+                    fps=90.0,
+                    filename=None,
+                ),
+            )
+
+        def _close(self) -> None:
+            pass
+
+        def get_source_type(self) -> SourceType:
+            return SourceType.CAMERA
+
+    app = create_app(
+        {
+            "DATABASE": str(tmp_path / "cam90.sqlite3"),
+            "UPLOAD_DIR": str(tmp_path / "uploads"),
+            "DRONE_RETURN_DIR": str(tmp_path / "drone_return"),
+            "MODEL_REGISTRY_DIR": str(tmp_path / "registry"),
+            "MODEL_AUTOLOAD": False,
+            "ANALYSIS_BACKGROUND": False,
+        }
+    )
+    cam = app.extensions["camera_manager"]
+    monkeypatch.setattr(cam, "_build_source", lambda: _Synthetic90FpsSource())
+    c = app.test_client()
+    hdrs = _login(c)
+
+    st_res = c.post(
+        "/api/camera/start",
+        json={
+            "source": "0",
+            "backend": "msmf",
+            "width": 640,
+            "height": 480,
+            "fps": 90,
+            "codec": "MJPG",
+            "infer_enabled": False,
+        },
+        headers=hdrs,
+    )
+    assert st_res.status_code == 200
+    st = st_res.get_json()
+    assert st["target_fps"] == 90
+    assert st["codec"] == "MJPG"
+    assert st["driver_fps"] == 90.0
+
+    try:
+        # Connect an MJPEG viewer briefly and ensure capture stays high-FPS without JPEG blocking
+        gen = cam.mjpeg_frames()
+        first_chunk = next(gen)
+        assert b"Content-Type: image/jpeg" in first_chunk
+        assert b"\xff\xd8" in first_chunk
+        time.sleep(0.55)
+        for _ in range(3):
+            chunk = next(gen)
+            assert b"\xff\xd8" in chunk
+        gen.close()
+
+        cur = c.get("/api/camera/status").get_json()
+        assert cur["capture_fps"] >= 55.0
+        assert cur["preview_fps"] > 0.0
+    finally:
+        c.post("/api/camera/stop", headers=hdrs)

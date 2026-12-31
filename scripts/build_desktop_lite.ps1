@@ -80,10 +80,11 @@ if (-not $SkipVenvInstall -or -not (Test-Path $VenvPy)) {
 }
 
 Write-Host "  Checking version metadata, sklearn compatibility, lean ONNX-only boundary, and seed_data release integrity..." -ForegroundColor Cyan
-$AppVersion = (& $VenvPy -c "import contextlib, hashlib, importlib.util, json, sqlite3, tomllib, sklearn, fieldguardian
+$VerifyPy = @'
+import contextlib, hashlib, importlib.util, json, os, sqlite3, tomllib, sklearn, fieldguardian
 from pathlib import Path
 from fieldguardian.app.auth import DEFAULT_PASSWORD_HASH, DEFAULT_USERNAME
-root = Path(r'$Root')
+root = Path(os.environ['FG_BUILD_ROOT'])
 pyproj_ver = tomllib.loads((root / 'pyproject.toml').read_text(encoding='utf-8'))['project']['version']
 pkg_ver = fieldguardian.__version__
 if pyproj_ver != pkg_ver:
@@ -100,11 +101,11 @@ manifest = json.loads((seed_dir / 'manifest.json').read_text(encoding='utf-8'))
 if manifest.get('include_non_demo'):
     raise SystemExit('Release check blocked: seed_data manifest has include_non_demo=true')
 if manifest.get('upload_files_missing'):
-    raise SystemExit(f'Release check blocked: missing demo uploads {manifest[\"upload_files_missing\"]}')
+    raise SystemExit(f"Release check blocked: missing demo uploads {manifest['upload_files_missing']}")
 seed_db = seed_dir / 'farmguard.sqlite3'
 actual_sha = hashlib.sha256(seed_db.read_bytes()).hexdigest()
 if actual_sha != manifest.get('db_sha256'):
-    raise SystemExit(f'Release check blocked: seed_data db_sha256 mismatch ({actual_sha} != {manifest.get(\"db_sha256\")})')
+    raise SystemExit(f"Release check blocked: seed_data db_sha256 mismatch ({actual_sha} != {manifest.get('db_sha256')})")
 with contextlib.closing(sqlite3.connect(seed_db.as_uri() + '?mode=ro', uri=True)) as db:
     if db.execute('PRAGMA integrity_check').fetchone()[0] != 'ok':
         raise SystemExit('Release check blocked: seed_data integrity_check failed')
@@ -118,11 +119,14 @@ with contextlib.closing(sqlite3.connect(seed_db.as_uri() + '?mode=ro', uri=True)
     users = db.execute('SELECT username, password_hash FROM users').fetchall()
     if users != [(DEFAULT_USERNAME, DEFAULT_PASSWORD_HASH)]:
         raise SystemExit('Release check blocked: seed_data users table does not match independent demo factory account')
-    refs = [r[0] for r in db.execute(\"SELECT DISTINCT storage_key FROM photos WHERE storage_key IS NOT NULL AND storage_key != ''\")]
+    refs = [r[0] for r in db.execute("SELECT DISTINCT storage_key FROM photos WHERE storage_key IS NOT NULL AND storage_key != ''")]
     missing_disk = [k for k in refs if not (seed_dir / 'uploads' / k).is_file()]
     if missing_disk:
         raise SystemExit(f'Release check blocked: {len(missing_disk)} referenced photos missing in seed_data/uploads')
-print(pkg_ver)").Trim()
+print(pkg_ver)
+'@
+$env:FG_BUILD_ROOT = $Root
+$AppVersion = ($VerifyPy | & $VenvPy -).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $AppVersion) {
     throw "Pre-pack environment or seed_data release verification failed."
 }

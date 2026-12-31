@@ -177,17 +177,21 @@ class LiveCameraManager:
         self.new_task = new_task
         self._lock = threading.RLock()
         self._cond = threading.Condition(self._lock)
+        self._stream_cond = threading.Condition(self._lock)
         self._stop_event = threading.Event()
         self._capture_thread: threading.Thread | None = None
+        self._encode_thread: threading.Thread | None = None
         self._infer_thread: threading.Thread | None = None
         self._source = None
         self._smoother = PredictionSmoother(window_size=5)
 
         self.running = False
         self.source_spec = "0"
-        self.backend = "dshow"
-        self.width = 960
-        self.height = 540
+        self.backend = "msmf" if os.name == "nt" else "auto"
+        self.width = 1280
+        self.height = 720
+        self.target_fps = 90
+        self.codec = "MJPG"
         self.zone_id = "zone_1"
         self.model_id = "wheat_disease_v2"
         self.infer_enabled = True
@@ -206,7 +210,10 @@ class LiveCameraManager:
         self._latest_bgr: np.ndarray | None = None
         self._latest_jpeg: bytes | None = None
         self._frame_seq = 0
+        self._jpeg_seq = 0
         self._stream_fps = 0.0
+        self._preview_fps = 0.0
+        self._driver_fps: float | None = None
         self._frame_size = (0, 0)
         self._latest_result: dict | None = None
         self._started_at: str | None = None
@@ -320,9 +327,11 @@ class LiveCameraManager:
     def start(
         self,
         source="0",
-        backend="dshow",
-        width=960,
-        height=540,
+        backend="msmf",
+        width=1280,
+        height=720,
+        fps=90,
+        codec="MJPG",
         zone_id="zone_1",
         model_id="wheat_disease_v2",
         infer_enabled=True,
@@ -333,9 +342,15 @@ class LiveCameraManager:
         self.stop()
         with self._lock:
             self.source_spec = str(source).strip() or "0"
-            self.backend = backend if backend in ("auto", "dshow", "msmf", "v4l2") else "dshow"
-            self.width = max(320, min(1920, int(width)))
-            self.height = max(240, min(1080, int(height)))
+            req_backend = str(backend or ("msmf" if os.name == "nt" else "auto")).strip().lower()
+            self.backend = (
+                req_backend if req_backend in ("auto", "dshow", "msmf", "v4l2") else "msmf"
+            )
+            self.width = max(320, min(3840, int(width)))
+            self.height = max(240, min(2160, int(height)))
+            self.target_fps = max(15, min(240, int(fps or 90)))
+            req_codec = str(codec or "MJPG").strip().upper()
+            self.codec = req_codec if req_codec in ("MJPG", "YUYV", "H264") else "MJPG"
             self.zone_id = zone_id or "zone_1"
             self.model_id = model_id or "wheat_disease_v2"
             self.infer_enabled = bool(infer_enabled)
@@ -354,26 +369,58 @@ class LiveCameraManager:
             self._latest_result = None
             self._smoother.reset()
             self._frame_seq = 0
+            self._jpeg_seq = 0
             self._stream_fps = 0.0
+            self._preview_fps = 0.0
+            self._driver_fps = None
             self._stop_event.clear()
 
             src = self._build_source()
             try:
                 src.open()
             except Exception as exc:
-                self.error = str(exc)
-                raise ValueError(f"无法打开视频源 ({self.source_spec})：{exc}") from exc
+                # Windows high-FPS resilience: if msmf fails to open an older camera, fall back cleanly to dshow
+                if (
+                    os.name == "nt"
+                    and self.source_spec.isascii()
+                    and self.source_spec.isdigit()
+                    and self.backend == "msmf"
+                ):
+                    logger.warning(
+                        "MSMF open failed for camera %s (%s); falling back to dshow",
+                        self.source_spec,
+                        exc,
+                    )
+                    self.backend = "dshow"
+                    src = self._build_source()
+                    try:
+                        src.open()
+                    except Exception as fb_exc:
+                        self.error = str(fb_exc)
+                        raise ValueError(
+                            f"无法打开视频源 ({self.source_spec})：{fb_exc}"
+                        ) from fb_exc
+                else:
+                    self.error = str(exc)
+                    raise ValueError(f"无法打开视频源 ({self.source_spec})：{exc}") from exc
 
+            inner = getattr(src, "inner", src)
+            raw_drv_fps = getattr(inner, "_fps", None)
+            self._driver_fps = round(float(raw_drv_fps), 1) if raw_drv_fps else None
             self._source = src
             self.running = True
             self._started_at = _now_iso()
             self._capture_thread = threading.Thread(
                 target=self._capture_loop, name="fg-cam-capture", daemon=True
             )
+            self._encode_thread = threading.Thread(
+                target=self._encode_loop, name="fg-cam-encode", daemon=True
+            )
             self._infer_thread = threading.Thread(
                 target=self._infer_loop, name="fg-cam-infer", daemon=True
             )
             self._capture_thread.start()
+            self._encode_thread.start()
             self._infer_thread.start()
         return self.status()
 
@@ -395,9 +442,9 @@ class LiveCameraManager:
                 camera_id=int(spec),
                 width=self.width,
                 height=self.height,
-                fps=30,
+                fps=self.target_fps,
                 backend=self.backend,
-                codec="MJPG",
+                codec=self.codec,
             )
             return create_frame_source(cfg, threaded=True)
         return create_frame_source(spec, threaded=True)
@@ -438,7 +485,7 @@ class LiveCameraManager:
             if self._writer is not None:
                 return self.recording_status()
             h, w = self._latest_bgr.shape[:2]
-            fps = max(8.0, min(30.0, float(self._stream_fps or 15.0)))
+            fps = max(8.0, min(120.0, float(self._stream_fps or self.target_fps or 30.0)))
             rec_dir = self._recordings_dir()
             stamp = datetime.now(TZ).strftime("%Y%m%d_%H%M%S")
             out_path = rec_dir / f"rec_{self.zone_id}_{stamp}.mp4"
@@ -510,10 +557,12 @@ class LiveCameraManager:
             self.running = False
             self.reconnecting = False
             self._cond.notify_all()
-        for thr in (self._capture_thread, self._infer_thread):
+            self._stream_cond.notify_all()
+        for thr in (self._capture_thread, self._encode_thread, self._infer_thread):
             if thr is not None and thr.is_alive() and thr is not threading.current_thread():
                 thr.join(timeout=3.0)
         self._capture_thread = None
+        self._encode_thread = None
         self._infer_thread = None
         self.stop_recording()
         with self._lock:
@@ -524,6 +573,8 @@ class LiveCameraManager:
                     logger.warning("Closing camera source failed: %s", exc)
                 self._source = None
             self._stream_fps = 0.0
+            self._preview_fps = 0.0
+            self._driver_fps = None
 
     def _draw_overlay(self, bgr: np.ndarray) -> np.ndarray:
         canvas = bgr.copy()
@@ -608,8 +659,10 @@ class LiveCameraManager:
                 placeholder = self._render_reconnect_placeholder(idx, total)
                 if placeholder is not None:
                     self._latest_jpeg = placeholder
+                    self._jpeg_seq += 1
                     self._frame_seq += 1
                 self._cond.notify_all()
+                self._stream_cond.notify_all()
             if self._stop_event.wait(delay):
                 return False
             try:
@@ -630,8 +683,9 @@ class LiveCameraManager:
         return False
 
     def _capture_loop(self):
+        """High-FPS non-blocking capture loop: grabs raw frames without waiting on JPEG encode."""
         is_demo = self.source_spec == "demo:samples"
-        fps_ticks = []
+        fps_ticks: deque[float] = deque()
         while not self._stop_event.is_set():
             src = self._source
             if src is None:
@@ -650,6 +704,7 @@ class LiveCameraManager:
                         self.running = False
                         self.reconnecting = False
                         self._cond.notify_all()
+                        self._stream_cond.notify_all()
                     break
                 bgr = frame.image
                 if bgr is None or bgr.size == 0:
@@ -658,50 +713,25 @@ class LiveCameraManager:
                     bgr = cv2.resize(bgr, (960, 540), interpolation=cv2.INTER_AREA)
                 now_t = time.perf_counter()
                 fps_ticks.append(now_t)
-                fps_ticks = [t for t in fps_ticks if now_t - t <= 1.5]
+                while len(fps_ticks) > 2 and now_t - fps_ticks[0] > 1.0:
+                    fps_ticks.popleft()
                 cur_fps = (
-                    len(fps_ticks) / max(now_t - fps_ticks[0], 0.05) if len(fps_ticks) > 1 else 1.0
+                    (len(fps_ticks) - 1) / max(now_t - fps_ticks[0], 0.02)
+                    if len(fps_ticks) > 1
+                    else 1.0
                 )
                 if is_demo:
                     cur_fps = min(cur_fps, 15.0)
 
-                need_overlay = (
-                    (self._active_streams > 0)
-                    or (self._writer is not None and self._recording_with_overlay)
-                    or (self._frame_seq == 0)
-                )
-                rendered = self._draw_overlay(bgr) if need_overlay else None
-
-                # Local MP4 recording hook
+                # Local MP4 recording hook (only copies/draws when actively recording)
                 with self._lock:
                     if self._writer is not None:
-                        rec_frame = (
-                            rendered
-                            if (self._recording_with_overlay and rendered is not None)
-                            else bgr
-                        )
+                        rec_frame = self._draw_overlay(bgr) if self._recording_with_overlay else bgr
                         self._writer.write(rec_frame)
                         self._recording_frames += 1
 
-                # Idle CPU saving: only JPEG-encode when a stream client is watching or on first/heartbeat frame
-                need_jpeg = (
-                    (self._active_streams > 0)
-                    or (self._latest_jpeg is None)
-                    or (self._frame_seq % 30 == 0)
-                )
-                enc_bytes = None
-                if need_jpeg:
-                    target_canvas = rendered if rendered is not None else self._draw_overlay(bgr)
-                    ok, enc = cv2.imencode(
-                        ".jpg", target_canvas, [int(cv2.IMWRITE_JPEG_QUALITY), 78]
-                    )
-                    if ok:
-                        enc_bytes = enc.tobytes()
-
                 with self._cond:
                     self._latest_bgr = bgr
-                    if enc_bytes is not None:
-                        self._latest_jpeg = enc_bytes
                     self._frame_seq += 1
                     self._stream_fps = round(cur_fps, 1)
                     self._frame_size = (bgr.shape[1], bgr.shape[0])
@@ -716,7 +746,55 @@ class LiveCameraManager:
                     self.running = False
                     self.reconnecting = False
                     self._cond.notify_all()
+                    self._stream_cond.notify_all()
                 break
+
+    def _encode_loop(self):
+        """Decoupled drop-old MJPEG encoder: encodes only the latest frame when clients watch."""
+        last_encoded_seq = -1
+        enc_ticks: deque[float] = deque()
+        while not self._stop_event.is_set():
+            with self._cond:
+                while (
+                    not self._stop_event.is_set()
+                    and self.running
+                    and (
+                        self._latest_bgr is None
+                        or self._frame_seq == last_encoded_seq
+                        or (self._active_streams <= 0 and self._latest_jpeg is not None)
+                    )
+                ):
+                    self._cond.wait(timeout=0.5)
+                if self._stop_event.is_set() or not self.running:
+                    break
+                if self._latest_bgr is None or self._frame_seq == last_encoded_seq:
+                    continue
+                bgr = self._latest_bgr
+                seq = self._frame_seq
+                high_fps = self.target_fps >= 60 or self._stream_fps >= 50.0
+
+            target_canvas = self._draw_overlay(bgr)
+            jpeg_q = 70 if high_fps else 78
+            ok, enc = cv2.imencode(".jpg", target_canvas, [int(cv2.IMWRITE_JPEG_QUALITY), jpeg_q])
+            if not ok:
+                last_encoded_seq = seq
+                continue
+
+            now_t = time.perf_counter()
+            enc_ticks.append(now_t)
+            while len(enc_ticks) > 2 and now_t - enc_ticks[0] > 1.0:
+                enc_ticks.popleft()
+            p_fps = (
+                (len(enc_ticks) - 1) / max(now_t - enc_ticks[0], 0.02)
+                if len(enc_ticks) > 1
+                else 1.0
+            )
+            last_encoded_seq = seq
+            with self._stream_cond:
+                self._latest_jpeg = enc.tobytes()
+                self._jpeg_seq += 1
+                self._preview_fps = round(p_fps, 1)
+                self._stream_cond.notify_all()
 
     def _infer_loop(self):
         """Zero-disk-IO in-memory inference loop with sliding-window smoothing & high-severity auto-capture."""
@@ -797,15 +875,17 @@ class LiveCameraManager:
                     }
 
     def acquire_stream_slot(self) -> bool:
-        with self._lock:
+        with self._cond:
             if self._active_streams >= self.max_streams:
                 return False
             self._active_streams += 1
+            self._cond.notify_all()
             return True
 
     def release_stream_slot(self) -> None:
-        with self._lock:
+        with self._cond:
             self._active_streams = max(0, self._active_streams - 1)
+            self._cond.notify_all()
 
     def mjpeg_frames(self, already_acquired: bool = False):
         if not already_acquired and not self.acquire_stream_slot():
@@ -813,16 +893,16 @@ class LiveCameraManager:
         last_seq = -1
         try:
             while True:
-                with self._cond:
+                with self._stream_cond:
                     if not self.running:
                         break
-                    if self._frame_seq == last_seq or self._latest_jpeg is None:
-                        self._cond.wait(timeout=1.5)
+                    if self._jpeg_seq == last_seq or self._latest_jpeg is None:
+                        self._stream_cond.wait(timeout=1.5)
                     if not self.running or self._latest_jpeg is None:
                         break
-                    if self._frame_seq == last_seq:
+                    if self._jpeg_seq == last_seq:
                         continue
-                    last_seq = self._frame_seq
+                    last_seq = self._jpeg_seq
                     chunk = self._latest_jpeg
                 yield (
                     b"--frame\r\n"
@@ -908,9 +988,14 @@ class LiveCameraManager:
                 "running": self.running,
                 "source": self.source_spec,
                 "backend": self.backend,
+                "codec": self.codec,
                 "width": self._frame_size[0] or self.width,
                 "height": self._frame_size[1] or self.height,
                 "fps": self._stream_fps,
+                "capture_fps": self._stream_fps,
+                "preview_fps": self._preview_fps,
+                "target_fps": self.target_fps,
+                "driver_fps": self._driver_fps,
                 "frame_seq": self._frame_seq,
                 "zone_id": self.zone_id,
                 "model_id": self.model_id,
@@ -954,9 +1039,11 @@ def setup_camera(app, save_photo, new_task):
         try:
             st = manager.start(
                 source=d.get("source", "0"),
-                backend=d.get("backend", "dshow"),
-                width=d.get("width", 960),
-                height=d.get("height", 540),
+                backend=d.get("backend", "msmf" if os.name == "nt" else "auto"),
+                width=d.get("width", 1280),
+                height=d.get("height", 720),
+                fps=d.get("fps", 90),
+                codec=d.get("codec", "MJPG"),
                 zone_id=d.get("zone_id", "zone_1"),
                 model_id=d.get("model_id", "wheat_disease_v2"),
                 infer_enabled=d.get("infer_enabled", True),

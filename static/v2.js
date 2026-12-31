@@ -1086,7 +1086,9 @@
       if (st.reconnecting) {
         fpsEl.textContent = `RECONNECTING · 第 ${st.reconnect_attempt || 1} 次自动重连中…`;
       } else if (st.running) {
-        fpsEl.textContent = `LIVE · ${st.width}×${st.height} · ${st.fps} FPS${st.recording ? ` · REC (${st.recording_frames || 0}帧)` : ''}`;
+        const capFps = st.capture_fps ?? st.fps ?? 0;
+        const preFps = st.preview_fps ? ` / 预览 ${st.preview_fps} FPS` : '';
+        fpsEl.textContent = `LIVE · ${st.width}×${st.height} · 采集 ${capFps} FPS${preFps}${st.recording ? ` · REC (${st.recording_frames || 0}帧)` : ''}`;
       } else {
         fpsEl.textContent = '未连接视频源';
       }
@@ -1120,7 +1122,7 @@
           <div class="cam-viewport" id="cam-viewport">
             <div class="cam-placeholder">
               <h3>外接摄像头待接入</h3>
-              <p>选择右侧识别到的 USB 外接摄像头（或内置演示源），点击下方「启动实时图传」即可流畅观看 25–30 FPS 画面并同步叠加 AI 病害识别。</p>
+              <p>选择右侧识别到的 USB 外接摄像头（支持 MJPG 60/90 FPS 高速采集）或内置演示源，点击「启动实时图传」即可开启采集与异步 AI 病害识别。</p>
             </div>
             <div id="live-cam-hud" class="cam-hud-badge is-hidden"></div>
             <span id="live-cam-fps" class="cam-hud-fps">未连接视频源</span>
@@ -1155,10 +1157,16 @@
                 <input name="custom_source" placeholder="留空则使用上方下拉选择，如 rtsp://192.168.1.10/live">
               </label>
               <label>Windows 采集后端
-                <select name="backend"><option value="dshow">dshow (兼容推荐)</option><option value="msmf">msmf (高帧率)</option><option value="auto">auto</option></select>
+                <select name="backend"><option value="msmf" selected>msmf (高帧率推荐 · 60/90FPS)</option><option value="dshow">dshow (老设备兼容)</option><option value="auto">auto (自动选择)</option></select>
               </label>
               <label>画面分辨率
-                <select name="resolution"><option value="960x540">960×540 (流畅推荐)</option><option value="1280x720">1280×720 (高清)</option><option value="640x480">640×480 (极速)</option></select>
+                <select name="resolution"><option value="1280x720" selected>1280×720 (720p 高速推荐)</option><option value="640x480">640×480 (480p 极限90帧)</option><option value="1920x1080">1920×1080 (1080p 全高清)</option><option value="960x540">960×540 (紧凑)</option></select>
+              </label>
+              <label>目标采集帧率
+                <select name="fps"><option value="90" selected>90 FPS (高速外接推荐)</option><option value="60">60 FPS (高清流畅)</option><option value="120">120 FPS (超高帧率)</option><option value="30">30 FPS (标准兼容)</option></select>
+              </label>
+              <label>采集视频编码
+                <select name="codec"><option value="MJPG" selected>MJPG (高帧率必须)</option><option value="YUYV">YUYV (无压缩/低帧)</option><option value="H264">H264 (硬件编码)</option></select>
               </label>
               <label class="cam-field-full">关联监测区域（抓拍自动归属）
                 <select name="zone_id" id="cam-zone-select">${zoneOptions(zones[0]?.id || 'zone_1')}</select>
@@ -1263,14 +1271,16 @@
 
     startBtn?.addEventListener('click', async () => {
       const fd = formObject(form);
-      const [w, h] = String(fd.resolution || '960x540').split('x').map(Number);
+      const [w, h] = String(fd.resolution || '1280x720').split('x').map(Number);
+      const fps = Number(fd.fps || 90);
+      const codec = fd.codec || 'MJPG';
       const source = (fd.custom_source || '').trim() || fd.source || '0';
       startBtn.disabled = true;
       try {
         const st = await api('/api/camera/start', {
           method: 'POST',
           body: {
-            source, backend: fd.backend || 'dshow', width: w, height: h,
+            source, backend: fd.backend || 'msmf', width: w, height: h, fps, codec,
             zone_id: fd.zone_id || 'zone_1', model_id: fd.model_id || 'wheat_disease_v2',
             infer_enabled: inferToggle.checked, overlay_enabled: overlayToggle.checked,
             infer_interval: Number(fd.infer_interval || 0.6),

@@ -45,8 +45,8 @@ _BACKENDS = {
 class CameraSource(FrameSource):
     def _open(self) -> None:
         cfg: CameraConfig = self.config  # 类型标注：告诉读者（和 PyCharm）这里是摄像头配置
-        if cfg.backend == "msmf":
-            # Windows MSMF 后端默认开启硬件转换，会让打开摄像头慢十几秒。
+        if os.name == "nt" and cfg.backend in ("msmf", "auto"):
+            # Windows MSMF 后端默认开启硬件转换，会让打开摄像头慢十几秒并拖慢高帧率协商。
             # 注意：这是进程级的环境变量，会影响本进程里之后打开的所有 MSMF 摄像头。
             os.environ.setdefault("OPENCV_VIDEOIO_MSMF_ENABLE_HW_TRANSFORMS", "0")
 
@@ -58,6 +58,9 @@ class CameraSource(FrameSource):
                 f"打不开摄像头 {cfg.camera_id}（backend={cfg.backend}）："
                 f"检查编号是否正确、是否被其他软件（会议、相机 App）占用"
             )
+
+        # 低延迟缓冲：尽量只保留 1 帧驱动缓存，避免高帧率下画面堆积延迟
+        self._cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
 
         # 撞墙 ①③：编码 → 分辨率 → 帧率
         # FOURCC：四个字母表示的编码，*cfg.codec 把 "MJPG" 拆成 "M","J","P","G" 四个参数
@@ -71,19 +74,30 @@ class CameraSource(FrameSource):
         if not ok:
             self._cap.release()
             raise SourceOpenError(
-                f"摄像头 {cfg.camera_id} 打开了但读不到画面（换个 backend 试试，如 dshow）"
+                f"摄像头 {cfg.camera_id} 打开了但读不到画面（换个 backend 试试，如 dshow 或 msmf）"
             )
 
         # 读回“协商后”的值，和请求不一致就提醒
         w = int(self._cap.get(cv2.CAP_PROP_FRAME_WIDTH))  # get：读回驱动实际采用的值
         h = int(self._cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
         reported_fps = self._cap.get(cv2.CAP_PROP_FPS)
+        fourcc_int = int(self._cap.get(cv2.CAP_PROP_FOURCC) or 0)
+        actual_codec = (
+            "".join(chr((fourcc_int >> (8 * i)) & 0xFF) for i in range(4)).strip()
+            if fourcc_int > 0
+            else cfg.codec
+        )
+        self._actual_codec = actual_codec or cfg.codec
         if (w, h) != (cfg.width, cfg.height):
             logger.warning(f"分辨率：请求 {cfg.width}x{cfg.height}，实际 {w}x{h}")
+        if reported_fps and reported_fps > 0 and reported_fps < cfg.fps * 0.8:
+            logger.warning(
+                f"帧率：请求 {cfg.fps} FPS，驱动协商 {reported_fps:.1f} FPS（codec={self._actual_codec}，backend={cfg.backend}）"
+            )
         # 注意：这是“驱动报告的”帧率，不一定是真实帧率；真实帧率请在消费端测（比如 FPSMeter）
         self._fps = float(reported_fps) if reported_fps and reported_fps > 0 else None
         logger.info(
-            f"摄像头 {cfg.camera_id} 就绪：{w}x{h}，驱动报告帧率 {self._fps}（backend={cfg.backend}）"
+            f"摄像头 {cfg.camera_id} 就绪：{w}x{h} @ {self._fps} FPS（codec={self._actual_codec}，backend={cfg.backend}）"
         )
 
         self._index = 0  # 帧号从 0 开始（重新打开会重新从 0 数）
