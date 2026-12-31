@@ -65,6 +65,12 @@
     }
 
     const displayVersion = arc.archive_version || m.version;
+    const provenanceItems = [
+      ['数据类型', arc.data_type || '待核实'],
+      ['采集时间', arc.data_captured_at || arc.data_captured_status || '暂无记录'],
+      ['采集地点', arc.data_location || arc.data_location_status || '暂无记录'],
+      ['样本规模', arc.dataset_total_count != null ? `${num(arc.dataset_total_count)} 张` : '待核实'],
+    ];
     return `
       <article class="v2-card mr-card ${accentClass}" data-mr-card="${e(m.model_id)}" tabindex="0" aria-label="${e(m.name)}，点击查看模型档案">
         <div>
@@ -92,6 +98,10 @@
         </div>
 
         <div class="mr-metrics-pair">${keyMetricsHtml}</div>
+
+        <div class="mr-provenance-strip" aria-label="训练数据溯源摘要">
+          ${provenanceItems.map(([label, value]) => `<div class="mr-provenance-item"><span>${e(label)}</span><strong title="${e(value)}">${e(value)}</strong></div>`).join('')}
+        </div>
 
         <div>
           <p class="mr-card-meta">运行时：<code>${e(m.runtime)}</code> · 标签：${e(labels.slice(0, 6).join('、'))}${labels.length > 6 ? ` 等 ${labels.length} 类` : ''}</p>

@@ -79,3 +79,33 @@
   font-size: 13px;
   color: #cbd5e1;
 }
+
+/* Keep the native WebView2 client visually aligned with the web workspace. */
+html[data-desktop-client="1"] .mr-page,
+html[data-desktop-client="1"] .da-page,
+html[data-desktop-client="1"] .ml-topbar-row {
+  max-width: 100%;
+}
+
+html[data-desktop-client="1"] .mr-card,
+html[data-desktop-client="1"] .da-card,
+html[data-desktop-client="1"] .ml-chart-card {
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.12);
+}
+
+html[data-desktop-client="1"] .mr-card:hover,
+html[data-desktop-client="1"] .da-card:hover,
+html[data-desktop-client="1"] .ml-chart-card:hover {
+  transform: translateY(-3px);
+}
+
+@media (min-width: 1280px) {
+  html[data-desktop-client="1"] .mr-grid {
+    gap: 18px;
+  }
+
+  html[data-desktop-client="1"] .da-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+}

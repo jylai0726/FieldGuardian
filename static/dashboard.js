@@ -227,7 +227,7 @@
           <button type="submit" class="btn primary">立即问 AI</button>
         </form>
         <div class="dash-agent-chips">
-          ${profile.prompts.map((p) => `<button type="button" class="dash-prompt-chip" data-dash-prompt="${e(p.prompt)}">✦ ${e(p.label)}</button>`).join('')}
+          ${profile.prompts.slice(0, 3).map((p) => `<button type="button" class="dash-prompt-chip" data-dash-prompt="${e(p.prompt)}">✦ ${e(p.label)}</button>`).join('')}
         </div>
       </section>
 

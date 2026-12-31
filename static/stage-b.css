@@ -367,13 +367,13 @@
   --cmd-grid-line: rgba(16, 185, 129, 0.055);
   --cmd-glow-1: rgba(16, 185, 129, 0.12);
   --cmd-glow-2: rgba(56, 189, 248, 0.09);
-  --cmd-card-bg: rgba(13, 18, 23, 0.84);
+  --cmd-card-bg: rgba(13, 18, 23, 0.90);
   --cmd-card-border: rgba(255, 255, 255, 0.10);
-  --cmd-card-shadow: 0 10px 30px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --cmd-card-shadow: 0 8px 24px rgba(0, 0, 0, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.04);
   --cmd-corner: rgba(16, 185, 129, 0.52);
   --cmd-sub-bg: rgba(255, 255, 255, 0.035);
   --cmd-sub-hover: rgba(255, 255, 255, 0.068);
-  --cmd-header-bg: rgba(8, 12, 16, 0.88);
+  --cmd-header-bg: rgba(8, 12, 16, 0.94);
   position: fixed;
   inset: 0;
   z-index: 880;
@@ -395,11 +395,11 @@
 }
 
 :root[data-theme="light"] .cmd-overlay {
-  --cmd-canvas: #eef3f1;
+  --cmd-canvas: #f3f6f8;
   --cmd-grid-line: rgba(21, 128, 61, 0.055);
   --cmd-glow-1: rgba(21, 128, 61, 0.09);
   --cmd-glow-2: rgba(2, 132, 199, 0.07);
-  --cmd-card-bg: rgba(255, 255, 255, 0.94);
+  --cmd-card-bg: rgba(255, 255, 255, 0.97);
   --cmd-card-border: #cedad4;
   --cmd-card-shadow: 0 6px 22px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --cmd-corner: rgba(21, 128, 61, 0.48);
@@ -419,7 +419,7 @@
   justify-content: space-between;
   gap: 12px;
   padding: 8px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--cmd-header-bg);
   border: 1px solid var(--cmd-card-border);
   box-shadow: var(--cmd-card-shadow);
@@ -586,7 +586,7 @@
 /* 6-Column Animated KPI Ribbon */
 .cmd-kpi-ribbon {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 10px;
   flex-shrink: 0;
 }
@@ -594,7 +594,7 @@
 .cmd-kpi {
   position: relative;
   padding: 10px 13px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--cmd-card-bg);
   border: 1px solid var(--cmd-card-border);
   box-shadow: var(--cmd-card-shadow);
@@ -703,7 +703,7 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 315px minmax(0, 1.55fr) 340px;
+  grid-template-columns: minmax(270px, 0.84fr) minmax(0, 1.78fr) minmax(300px, 0.98fr);
   gap: 10px;
 }
 
@@ -718,7 +718,7 @@
 .cmd-panel {
   position: relative;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 12px;
   border: 1px solid var(--cmd-card-border);
   background: var(--cmd-card-bg);
   box-shadow: var(--cmd-card-shadow);
@@ -775,7 +775,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  white-space: nowrap;
+  white-space: normal;
+  line-height: 1.3;
 }
 
 .cmd-panel-dot {
@@ -1139,7 +1140,7 @@
     height: auto;
   }
   .cmd-kpi-ribbon {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .cmd-bento {
     grid-template-columns: 1fr;
@@ -1164,6 +1165,6 @@
     display: none;
   }
   .cmd-kpi-ribbon {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: 1fr;
   }
 }

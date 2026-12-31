@@ -173,10 +173,11 @@ async function render() {
     if (location.hash !== '#dashboard') history.replaceState(null, '', '#dashboard');
   }
   currentPage = allowedNav.some(n => n.id === id) ? id : 'dashboard';
+  document.body.classList.toggle('dashboard-page-active', currentPage === 'dashboard');
   const item = allowedNav.find(n => n.id === currentPage) || allowedNav[0];
   const displayTitle = navDisplayName(item, role);
   $('#breadcrumb-current').textContent = displayTitle;
-  document.title = `${displayTitle} · 基于YOLO的农田卫士影像自动分析系统的设计与实现`;
+  document.title = `${displayTitle} · 农田卫士智慧植保工作台`;
   $$('#navigation a').forEach(a => {a.classList.toggle('active', a.hash === `#${currentPage}`); a.setAttribute('aria-current',a.hash === `#${currentPage}` ? 'page' : 'false');});
   $('#sidebar').classList.remove('open');
   $('#menu-toggle').setAttribute('aria-expanded','false');

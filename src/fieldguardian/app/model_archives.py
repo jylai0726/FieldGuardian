@@ -509,6 +509,15 @@ def _summarize_model_archive(db, reg_row: dict[str, Any]) -> dict[str, Any]:
             "independent_eval_status": "暂无独立评测"
             if reg_row.get("task_type") == "detect"
             else "待关联",
+            "dataset_name": None,
+            "data_type": None,
+            "annotation_method": None,
+            "dataset_total_count": None,
+            "dataset_delivered_count": None,
+            "data_captured_at": None,
+            "data_captured_status": "暂无记录",
+            "data_location": None,
+            "data_location_status": "暂无记录",
         }
 
     totals = {
@@ -531,6 +540,20 @@ def _summarize_model_archive(db, reg_row: dict[str, Any]) -> dict[str, Any]:
         (mv["id"],),
     ).fetchone()[0]
     extra = _parse_json(mv["extra_json"], {})
+    dataset = None
+    dataset_id = extra.get("dataset_version_id")
+    if dataset_id:
+        dataset = db.execute(
+            "SELECT name, data_type, annotation_method, total_original_count, delivered_sample_count, capture_start, capture_end, capture_time_status, location_text, location_status FROM dataset_versions WHERE id=?",
+            (dataset_id,),
+        ).fetchone()
+    data_captured_at = None
+    if dataset and dataset["capture_start"]:
+        data_captured_at = (
+            f"{dataset['capture_start']} 至 {dataset['capture_end']}"
+            if dataset["capture_end"]
+            else str(dataset["capture_start"])
+        )
     return {
         "linked": link_code not in ("unlinked", "version_mismatch_pending_link"),
         "link_code": link_code,
@@ -553,6 +576,15 @@ def _summarize_model_archive(db, reg_row: dict[str, Any]) -> dict[str, Any]:
             if mv["task_type"] == "detect" and not test_ev
             else ("已独立留出测试" if test_ev else "暂无独立评测")
         ),
+        "dataset_name": dataset["name"] if dataset else None,
+        "data_type": dataset["data_type"] if dataset else None,
+        "annotation_method": dataset["annotation_method"] if dataset else None,
+        "dataset_total_count": dataset["total_original_count"] if dataset else None,
+        "dataset_delivered_count": dataset["delivered_sample_count"] if dataset else None,
+        "data_captured_at": data_captured_at,
+        "data_captured_status": dataset["capture_time_status"] if dataset else "暂无记录",
+        "data_location": dataset["location_text"] if dataset else None,
+        "data_location_status": dataset["location_status"] if dataset else "暂无记录",
     }
 
 

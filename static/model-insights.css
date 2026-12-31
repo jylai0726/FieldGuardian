@@ -100,6 +100,8 @@
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
   margin: 0 0 7px;
+  position: relative;
+  z-index: 1;
 }
 
 .ml-kpi {
@@ -110,6 +112,22 @@
   display: flex;
   flex-direction: column;
   gap: 1px;
+  position: relative;
+  overflow: hidden;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.07);
+}
+
+.ml-kpi::after {
+  content: "";
+  position: absolute;
+  right: -18px;
+  bottom: -22px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 1px solid rgba(16, 185, 129, 0.22);
+  box-shadow: 0 0 0 9px rgba(16, 185, 129, 0.035), 0 0 0 18px rgba(16, 185, 129, 0.02);
+  pointer-events: none;
 }
 
 .ml-kpi small {
@@ -198,6 +216,24 @@
   border: 1px solid var(--border, rgba(255, 255, 255, 0.1));
   display: flex;
   flex-direction: column;
+  position: relative;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.06);
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ml-chart-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(45, 140, 240, 0.42);
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.12);
+}
+
+.ml-chart-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: linear-gradient(90deg, #10b981, #2d8cf0 55%, #d9a036);
+  opacity: 0.78;
 }
 
 .ml-chart-card.wide {
@@ -440,6 +476,11 @@
 [data-theme="light"] .ml-chart-card {
   background: #ffffff;
   border-color: #d6e0da;
+}
+
+[data-theme="light"] .ml-kpi::after {
+  border-color: rgba(34, 160, 107, 0.18);
+  box-shadow: 0 0 0 9px rgba(34, 160, 107, 0.03), 0 0 0 18px rgba(34, 160, 107, 0.016);
 }
 
 [data-theme="light"] .ml-scope-btn {

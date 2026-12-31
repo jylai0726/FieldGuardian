@@ -567,7 +567,7 @@
           <span class="cmd-live-pill" id="cmd-live-pill"><span class="cmd-live-dot"></span><span>LIVE 1S</span></span>
           <div class="cmd-title-text">
             <strong>农田卫士 · 智慧植保 16:9 全域指挥中枢</strong>
-            <small id="cmd-subtitle">ONNX Runtime CPU 10ms · HGB+MLP v3.0 适飞引擎 · 双引擎 AI 农艺副驾驶</small>
+            <small id="cmd-subtitle">实时适飞态势 · 田间风险预警 · AI 农艺副驾驶</small>
           </div>
         </div>
         <div class="cmd-sync-strip" id="cmd-sync-strip">
@@ -741,12 +741,9 @@
     const critAlerts = Number(cmdAlerts.critical_count || 0);
     const warnAlerts = Number(cmdAlerts.warning_count || 0);
     const totalAlerts = (cmdAlerts.alerts || []).length;
-    const camRunning = Boolean(cmdCameraStatus.running);
-    const activeModels = Number(cmdCounts.active_models || 0);
     const pendingRx = Number(cmdCounts.pending_prescriptions || 0);
     const pendingFu = Number(cmdCounts.pending_followups || 0);
     const closedCnt = Number(cmdCounts.efficacy_closed || 0);
-    const toolCount = (cmdAgentStatus.tools || []).length || 12;
 
     const flyClass = flyable > 0 ? 'good' : 'warn';
     const alertClass = critAlerts > 0 ? 'danger' : (warnAlerts > 0 ? 'warn' : 'good');
@@ -762,11 +759,6 @@
         <div class="cmd-kpi-main"><strong id="cmd-kpi-score">${avgScore.toFixed(1)}</strong></div>
         <div class="cmd-kpi-sub">1 秒级微气候重算评分</div>
       </div>
-      <div class="cmd-kpi accent" data-kpi="models">
-        <div class="cmd-kpi-head"><small>活跃视觉 / 检测模型</small><span class="cmd-delta-pill up">ONNX</span></div>
-        <div class="cmd-kpi-main"><strong id="cmd-kpi-models">${activeModels}</strong></div>
-        <div class="cmd-kpi-sub">CPU 级联 10.0ms · 含病斑插件</div>
-      </div>
       <div class="cmd-kpi warn" data-kpi="loop">
         <div class="cmd-kpi-head"><small>农艺闭环工单状态</small><span class="cmd-delta-pill flat">闭环 ${closedCnt}</span></div>
         <div class="cmd-kpi-main"><strong id="cmd-kpi-loop">${pendingRx} / ${pendingFu}</strong></div>
@@ -776,11 +768,6 @@
         <div class="cmd-kpi-head"><small>主动巡检风险告警</small><span class="cmd-delta-pill ${critAlerts > 0 ? 'down' : 'up'}">${critAlerts > 0 ? `高危 ${critAlerts}` : '受控'}</span></div>
         <div class="cmd-kpi-main"><strong id="cmd-kpi-alerts">${totalAlerts}</strong></div>
         <div class="cmd-kpi-sub">${totalAlerts ? `高危 ${critAlerts} · 提醒 ${warnAlerts}` : '气象/病害/复检全区正常'}</div>
-      </div>
-      <div class="cmd-kpi" data-kpi="agent">
-        <div class="cmd-kpi-head"><small>AI 副驾驶 & 摄像头</small><span class="cmd-delta-pill ${camRunning ? 'up' : 'flat'}">${camRunning ? '图传在线' : '待机'}</span></div>
-        <div class="cmd-kpi-main"><strong id="cmd-kpi-tools">${toolCount} 工具</strong></div>
-        <div class="cmd-kpi-sub">HITL 安全红线 · MCP 桥接</div>
       </div>`;
 
     const prevScore = cmdLastNumeric.avgScore ?? avgScore;
@@ -788,7 +775,7 @@
     cmdLastNumeric.avgScore = avgScore;
 
     if (isTick) {
-      row.querySelectorAll('[data-kpi="score"], [data-kpi="fly"], [data-kpi="alerts"]').forEach(flashNode);
+      row.querySelectorAll('[data-kpi="score"], [data-kpi="fly"], [data-kpi="alerts"], [data-kpi="loop"]').forEach(flashNode);
     }
   }
 
@@ -1361,6 +1348,7 @@
 
   function setCommandOpen(flag) {
     cmdOpen = Boolean(flag);
+    document.body.classList.toggle('command-center-open', cmdOpen);
     const ov = ensureCommandOverlay();
     ov.classList.toggle('is-open', cmdOpen);
     if (cmdOpen) {
