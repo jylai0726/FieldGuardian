@@ -13,10 +13,36 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from fieldguardian.app.audit import record_audit
 from fieldguardian.app.db import get_db
-from fieldguardian.app.rbac import ROLES, role_label, role_permissions
+from fieldguardian.app.rbac import ROLES, SELF_REGISTER_ROLES, role_label, role_permissions
 
 DEFAULT_USERNAME = "404"
 DEFAULT_PASSWORD_HASH = "scrypt:32768:8:1$szr8rTU9T5Kq4Ys0$be52f2fe97d7baf8c94909ff03840ea12d52da72fc1d897fb2c4f2f6393a1cd117884033ce7fa0221c47fc751ee732b5741d7a1103e21d792aabaa0c22a6f5a9"
+DEMO_ACCOUNTS: tuple[dict[str, str], ...] = (
+    {
+        "username": DEFAULT_USERNAME,
+        "role": "admin",
+        "display_name": "系统管理员 (404)",
+        "hint": "全系统管理 · 账号治理 · 模型发布",
+    },
+    {
+        "username": "tech",
+        "role": "agronomist",
+        "display_name": "张技术师",
+        "hint": "病害复核 · 处方签发 · 审计分析",
+    },
+    {
+        "username": "pilot",
+        "role": "operator",
+        "display_name": "王飞手",
+        "hint": "适飞派发 · 90FPS采图 · 喷洒执行",
+    },
+    {
+        "username": "viewer",
+        "role": "viewer",
+        "display_name": "观摩访客",
+        "hint": "数据大屏 · 病害图鉴 · 只读导出",
+    },
+)
 SESSION_DURATION = timedelta(hours=12)
 LOCKOUT_WINDOW_SECONDS = 60.0
 LOCKOUT_MAX_ATTEMPTS = 5
@@ -101,6 +127,71 @@ def _serialize_user_row(row) -> dict:
         "updated_at": row["updated_at"],
         "permissions": role_permissions(role),
     }
+
+
+def _login_template_context(
+    *,
+    username: str = "",
+    destination: str = "/",
+    error: str | None = None,
+    active_tab: str = "login",
+    reg_error: str | None = None,
+    reg_form: dict | None = None,
+) -> dict:
+    return {
+        "csrf_token": csrf_token(),
+        "username": username,
+        "next_path": destination,
+        "error": error,
+        "active_tab": active_tab,
+        "reg_error": reg_error,
+        "reg_form": reg_form or {},
+        "demo_accounts": [{**acc, "role_label": role_label(acc["role"])} for acc in DEMO_ACCOUNTS],
+        "register_roles": [
+            {"id": r, "label": role_label(r), "description": ROLES[r]["description"]}
+            for r in SELF_REGISTER_ROLES
+        ],
+    }
+
+
+def _issue_session_for_user(db, username: str) -> None:
+    session.clear()
+    token = secrets.token_urlsafe(32)
+    session["auth_token"] = token
+    session.permanent = True
+    csrf_token()
+    db.execute("DELETE FROM auth_sessions WHERE expires_at<=?", (utc_now().isoformat(),))
+    db.execute(
+        "INSERT INTO auth_sessions(token_hash,username,expires_at) VALUES(?,?,?)",
+        (token_hash(token), username, (utc_now() + SESSION_DURATION).isoformat()),
+    )
+
+
+def _validate_registration_payload(
+    uname: str,
+    display_name: str,
+    role: str,
+    password: str,
+    confirm_password: str | None = None,
+) -> tuple[str | None, int]:
+    if (
+        not uname
+        or len(uname) < 3
+        or len(uname) > 64
+        or not all(ch.isalnum() or ch in "._-" for ch in uname)
+    ):
+        return "用户名需为 3 至 64 位字母、数字、点、下划线或连字符。", 400
+    if len(password) < 6 or len(password) > 128:
+        return "密码长度需在 6 至 128 位之间。", 400
+    if confirm_password is not None and password != confirm_password:
+        return "两次输入的密码不一致，请重新确认。", 400
+    if role == "admin":
+        return "安全策略禁止自助注册系统管理员，请联系管理员在后台授予。", 403
+    if role not in SELF_REGISTER_ROLES:
+        return "请选择有效的岗位角色（植保技术师、飞手运维员或只读访客）。", 400
+    if display_name and len(display_name) > 80:
+        return "显示姓名长度不能超过 80 个字符。", 400
+    return None, 200
 
 
 def register_auth(app):
@@ -198,11 +289,167 @@ def register_auth(app):
                     error, status = "账号或密码错误，请重新输入。", 401
         return render_template(
             "login.html",
-            csrf_token=csrf_token(),
-            username=username,
-            next_path=destination,
-            error=error,
+            **_login_template_context(
+                username=username,
+                destination=destination,
+                error=error,
+                active_tab="login",
+            ),
         ), status
+
+    @app.route("/register", methods=["GET", "POST"])
+    def register():
+        destination = safe_next(request.values.get("next"))
+        if g.user:
+            return redirect(destination, code=303)
+        if request.method == "GET":
+            return render_template(
+                "login.html",
+                **_login_template_context(destination=destination, active_tab="register"),
+            ), 200
+
+        uname = request.form.get("username", "").strip()[:64]
+        display_name = request.form.get("display_name", "").strip()[:80]
+        role = request.form.get("role", "agronomist").strip()
+        password = request.form.get("password", "")
+        confirm_password = request.form.get("confirm_password", "")
+        reg_form = {"username": uname, "display_name": display_name, "role": role}
+        address = request.remote_addr or "local"
+        db = get_db()
+        now_epoch = time.time()
+        cutoff = now_epoch - LOCKOUT_WINDOW_SECONDS
+        db.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (cutoff,))
+        recent_count = db.execute(
+            "SELECT COUNT(*) FROM login_attempts WHERE remote_addr=? AND attempted_at >= ?",
+            (address, cutoff),
+        ).fetchone()[0]
+
+        reg_error: str | None = None
+        status = 200
+        if not valid_csrf(request.form.get("csrf_token")):
+            reg_error, status = "页面凭证已过期，请重新提交注册。", 400
+        elif request.headers.get("Origin") and request.headers["Origin"] != request.host_url.rstrip(
+            "/"
+        ):
+            reg_error, status = "无法接受跨站注册请求，请从本机页面重试。", 403
+        elif recent_count >= LOCKOUT_MAX_ATTEMPTS:
+            record_audit(
+                "auth.register_rate_limited",
+                "auth",
+                uname or "unknown",
+                status="blocked",
+                actor=uname or "anonymous",
+            )
+            db.commit()
+            reg_error, status = "操作过于频繁，请一分钟后再试。", 429
+        else:
+            reg_error, status = _validate_registration_payload(
+                uname, display_name, role, password, confirm_password
+            )
+            if not reg_error:
+                if db.execute("SELECT 1 FROM users WHERE username=?", (uname,)).fetchone():
+                    reg_error, status = f"账号「{uname}」已被注册，请更换用户名或直接登录。", 409
+                else:
+                    stamp = _now_iso()
+                    final_display = display_name or uname
+                    db.execute(
+                        """INSERT INTO users(username, password_hash, role, display_name, enabled, must_change_password, created_at, updated_at)
+                           VALUES (?, ?, ?, ?, 1, 0, ?, ?)""",
+                        (
+                            uname,
+                            generate_password_hash(password, method="scrypt"),
+                            role,
+                            final_display,
+                            stamp,
+                            stamp,
+                        ),
+                    )
+                    _issue_session_for_user(db, uname)
+                    record_audit(
+                        "auth.register",
+                        "user",
+                        uname,
+                        actor=uname,
+                        actor_role=role,
+                        detail={"role": role, "display_name": final_display, "self_service": True},
+                    )
+                    db.commit()
+                    return redirect(destination, code=303)
+            if reg_error:
+                db.execute(
+                    "INSERT INTO login_attempts(username, remote_addr, attempted_at) VALUES (?, ?, ?)",
+                    (uname or "register", address, now_epoch),
+                )
+                db.commit()
+
+        return render_template(
+            "login.html",
+            **_login_template_context(
+                destination=destination,
+                active_tab="register",
+                reg_error=reg_error,
+                reg_form=reg_form,
+            ),
+        ), status
+
+    @app.post("/api/auth/register")
+    def api_register():
+        """Self-service JSON registration endpoint (non-admin roles only, activates immediately)."""
+        data = request.get_json(silent=True) or {}
+        uname = str(data.get("username") or "").strip()[:64]
+        display_name = str(data.get("display_name") or "").strip()[:80]
+        role = str(data.get("role") or "agronomist").strip()
+        password = str(data.get("password") or "")
+        confirm_password = (
+            str(data.get("confirm_password")) if data.get("confirm_password") is not None else None
+        )
+        address = request.remote_addr or "local"
+        db = get_db()
+        now_epoch = time.time()
+        cutoff = now_epoch - LOCKOUT_WINDOW_SECONDS
+        db.execute("DELETE FROM login_attempts WHERE attempted_at < ?", (cutoff,))
+        recent_count = db.execute(
+            "SELECT COUNT(*) FROM login_attempts WHERE remote_addr=? AND attempted_at >= ?",
+            (address, cutoff),
+        ).fetchone()[0]
+        if recent_count >= LOCKOUT_MAX_ATTEMPTS:
+            abort(429, description="操作过于频繁，请一分钟后再试")
+
+        err, code = _validate_registration_payload(
+            uname, display_name, role, password, confirm_password
+        )
+        if err:
+            abort(code, description=err)
+        if db.execute("SELECT 1 FROM users WHERE username=?", (uname,)).fetchone():
+            abort(409, description=f"账号 {uname} 已存在")
+
+        stamp = _now_iso()
+        final_display = display_name or uname
+        db.execute(
+            """INSERT INTO users(username, password_hash, role, display_name, enabled, must_change_password, created_at, updated_at)
+               VALUES (?, ?, ?, ?, 1, 0, ?, ?)""",
+            (
+                uname,
+                generate_password_hash(password, method="scrypt"),
+                role,
+                final_display,
+                stamp,
+                stamp,
+            ),
+        )
+        if data.get("auto_login", True):
+            _issue_session_for_user(db, uname)
+        record_audit(
+            "auth.register",
+            "user",
+            uname,
+            actor=uname,
+            actor_role=role,
+            detail={"role": role, "display_name": final_display, "self_service": True},
+        )
+        db.commit()
+        row = db.execute("SELECT * FROM users WHERE username=?", (uname,)).fetchone()
+        return jsonify(_serialize_user_row(row)), 201
 
     @app.get("/api/auth/me")
     def auth_me():
@@ -363,3 +610,25 @@ def register_auth(app):
         db.commit()
         updated = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
         return jsonify(_serialize_user_row(updated))
+
+    @app.delete("/api/users/<username>")
+    def delete_user(username: str):
+        """Delete a non-self, non-last-admin user account (Admin only)."""
+        db = get_db()
+        if g.user and g.user["username"] == username:
+            abort(409, description="不能删除当前正在登录的管理员账号")
+        row = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
+        if not row:
+            abort(404, description="用户不存在")
+        if row["role"] == "admin":
+            other_admins = db.execute(
+                "SELECT COUNT(*) FROM users WHERE role='admin' AND COALESCE(enabled,1)=1 AND username!=?",
+                (username,),
+            ).fetchone()[0]
+            if other_admins == 0:
+                abort(409, description="系统至少需要保留一名启用状态的管理员账号")
+        db.execute("DELETE FROM auth_sessions WHERE username=?", (username,))
+        db.execute("DELETE FROM users WHERE username=?", (username,))
+        record_audit("user.delete", "user", username, detail={"role": row["role"]})
+        db.commit()
+        return jsonify(ok=True, username=username)

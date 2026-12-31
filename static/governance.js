@@ -39,10 +39,17 @@
       try { deskCfg = await desktopApi.get_desktop_settings(); } catch (_) { deskCfg = null; }
     }
 
+    const pageTitle = isAdmin ? '企业治理与权限中心' : (canAudit ? '审计留痕与账号安全' : '当前身份与账号安全');
+    const pageDesc = isAdmin
+      ? '统一管理 RBAC 四角色权限体系、不可篡改操作审计留痕、数据库版本化迁移与 SQLite 在线热备份。'
+      : (canAudit
+        ? '查看当前植保技术师权限、修改个人密码、导出增量复核样本与审计记录。'
+        : '查看当前岗位权限清单并管理个人登录密码。');
+
     return heading(
-      '企业治理与权限中心',
-      '统一管理 RBAC 四角色权限体系、不可篡改操作审计留痕、数据库版本化迁移与 SQLite 在线热备份。',
-      `<a class="btn" href="/api/docs" target="_blank">打开 OpenAPI 接口文档</a>`
+      pageTitle,
+      pageDesc,
+      isAdmin ? `<a class="btn" href="/api/docs" target="_blank">打开 OpenAPI 接口文档</a>` : ''
     ) + `
     <div class="v2-page">
       <div class="v2-grid">
@@ -62,7 +69,7 @@
           </form>
         </section>
 
-        <section class="v2-card">
+        ${isAdmin ? `<section class="v2-card">
           <div class="v2-card-head">
             <div><div class="v2-kicker">SCHEMA MIGRATIONS &amp; HOT BACKUP</div><h3>数据库版本迁移与在线热备份</h3></div>
             <span class="v2-grade-pill good">Schema V${e(mig.current_version)} · ${fmtBytes(mig.database_size_bytes)}</span>
@@ -80,7 +87,7 @@
               </tbody>
             </table>
           </div>
-          ${isAdmin ? `<div class="v2-actions">
+          <div class="v2-actions">
             <button type="button" class="btn primary" id="gov-create-backup">立即创建 SQLite 在线热备份</button>
             <span class="v2-muted">当前已归档 ${(backupsData?.backups || []).length} 份快照（自动保留最新 10 份）</span>
           </div>
@@ -96,8 +103,8 @@
                 </tr>`).join('')}
               </tbody>
             </table>
-          </div>` : ''}` : '<p class="v2-muted v2-mt-md">热备份创建与下载仅限系统管理员操作。</p>'}
-        </section>
+          </div>` : ''}
+        </section>` : ''}
       </div>
 
       ${isAdmin && usersData ? `<section class="v2-card">
@@ -120,6 +127,7 @@
                   <td><span class="v2-grade-pill ${u.enabled ? 'excellent' : 'stop'}">${u.enabled ? '启用' : '已停用'}</span></td>
                   <td>
                     <button type="button" class="btn" data-gov="save-role" data-user="${e(u.username)}">保存角色</button>
+                    <button type="button" class="btn" data-gov="reset-pw" data-user="${e(u.username)}">重置密码</button>
                     <button type="button" class="btn ${u.enabled ? 'danger' : 'primary'}" data-gov="toggle-user" data-user="${e(u.username)}" data-enabled="${!u.enabled}">${u.enabled ? '停用' : '启用'}</button>
                   </td>
                 </tr>`).join('')}
@@ -137,6 +145,18 @@
             <label>初始密码（≥6位）<input name="password" type="password" required minlength="6" placeholder="至少 6 位"></label>
             <button type="submit" class="btn primary v2-full">+ 创建 RBAC 账号</button>
           </form>
+        </div>
+        <div class="v2-scroll-x v2-mt-md">
+          <table class="v2-table">
+            <thead><tr><th>岗位角色</th><th>职责范围与界面权限</th><th>核心权限标识</th></tr></thead>
+            <tbody>
+              ${(usersData.roles || []).map(r => `<tr>
+                <td><strong>${e(r.label)}</strong> <code class="v2-muted">(${e(r.id)})</code></td>
+                <td class="v2-muted">${e(r.description)}</td>
+                <td><div class="v2-badges-wrap">${(r.permissions || []).map(p => `<span class="badge">${e(p)}</span>`).join('')}</div></td>
+              </tr>`).join('')}
+            </tbody>
+          </table>
         </div>
       </section>` : ''}
 
@@ -265,6 +285,31 @@
         toast(`账号 ${uname} 已${enabled ? '启用' : '停用'}`);
         await render();
       } catch (err) { toast(err.message, true); }
+    }));
+
+    $$('[data-gov="reset-pw"]').forEach(btn => btn.addEventListener('click', () => {
+      const uname = btn.dataset.user;
+      openDialog(dialogHead(`重置账号密码 · ${uname}`) + `
+        <form id="gov-reset-pw-form" class="dialog-body compact v2-form" data-user="${e(uname)}">
+          <p class="small muted">为账号 <strong>${e(uname)}</strong> 设置新的登录密码（至少 6 位）。</p>
+          <label>新密码<input name="password" type="password" required minlength="6" maxlength="128" placeholder="请输入至少 6 位新密码" autofocus></label>
+          <div class="form-actions">
+            <button type="button" class="btn" data-action="close-dialog">取消</button>
+            <button type="submit" class="btn primary">确认重置密码</button>
+          </div>
+        </form>
+      `);
+      $('#gov-reset-pw-form')?.addEventListener('submit', async ev => {
+        ev.preventDefault();
+        const pw = String(ev.target.elements.password?.value || '');
+        try {
+          await api(`/api/users/${encodeURIComponent(uname)}`, { method: 'PATCH', body: { password: pw } });
+          dialog.close();
+          toast(`账号 ${uname} 密码已重置`);
+        } catch (err) {
+          setFormError(ev.target, err.message);
+        }
+      });
     }));
 
     const triggerAlExport = async (onlyCorrections) => {

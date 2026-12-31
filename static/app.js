@@ -34,16 +34,48 @@ const reviewLabels = {unreviewed:'未复核',confirmed:'已确认',corrected:'�
 const notificationLabels = {pending:'待处理',viewed:'已查看',processing:'处理中',completed:'已完成'};
 const sourceLabels = {manual:'人工拍摄',drone:'无人机照片',unknown:'未知来源'};
 const nav = [
-  {group:'闭环工作台',id:'showcase',name:'系统工作流程 (3D)',icon:'drone'},
-  {id:'cockpit',name:'环境感知与适飞总览',icon:'weather'},
-  {id:'upload',name:'航拍采集与回传',icon:'upload'},
-  {id:'routes',name:'智能路由与复核',icon:'review'},
-  {id:'closedloop',name:'分级配药与闭环复检',icon:'bell'},
-  {group:'模型与知识支撑',id:'registry',name:'模型注册中心',icon:'model'},
-  {id:'calendar',name:'病害知识档案',icon:'calendar'},
-  {id:'analytics',name:'数据与闭环分析',icon:'dashboard'},
-  {group:'企业治理与安全',id:'governance',name:'权限与系统治理',icon:'check'},
+  {group:'全景态势与决策',id:'dashboard',name:'全域数据大屏',icon:'dashboard',roles:['admin','agronomist','operator','viewer']},
+  {id:'cockpit',name:'环境感知与适飞总览',icon:'weather',roles:['admin','agronomist','operator','viewer']},
+  {id:'upload',name:'航拍采集与回传',icon:'upload',roles:['admin','agronomist','operator']},
+  {id:'routes',name:'智能路由与复核',icon:'review',roles:['admin','agronomist','viewer']},
+  {id:'closedloop',name:'分级配药与闭环复检',icon:'bell',roles:['admin','agronomist','operator','viewer']},
+  {group:'模型与知识支撑',id:'showcase',name:'系统工作流程 (3D)',icon:'drone',roles:['admin','agronomist','operator','viewer']},
+  {id:'registry',name:'模型注册中心',icon:'model',roles:['admin','agronomist']},
+  {id:'calendar',name:'病害知识档案',icon:'calendar',roles:['admin','agronomist','operator','viewer']},
+  {id:'analytics',name:'数据与闭环分析',icon:'dashboard',roles:['admin','agronomist','viewer']},
+  {group:'权限与账号安全',id:'governance',name:'权限与系统治理',icon:'check',roles:['admin','agronomist','operator','viewer'],
+    roleNames:{admin:'权限与系统治理',agronomist:'审计与安全设置',operator:'账号与安全设置',viewer:'账号与安全设置'}},
 ];
+function getCurrentRole() {
+  return config?.user?.role || document.body?.dataset?.role || 'viewer';
+}
+function getAllowedNav(role = getCurrentRole()) {
+  return nav.filter(n => !n.roles || n.roles.includes(role));
+}
+function navDisplayName(item, role = getCurrentRole()) {
+  return (item?.roleNames && item.roleNames[role]) || item?.name || '';
+}
+function renderNavigation() {
+  const role = getCurrentRole();
+  const visible = getAllowedNav(role);
+  let lastGroup = '';
+  $('#navigation').innerHTML = visible.map(n => {
+    const grp = n.group && n.group !== lastGroup ? `<div class="nav-group">${n.group}</div>` : '';
+    if (n.group) lastGroup = n.group;
+    return `${grp}<a href="#${n.id}">${icon(n.icon)}<span>${esc(navDisplayName(n, role))}</span></a>`;
+  }).join('');
+  const wsTitle = $('.workspace strong');
+  const wsSub = $('.workspace small');
+  const roleWs = {
+    admin: ['系统管理空间', '全系统治理 · 4 角色权限控制'],
+    agronomist: ['植保技术师空间', '病害复核 · 处方签发与闭环'],
+    operator: ['飞手运维空间', '适飞调度 · 90FPS 采集与执行'],
+    viewer: ['只读观摩空间', '全域数据大屏 · 报告只读导出'],
+  }[role];
+  if (wsTitle && roleWs) wsTitle.textContent = roleWs[0];
+  if (wsSub && roleWs) wsSub.textContent = roleWs[1];
+}
+window.fgSetUploadType = (nextType) => { uploadType = nextType || 'local'; };
 let config, zones = [], fields = [], scope = sessionStorage.getItem('farmguard-scope') || 'all', currentPage = '', epoch = 0, queue = [], uploadTaskId = null, uploading = false;
 let uploadType = 'local', photoView = 'grid', selected = new Set(), photoPage = 1, photoFilters = {}, calendarData = [];
 let uploadMetadata = {};
@@ -127,15 +159,24 @@ async function confirmPhotoDeletion(ids) {
 async function render() {
   if (!config) return;
   const ticket = ++epoch;
-  let id = location.hash.slice(1) || 'cockpit';
-  const alias = {overview:'cockpit',environment:'cockpit',v2overview:'cockpit',capture:'cockpit',fields:'cockpit',notifications:'closedloop',models:'registry',dataset:'analytics'};
+  const role = getCurrentRole();
+  const allowedNav = getAllowedNav(role);
+  let id = location.hash.slice(1) || 'dashboard';
+  const alias = {home:'dashboard',overview:'dashboard',environment:'cockpit',v2overview:'cockpit',capture:'cockpit',fields:'cockpit',notifications:'closedloop',models:'registry',dataset:'analytics'};
   if (id === 'photos') { window.routesHubTab = 'photos'; id = 'routes'; }
   else if (id === 'review') { window.routesHubTab = 'review'; id = 'routes'; }
   else if (alias[id]) id = alias[id];
-  currentPage = nav.some(n => n.id === id) ? id : 'cockpit';
-  const item = nav.find(n => n.id === currentPage);
-  $('#breadcrumb-current').textContent = item.name;
-  document.title = `${item.name} · 农田卫士智慧植保闭环平台`;
+  if (nav.some(n => n.id === id) && !allowedNav.some(n => n.id === id)) {
+    const blocked = nav.find(n => n.id === id);
+    toast(`当前身份「${config.user?.role_label || role}」无权访问「${blocked?.name || id}」，已返回全域数据大屏`, true);
+    id = 'dashboard';
+    if (location.hash !== '#dashboard') history.replaceState(null, '', '#dashboard');
+  }
+  currentPage = allowedNav.some(n => n.id === id) ? id : 'dashboard';
+  const item = allowedNav.find(n => n.id === currentPage) || allowedNav[0];
+  const displayTitle = navDisplayName(item, role);
+  $('#breadcrumb-current').textContent = displayTitle;
+  document.title = `${displayTitle} · 基于YOLO的农田卫士影像自动分析系统的设计与实现`;
   $$('#navigation a').forEach(a => {a.classList.toggle('active', a.hash === `#${currentPage}`); a.setAttribute('aria-current',a.hash === `#${currentPage}` ? 'page' : 'false');});
   $('#sidebar').classList.remove('open');
   $('#menu-toggle').setAttribute('aria-expanded','false');
@@ -144,7 +185,8 @@ async function render() {
     zones = await api('/api/zones');
     fields = zones;
     let html;
-    if (currentPage === 'showcase') html = await workflowPage();
+    if (currentPage === 'dashboard' && typeof dashboardPage === 'function') html = await dashboardPage();
+    else if (currentPage === 'showcase') html = await workflowPage();
     else if (currentPage === 'cockpit') html = await cockpitPage();
     else if (currentPage === 'upload') html = uploadPage();
     else if (currentPage === 'routes') html = await routesHubPage();
@@ -155,6 +197,7 @@ async function render() {
     else html = await analyticsDashboard();
     if (ticket !== epoch) return;
     main.innerHTML = html;
+    if (currentPage === 'dashboard' && typeof mountDashboardPage === 'function') mountDashboardPage();
     if (currentPage === 'cockpit') mountCockpitPage();
     if (currentPage === 'upload') {
       if (uploadType === 'live_camera') {
@@ -541,7 +584,7 @@ $('#header-notifications').addEventListener('click',()=>{if(!uploading)location.
 $('.skip-link').addEventListener('click',event=>{event.preventDefault();main.focus();});
 $('#global-search').addEventListener('submit',event=>{event.preventDefault();if(uploading)return;photoFilters={q:$('input',event.target).value};photoPage=1;window.routesHubTab='photos';location.hash='routes';if(currentPage==='routes')render();});
 $('#system-date').textContent=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',year:'numeric',month:'long',day:'numeric',weekday:'short'}).format(new Date());
-$('#navigation').innerHTML=nav.map(n=>`${n.group?`<div class="nav-group">${n.group}</div>`:''}<a href="#${n.id}">${icon(n.icon)}<span>${n.name}</span></a>`).join('');
+renderNavigation();
 document.addEventListener('click',event=>{
   const camBtn = event.target.closest('[data-action="toggle-gradcam"]');
   if (camBtn) {
@@ -563,6 +606,9 @@ dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dial
 function initializeWorkbench(){
   api('/api/config').then(value=>{
     config=value;
+    if (config.user?.role) document.body.dataset.role = config.user.role;
+    window.fgUser = config.user || null;
+    renderNavigation();
     $('.footer > span:last-child').innerHTML='多区天气 API · ML适飞评分 · 插件路由 · 智能配药与 24h 闭环 · <a href="/api/docs" target="_blank">OpenAPI 接口文档</a>';
     return render();
   }).catch(error=>{main.innerHTML=`<div class="error-page">${esc(error.message)}，请刷新页面重试。</div>`;});

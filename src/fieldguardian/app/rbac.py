@@ -10,18 +10,20 @@ ROLES: dict[str, dict] = {
         "description": "全系统管理权限（用户与角色、插件注册、数据库备份、审计导出及全部植保业务）",
     },
     "agronomist": {
-        "label": "植保专家",
+        "label": "植保技术师",
         "description": "病害人工复核、模型路由审核、病情调级、处方生成与签发、药效评估与审计查看",
     },
     "operator": {
-        "label": "飞手/运维员",
+        "label": "飞手运维员",
         "description": "传感气象同步、适飞调度派发、外接摄像头图传抓拍、航拍任务入库及配药喷洒执行",
     },
     "viewer": {
         "label": "只读访客",
-        "description": "驾驶舱、统计洞察、3D 流程对比、照片与 PDF 报告只读查看（拦截所有写操作）",
+        "description": "数据大屏、统计洞察、3D 流程对比、照片与 PDF 报告只读查看（拦截所有写操作）",
     },
 }
+
+SELF_REGISTER_ROLES: tuple[str, ...] = ("agronomist", "operator", "viewer")
 
 _ADMIN_ONLY_WRITE_PATTERNS = (
     re.compile(r"^/api/users(?:/.*)?$"),
@@ -108,7 +110,7 @@ def check_rbac_access(role: str, method: str, path: str) -> tuple[bool, str | No
         if path.startswith("/api/audit-logs") and role not in ("admin", "agronomist"):
             return (
                 False,
-                f"当前角色「{role_label(role)}」无权查看审计日志，需要植保专家或管理员权限",
+                f"当前角色「{role_label(role)}」无权查看审计日志，需要植保技术师或管理员权限",
             )
         return True, None
 
@@ -134,7 +136,7 @@ def check_rbac_access(role: str, method: str, path: str) -> tuple[bool, str | No
     if any(pat.match(path) for pat in _AGRONOMIST_WRITE_PATTERNS) and role != "agronomist":
         return (
             False,
-            f"当前角色「{role_label(role)}」无权执行病害复核、路由审核或处方签发，需要植保专家或管理员权限",
+            f"当前角色「{role_label(role)}」无权执行病害复核、路由审核或处方签发，需要植保技术师或管理员权限",
         )
 
     return True, None

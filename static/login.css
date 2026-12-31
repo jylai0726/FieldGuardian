@@ -54,3 +54,57 @@ button:focus-visible,a:focus-visible{outline:2px solid #3291ff;outline-offset:3p
 :root[data-theme="dark"] .login-error{background:rgba(251,113,133,.16);border-color:rgba(251,113,133,.36);color:#fda4af}
 :root[data-theme="dark"] .input-shell input:-webkit-autofill{-webkit-text-fill-color:#f5f5f7;-webkit-box-shadow:0 0 0 1000px #1a1c24 inset}
 @media(prefers-reduced-motion:reduce){.login-submit{transition:none}}
+
+/* Multi-role Auth Tabs, Registration Form & One-Click Demo Switcher (Apple Liquid Glass v6) */
+body{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+.login-header{position:static;padding:22px 3.4vw 0;flex-shrink:0}
+.login-layout{flex:1 0 auto;min-height:0;padding:18px 6.5vw 16px 6vw;gap:5vw}
+.login-footer{position:static;left:auto;right:auto;bottom:auto;padding:8px 3.4vw 18px;flex-shrink:0}
+.login-card{position:relative;z-index:2;width:468px;padding:24px 28px 18px}
+.card-eyebrow{margin-bottom:10px}
+.login-card h2{font-size:22px;margin:0 0 4px}
+.login-intro{margin:0 0 14px;font-size:12px}
+.login-card label{margin-bottom:5px}
+.input-shell{height:40px;margin-bottom:11px}
+.password-shell{margin-bottom:9px}
+.session-note{margin-bottom:13px}
+.login-submit{height:42px}
+.card-footer{margin:14px 0 0;padding-top:12px}
+.compact-shell{height:38px;padding:0 14px;margin-bottom:10px}
+.select-shell select{width:100%;height:100%;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;outline:none;cursor:pointer}
+.auth-panel.is-hidden{display:none}
+.auth-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 14px;border-radius:999px;background:rgba(118,118,128,.12);box-shadow:inset 0 1px 2px rgba(15,23,42,.08)}
+.auth-tab{border:0;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;color:#63636c;background:transparent;transition:background .2s ease,color .2s ease,box-shadow .2s ease}
+.auth-tab.is-active{background:linear-gradient(180deg,#ffffff 0%,rgba(247,250,255,.94) 100%);color:#007aff;box-shadow:inset 0 1.5px 0 #ffffff,0 4px 12px -4px rgba(15,23,42,.18)}
+.reg-row-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.reg-role-desc{margin:-2px 0 10px;font-size:11.5px;line-height:1.5;color:#52525b;background:rgba(0,122,255,.06);border:1px solid rgba(0,122,255,.16);border-radius:14px;padding:7px 11px}
+.demo-accounts-box{margin-top:14px;padding-top:12px;border-top:1px solid rgba(15,23,42,.08)}
+.demo-accounts-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;font-size:11.5px;color:#52525b}
+.demo-accounts-head strong{font-size:12px;color:#1d1d1f}
+.demo-accounts-head code{padding:2px 7px;border-radius:999px;background:rgba(0,122,255,.10);color:#0066e6;font-weight:650;font-family:ui-monospace,Consolas,monospace}
+.demo-accounts-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.demo-role-btn{text-align:left;padding:8px 10px;border-radius:14px;border:1px solid rgba(15,23,42,.10);background:linear-gradient(160deg,rgba(255,255,255,.88),rgba(244,248,255,.72));box-shadow:inset 0 1.5px 0 rgba(255,255,255,.92),0 4px 12px -6px rgba(15,23,42,.14);transition:transform .24s cubic-bezier(.22,1.38,.36,1),border-color .18s ease,box-shadow .2s ease}
+.demo-role-btn:hover,.demo-role-btn.is-selected{transform:translateY(-1.5px);border-color:rgba(0,122,255,.52);box-shadow:inset 0 1.5px 0 #ffffff,0 10px 20px -10px rgba(0,122,255,.36)}
+.demo-role-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px}
+.demo-role-tag{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:650;background:rgba(0,122,255,.11);color:#0066e6}
+.demo-role-btn.role-admin .demo-role-tag{background:rgba(217,27,66,.12);color:#c2183a}
+.demo-role-btn.role-agronomist .demo-role-tag{background:rgba(16,138,88,.13);color:#0d7a4c}
+.demo-role-btn.role-operator .demo-role-tag{background:rgba(0,122,255,.12);color:#0066e6}
+.demo-role-btn.role-viewer .demo-role-tag{background:rgba(100,116,139,.14);color:#475569}
+.demo-role-id{font-size:11px;font-weight:650;color:#3a3a42;font-family:ui-monospace,Consolas,monospace}
+.demo-role-name{font-size:12.5px;font-weight:650;color:#1d1d1f;margin-bottom:2px}
+.demo-role-hint{font-size:10.5px;line-height:1.35;color:#63636c}
+:root[data-theme="dark"] .auth-tabs{background:rgba(255,255,255,.08)}
+:root[data-theme="dark"] .auth-tab{color:#989aa6}
+:root[data-theme="dark"] .auth-tab.is-active{background:rgba(255,255,255,.15);color:#ffffff;box-shadow:inset 0 1px 0 rgba(255,255,255,.26)}
+:root[data-theme="dark"] .reg-role-desc{background:rgba(50,145,255,.14);border-color:rgba(50,145,255,.28);color:#d8e6f8}
+:root[data-theme="dark"] .select-shell select option{background:#1b1e28;color:#f5f5f7}
+:root[data-theme="dark"] .demo-accounts-box{border-color:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .demo-accounts-head strong{color:#f5f5f7}
+:root[data-theme="dark"] .demo-accounts-head{color:#a1a5b5}
+:root[data-theme="dark"] .demo-accounts-head code{background:rgba(50,145,255,.20);color:#7cc0ff}
+:root[data-theme="dark"] .demo-role-btn{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.10)}
+:root[data-theme="dark"] .demo-role-btn:hover,:root[data-theme="dark"] .demo-role-btn.is-selected{border-color:rgba(90,168,255,.65);background:rgba(50,145,255,.14)}
+:root[data-theme="dark"] .demo-role-id,:root[data-theme="dark"] .demo-role-name{color:#f5f5f7}
+:root[data-theme="dark"] .demo-role-hint{color:#a1a5b5}
+@media(max-width:720px){.login-card{width:100%;max-width:420px;padding:24px 20px 20px}.demo-accounts-grid,.reg-row-two{grid-template-columns:1fr}}

@@ -44,7 +44,7 @@ from fieldguardian.common.paths import (
 )
 
 logger = logging.getLogger("fieldguardian.app.desktop")
-APP_TITLE = "农田卫士 · 智慧植保桌面端"
+APP_TITLE = "基于YOLO的农田卫士影像自动分析系统的设计与实现"
 
 
 def project_root() -> Path:

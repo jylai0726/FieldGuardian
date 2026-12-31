@@ -33,7 +33,7 @@ SPLASH_HTML = """<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>农田卫士 · 启动中</title>
+<title>基于YOLO的农田卫士影像自动分析系统的设计与实现 · 启动中</title>
 <style>
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:#0c0b2b;color:#f8fafc;
@@ -62,7 +62,7 @@ SPLASH_HTML = """<!doctype html>
 <body>
   <div class="card">
     <span class="badge">FIELDGUARDIAN DESKTOP · v__VERSION__</span>
-    <h1>农田卫士 · 智慧植保桌面端</h1>
+    <h1>基于YOLO的农田卫士影像自动分析系统</h1>
     <p id="status-msg">正在启动本地工作台引擎、加载 AI 病害模型与外接摄像头图传服务…</p>
     <div class="bar"></div>
     <div class="meta">关闭窗口时将自动释放摄像头硬件与本地端口</div>

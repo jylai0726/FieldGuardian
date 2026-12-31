@@ -494,14 +494,16 @@
 
   function renderProactiveAlerts() {
     const badge = document.getElementById('agent-alert-badge');
+    const fabBadge = document.getElementById('fg-agent-fab-badge');
     const panel = document.getElementById('agent-alerts-panel');
     const titleEl = document.getElementById('agent-alerts-title');
     const listEl = document.getElementById('agent-alerts-list');
     const total = Number(state.alertsMeta.total || 0);
-    if (badge) {
-      badge.textContent = String(total > 99 ? '99+' : total);
-      badge.classList.toggle('is-hidden', total <= 0);
-    }
+    [badge, fabBadge].forEach((b) => {
+      if (!b) return;
+      b.textContent = String(total > 99 ? '99+' : total);
+      b.classList.toggle('is-hidden', total <= 0);
+    });
     if (!panel || !listEl || !titleEl) return;
     if (!total || !state.alerts.length) {
       panel.classList.add('is-hidden');
@@ -939,6 +941,7 @@
     const backdrop = document.getElementById('agent-backdrop');
     if (drawer) drawer.classList.toggle('is-open', state.open);
     if (backdrop) backdrop.classList.toggle('is-open', state.open);
+    document.body.classList.toggle('agent-drawer-open', state.open);
     if (state.open) {
       refreshStatusAndSessions(true);
       setTimeout(() => {
@@ -1344,6 +1347,10 @@
     const toggleBtn = document.getElementById('agent-toggle');
     if (toggleBtn) {
       toggleBtn.addEventListener('click', () => setOpen(!state.open));
+    }
+    const fabBtn = document.getElementById('fg-agent-fab');
+    if (fabBtn) {
+      fabBtn.addEventListener('click', () => setOpen(!state.open));
     }
     const palBtn = document.getElementById('cmd-palette-toggle');
     if (palBtn) {

@@ -17,7 +17,7 @@ from werkzeug.exceptions import HTTPException
 from fieldguardian.app.audit import record_audit, setup_audit
 from fieldguardian.app.auth import (
     DEFAULT_PASSWORD_HASH,
-    DEFAULT_USERNAME,
+    DEMO_ACCOUNTS,
     SESSION_DURATION,
     csrf_token,
     load_user,
@@ -184,10 +184,17 @@ def create_app(test_config=None):
         db.executescript(SCHEMA)
         run_migrations(db)
         db.execute("BEGIN IMMEDIATE")
-        db.execute(
-            "INSERT OR IGNORE INTO users(username,password_hash,role,display_name,enabled,created_at) VALUES(?,?,'admin','系统管理员 (404)',1,?)",
-            (DEFAULT_USERNAME, DEFAULT_PASSWORD_HASH, now()),
-        )
+        for demo_user in DEMO_ACCOUNTS:
+            db.execute(
+                "INSERT OR IGNORE INTO users(username,password_hash,role,display_name,enabled,created_at) VALUES(?,?,?,?,1,?)",
+                (
+                    demo_user["username"],
+                    DEFAULT_PASSWORD_HASH,
+                    demo_user["role"],
+                    demo_user["display_name"],
+                    now(),
+                ),
+            )
         for crop, definition in CROPS.items():
             db.execute(
                 "INSERT OR IGNORE INTO crops(id,name,supported,created_at) VALUES(?,?,1,?)",
@@ -251,7 +258,7 @@ def create_app(test_config=None):
             in ("observability.health_live", "observability.health_ready", "favicon_ico")
         ):
             return
-        if request.endpoint not in ("login", "static") and not g.user:
+        if request.endpoint not in ("login", "register", "api_register", "static") and not g.user:
             if request.path.startswith("/api/"):
                 fail("请先登录后再访问工作台", 401)
             return redirect(url_for("login"), code=303)
@@ -290,7 +297,7 @@ def create_app(test_config=None):
         if (
             request.path.startswith("/api/")
             or request.path.startswith("/phone/")
-            or request.path in ("/", "/login")
+            or request.path in ("/", "/login", "/register")
         ):
             response.headers["Cache-Control"] = "no-store"
         return response
@@ -330,6 +337,7 @@ def create_app(test_config=None):
             "index.html",
             csrf_token=csrf_token(),
             username=g.user["username"],
+            display_name=g.user["display_name"] or g.user["username"],
             role=g.user["role"],
             role_label=role_label(g.user["role"]),
         )
@@ -360,6 +368,7 @@ def create_app(test_config=None):
             timezone="Asia/Shanghai",
             user={
                 "username": g.user["username"],
+                "display_name": g.user["display_name"] or g.user["username"],
                 "role": role,
                 "role_label": role_label(role),
                 "permissions": role_permissions(role),

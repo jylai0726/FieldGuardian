@@ -1,7 +1,7 @@
 ; FieldGuardian Desktop (ONNX-Lite) Inno Setup 6 Installer Script
 ; Run after `powershell -ExecutionPolicy Bypass -File scripts\build_desktop_lite.ps1`
 
-#define MyAppName "农田卫士 · 智慧植保桌面端"
+#define MyAppName "基于YOLO的农田卫士影像自动分析系统"
 #ifndef MyAppVersion
   #define MyAppVersion "4.4.0"
 #endif

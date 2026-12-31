@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>基于多端采集的农田卫士影像自动分析系统的设计与实现</title>
+  <title>基于YOLO的农田卫士影像自动分析系统的设计与实现</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
-  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='20261229-lg-v5b') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='login.css', v='20261231-rbac-v6b') }}">
   <link rel="stylesheet" href="/static/desktop.css?v=20261208-v2.3">
   <script defer src="/static/theme-toggle.js?v=20261229-lg-v5"></script>
   <script defer src="/static/liquid-glass-fx.js?v=20261229-lg-v5"></script>
-  <script defer src="{{ url_for('static', filename='login.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='login.js', v='20261231-rbac-v6') }}"></script>
   <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
 </head>
 <body>
   <header class="login-header">
-    <a href="{{ url_for('login') }}" class="login-brand" title="基于多端采集的农田卫士影像自动分析系统的设计与实现"><span class="login-brand-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V7m0 6C5 13 4 8 5 5c5 0 7 4 7 8Zm0 4c6 0 8-5 7-8-5 1-7 4-7 8Z"/></svg></span><strong>农田卫士</strong><span>河南农田监测工作台</span></a>
+    <a href="{{ url_for('login') }}" class="login-brand" title="基于YOLO的农田卫士影像自动分析系统的设计与实现"><span class="login-brand-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20V7m0 6C5 13 4 8 5 5c5 0 7 4 7 8Zm0 4c6 0 8-5 7-8-5 1-7 4-7 8Z"/></svg></span><strong>农田卫士</strong><span>河南农田监测工作台</span></a>
     <span class="local-mode"><span></span>本地工作空间</span>
   </header>
   <main class="login-layout">
@@ -26,31 +26,106 @@
       <div class="landscape-rule"></div>
       <span class="landscape-caption">田间影像 · 作物档案 · 巡田记录</span>
     </section>
-    <section class="login-card" aria-labelledby="login-title">
-      <div class="card-eyebrow"><span></span>农田监测工作台</div>
-      <h2 id="login-title">欢迎登录</h2>
-      <p class="login-intro">登录后管理田块、照片与处理任务。</p>
-      {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
-      <form id="login-form" method="post" action="{{ url_for('login') }}">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-        <input type="hidden" name="next" value="{{ next_path }}">
-        <label for="username">账号</label>
-        <div class="input-shell">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
-          <input id="username" name="username" value="{{ username }}" autocomplete="username" placeholder="请输入账号" maxlength="100" required autofocus>
+    <section class="login-card" aria-labelledby="login-title" data-initial-tab="{{ active_tab or 'login' }}">
+      <div class="card-eyebrow"><span></span>农田监测工作台 · 多角色权限协同</div>
+      <div class="auth-tabs" role="tablist" aria-label="登录与注册切换">
+        <button type="button" class="auth-tab {{ 'is-active' if (active_tab or 'login') == 'login' else '' }}" role="tab" aria-selected="{{ 'true' if (active_tab or 'login') == 'login' else 'false' }}" data-auth-tab="login">账号登录</button>
+        <button type="button" class="auth-tab {{ 'is-active' if active_tab == 'register' else '' }}" role="tab" aria-selected="{{ 'true' if active_tab == 'register' else 'false' }}" data-auth-tab="register">新用户注册</button>
+      </div>
+
+      <div id="panel-login" class="auth-panel {{ 'is-hidden' if active_tab == 'register' else '' }}">
+        <h2 id="login-title">欢迎登录</h2>
+        <p class="login-intro">不同身份登录后将进入对应权限的数据大屏与任务工作台。</p>
+        {% if error %}<div class="login-error" role="alert">{{ error }}</div>{% endif %}
+        <form id="login-form" method="post" action="{{ url_for('login') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ next_path }}">
+          <label for="username">账号</label>
+          <div class="input-shell">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg>
+            <input id="username" name="username" value="{{ username }}" autocomplete="username" placeholder="请输入账号" maxlength="100" required autofocus>
+          </div>
+          <label for="password">密码</label>
+          <div class="input-shell password-shell">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/></svg>
+            <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" maxlength="256" required>
+            <button id="password-toggle" type="button" aria-label="显示密码" aria-pressed="false">显示</button>
+          </div>
+          <div class="session-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4Z"/><path d="m8 12 3 3 5-6"/></svg><span>登录状态最长保留 12 小时 · 按岗位角色动态分配权限</span></div>
+          <button id="login-submit" class="login-submit" type="submit"><span>登录工作台</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        </form>
+
+        <div class="demo-accounts-box" aria-label="多角色演示账号快捷切换">
+          <div class="demo-accounts-head">
+            <strong>演示账号 · 点击一键切换登录</strong>
+            <span>统一密码 <code>123456</code></span>
+          </div>
+          <div class="demo-accounts-grid">
+            {% for acc in demo_accounts %}
+            <button type="button" class="demo-role-btn role-{{ acc.role }}" data-demo-user="{{ acc.username }}" data-demo-pass="123456" title="点击直接以「{{ acc.role_label }}」身份登录">
+              <div class="demo-role-top">
+                <span class="demo-role-tag">{{ acc.role_label }}</span>
+                <code class="demo-role-id">{{ acc.username }}</code>
+              </div>
+              <div class="demo-role-name">{{ acc.display_name }}</div>
+              <div class="demo-role-hint">{{ acc.hint }}</div>
+            </button>
+            {% endfor %}
+          </div>
         </div>
-        <label for="password">密码</label>
-        <div class="input-shell password-shell">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/></svg>
-          <input id="password" name="password" type="password" autocomplete="current-password" placeholder="请输入密码" maxlength="256" required>
-          <button id="password-toggle" type="button" aria-label="显示密码" aria-pressed="false">显示</button>
-        </div>
-        <div class="session-note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 4v6c0 5-8 10-8 10S4 17 4 12V6l8-4Z"/><path d="m8 12 3 3 5-6"/></svg><span>登录状态最长保留 12 小时</span></div>
-        <button id="login-submit" class="login-submit" type="submit"><span>登录工作台</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
-      </form>
+      </div>
+
+      <div id="panel-register" class="auth-panel {{ '' if active_tab == 'register' else 'is-hidden' }}">
+        <h2 id="register-title">注册新成员</h2>
+        <p class="login-intro">选择业务岗位后立即激活进入专属工作台（管理员由后台授予）。</p>
+        {% if reg_error %}<div class="login-error" role="alert">{{ reg_error }}</div>{% endif %}
+        <form id="register-form" method="post" action="{{ url_for('register') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="next" value="{{ next_path }}">
+          <div class="reg-row-two">
+            <div>
+              <label for="reg-username">登录账号</label>
+              <div class="input-shell compact-shell">
+                <input id="reg-username" name="username" value="{{ reg_form.username or '' }}" autocomplete="username" placeholder="3-64位字母/数字" minlength="3" maxlength="64" required>
+              </div>
+            </div>
+            <div>
+              <label for="reg-display">显示姓名</label>
+              <div class="input-shell compact-shell">
+                <input id="reg-display" name="display_name" value="{{ reg_form.display_name or '' }}" placeholder="如：李技术师" maxlength="80">
+              </div>
+            </div>
+          </div>
+          <label for="reg-role">岗位身份</label>
+          <div class="input-shell compact-shell select-shell">
+            <select id="reg-role" name="role" required>
+              {% for r in register_roles %}
+              <option value="{{ r.id }}" data-desc="{{ r.description }}" {{ 'selected' if (reg_form.role or 'agronomist') == r.id else '' }}>{{ r.label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <p id="reg-role-desc" class="reg-role-desc"></p>
+          <div class="reg-row-two">
+            <div>
+              <label for="reg-password">登录密码</label>
+              <div class="input-shell compact-shell">
+                <input id="reg-password" name="password" type="password" autocomplete="new-password" placeholder="至少 6 位" minlength="6" maxlength="128" required>
+              </div>
+            </div>
+            <div>
+              <label for="reg-confirm">确认密码</label>
+              <div class="input-shell compact-shell">
+                <input id="reg-confirm" name="confirm_password" type="password" autocomplete="new-password" placeholder="再次输入密码" minlength="6" maxlength="128" required>
+              </div>
+            </div>
+          </div>
+          <button id="register-submit" class="login-submit" type="submit"><span>注册并进入工作台</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>
+        </form>
+      </div>
+
       <p class="card-footer">农田有记录，守护有依据。</p>
     </section>
   </main>
-  <footer class="login-footer"><span title="基于多端采集的农田卫士影像自动分析系统的设计与实现">基于多端采集的农田卫士影像自动分析系统的设计与实现</span><span>田块与照片，尽在一个工作空间。</span></footer>
+  <footer class="login-footer"><span title="基于YOLO的农田卫士影像自动分析系统的设计与实现">基于YOLO的农田卫士影像自动分析系统的设计与实现</span><span>田块与照片，尽在一个工作空间。</span></footer>
 </body>
 </html>
