@@ -2203,7 +2203,7 @@ details > summary:hover {
   .v2-card,
   .lg-rail-card,
   .mr-drawer,
-  .fg-palette,
+  .fg-palette-modal,
   .gd-dock,
   dialog {
     backdrop-filter: none !important;
@@ -3246,7 +3246,7 @@ details > summary:hover {
   -webkit-backdrop-filter: blur(8px);
 }
 
-.fg-palette {
+.fg-palette-modal {
   border-radius: 28px;
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.90) 0%, rgba(246, 249, 255, 0.84) 100%);
   backdrop-filter: blur(30px) saturate(200%);
@@ -3255,7 +3255,7 @@ details > summary:hover {
   box-shadow: var(--shadow-float);
 }
 
-:root[data-theme="dark"] .fg-palette {
+:root[data-theme="dark"] .fg-palette-modal {
   background: linear-gradient(160deg, rgba(32, 34, 44, 0.90) 0%, rgba(20, 22, 28, 0.86) 100%);
   border-color: rgba(255, 255, 255, 0.16);
 }

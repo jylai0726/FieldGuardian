@@ -121,6 +121,14 @@
 
   function animateNumber(el, fromVal, toVal, formatter, duration = 420) {
     if (!el) return;
+    if (window.fgMotion?.rollNumberFromValue) {
+      window.fgMotion.rollNumberFromValue(el, fromVal, toVal, formatter, {
+        key: el.id || '',
+        duration,
+        flash: true,
+      });
+      return;
+    }
     const start = Number(fromVal);
     const end = Number(toVal);
     if (!Number.isFinite(start) || !Number.isFinite(end) || start === end) {
@@ -774,7 +782,13 @@
     animateNumber(row.querySelector('#cmd-kpi-score'), prevScore, avgScore, v => v.toFixed(1));
     cmdLastNumeric.avgScore = avgScore;
 
-    if (isTick) {
+    if (window.fgMotion?.rollNumber) {
+      window.fgMotion.rollNumber(row.querySelector('#cmd-kpi-fly'), `${flyable} / ${totalZones}`, { key: 'cmd-kpi-fly', flash: isTick });
+      window.fgMotion.rollNumber(row.querySelector('#cmd-kpi-loop'), `${pendingRx} / ${pendingFu}`, { key: 'cmd-kpi-loop', flash: isTick });
+      window.fgMotion.rollNumber(row.querySelector('#cmd-kpi-alerts'), String(totalAlerts), { key: 'cmd-kpi-alerts', flash: isTick, invertFlash: true });
+    }
+
+    if (isTick && !window.fgMotion) {
       row.querySelectorAll('[data-kpi="score"], [data-kpi="fly"], [data-kpi="alerts"], [data-kpi="loop"]').forEach(flashNode);
     }
   }
@@ -1358,7 +1372,9 @@
       if (pauseBtn) pauseBtn.textContent = '暂停 1s';
       if (pill) pill.classList.remove('is-paused');
       startCommandTimers();
-      refreshCommandData(false);
+      refreshCommandData(false).then(() => {
+        if (cmdOpen) window.fgMotion?.staggerEnter(ov.querySelectorAll('#cmd-kpi-row .cmd-kpi'), 4, 30);
+      });
     } else {
       stopCommandTimers();
       disposeCommandCharts();

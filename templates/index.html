@@ -8,52 +8,85 @@
   <title>农田卫士 · 智慧植保工作台</title>
   <link rel="icon" href="{{ url_for('static', filename='favicon.svg') }}" type="image/svg+xml">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20261231-v7') }}">
-  <script defer src="{{ url_for('static', filename='app.js', v='20261231-v7') }}"></script>
+  <script defer src="/static/motion-core.js?v=20270102-p1"></script>
+  <script defer src="/static/drag-feel.js?v=20270102-p2"></script>
+  <script defer src="{{ url_for('static', filename='app.js', v='20270102-p3') }}"></script>
   <link rel="stylesheet" href="/static/v2.css?v=20261227-p2">
-  <script defer src="/static/v2.js?v=20261231-90fps"></script>
+  <script defer src="/static/v2.js?v=20270102-p3"></script>
   <script defer src="/static/governance.js?v=20261231-v6"></script>
   <link rel="stylesheet" href="/static/dashboard.css?v=20261231-v7">
-  <script defer src="/static/dashboard.js?v=20261231-v7"></script>
+  <script defer src="/static/dashboard.js?v=20270102-p1"></script>
   <link rel="stylesheet" href="/static/theme.css?v=20261127-readability-v1">
   <script defer src="/static/insights.js?v=20261127-readability-v1"></script>
-  <script defer src="/static/fullscreen.js?v=20261127-readability-v1"></script>
+  <script defer src="/static/fullscreen.js?v=20270102-p3"></script>
   <link rel="stylesheet" href="/static/workflow.css?v=20261228-v4.4.1">
   <script defer src="/static/workflow.js?v=20261126-v1"></script>
   <script defer src="/static/drone-return.js?v=20261208-v2"></script>
   <link rel="stylesheet" href="/static/model-insights.css?v=20261231-specialized-v1">
   <link rel="stylesheet" href="/static/model-registry.css?v=20261231-specialized-v1">
-  <link rel="stylesheet" href="/static/disease-atlas.css?v=20261231-specialized-v1">
+  <link rel="stylesheet" href="/static/disease-atlas.css?v=20270102-p1">
   <link rel="stylesheet" href="/static/desktop.css?v=20261231-specialized-v1">
   <link rel="stylesheet" href="/static/linear-theme.css?v=20261228-v4.3.1">
   <link rel="stylesheet" href="/static/agent.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/guided-demo.css?v=20261229-v4.7">
   <link rel="stylesheet" href="/static/stage-b.css?v=20261231-v8">
-  <link rel="stylesheet" href="/static/liquid-glass-theme.css?v=20261229-lg-v5b">
-  <script defer src="/static/theme-toggle.js?v=20261229-lg-v5"></script>
+  <link rel="stylesheet" href="/static/liquid-glass-theme.css?v=20270102-p1">
+  <link rel="stylesheet" href="/static/motion-core.css?v=20270102-p1">
+  <link rel="stylesheet" href="/static/drag-feel.css?v=20270102-p2">
+  <link rel="stylesheet" href="/static/layout-polish.css?v=20270102-p3">
+  <script defer src="/static/theme-toggle.js?v=20270102-p3"></script>
   <script defer src="/static/liquid-glass-fx.js?v=20261229-lg-v5"></script>
+  <script defer src="/static/layout-polish.js?v=20270102-p3"></script>
   <script defer src="/static/vendor/echarts.min.js?v=5.6.0"></script>
-  <script defer src="/static/model-insights.js?v=20261231-specialized-v1"></script>
-  <script defer src="/static/model-registry.js?v=20261231-specialized-v1"></script>
-  <script defer src="/static/disease-atlas.js?v=20261231-specialized-v1"></script>
-  <script defer src="/static/desktop.js?v=20261208-v2.3"></script>
-  <script defer src="/static/agent.js?v=20261231-v6"></script>
+  <script defer src="/static/model-insights.js?v=20270102-p3"></script>
+  <script defer src="/static/model-registry.js?v=20270102-p3"></script>
+  <script defer src="/static/disease-atlas.js?v=20270102-p3"></script>
+  <script defer src="/static/desktop.js?v=20270102-p3"></script>
+  <script defer src="/static/agent.js?v=20270102-p3"></script>
   <script defer src="/static/guided-demo.js?v=20261229-v4.7"></script>
-  <script defer src="/static/stage-b.js?v=20261231-v8"></script>
+  <script defer src="/static/stage-b.js?v=20270102-p1"></script>
 </head>
 <body data-role="{{ role }}">
   <a class="skip-link" href="#main">跳至主要内容</a>
   <header class="topbar">
     <button id="menu-toggle" class="icon-button mobile-menu" aria-label="展开导航" aria-expanded="false"></button>
     <a href="#dashboard" class="brand" title="农田卫士智慧植保工作台"><span class="brand-icon" id="brand-icon"></span><strong>农田卫士</strong><span class="brand-divider"></span><span class="brand-sub">河南农田监测工作台</span></a>
-    <form id="global-search" class="global-search"><span id="search-icon"></span><input aria-label="搜索照片或任务" placeholder="搜索照片、任务名称…"><kbd>↵</kbd></form>
-    <button id="cmd-palette-toggle" class="topbar-kbd-btn" type="button" title="打开全局命令面板与分步演示 (Ctrl+K)"><span>命令</span><kbd>Ctrl+K</kbd></button>
+    <form id="global-search" class="global-search">
+      <span id="search-icon"></span>
+      <input aria-label="搜索照片、任务或按 Ctrl+K 打开命令面板" placeholder="搜索照片、任务或命令…">
+      <button id="cmd-palette-toggle" class="fg-search-cmd-trigger" type="button" title="打开全局命令面板 (Ctrl+K)"><kbd>Ctrl+K</kbd></button>
+    </form>
     <button id="command-toggle" class="topbar-cmd-btn" type="button" title="一键进入 16:9 全屏汇报指挥大屏 (Alt+P)"><span>全屏大屏</span></button>
     <button id="agent-toggle" class="topbar-agent-btn" type="button" title="随时打开 AI 农艺副驾驶 (Ctrl+J)"><span class="topbar-agent-dot"></span><span class="topbar-agent-label">✦ AI 副驾驶</span><kbd>Ctrl+J</kbd><span id="agent-alert-badge" class="topbar-alert-badge is-hidden" aria-label="主动预警数">0</span></button>
-    <button id="theme-toggle" class="icon-button" type="button" aria-label="切换深浅主题" aria-pressed="false" title="切换为强光投影浅色主题"></button>
-    <button id="fullscreen-toggle" class="icon-button" type="button" aria-label="进入全屏" aria-pressed="false" title="进入全屏"></button>
-    <button id="header-notifications" class="icon-button" aria-label="查看站内通知"></button>
-    <span class="topbar-divider"></span><span class="avatar">{{ (display_name or username)[0] }}</span><span class="account-name">{{ display_name or username }}</span><span class="role-badge role-{{ role }}">{{ role_label }}</span>
-    <button class="logout-button" data-action="logout" title="退出当前登录或切换演示角色账号">切换账号</button>
+    <button id="header-notifications" class="icon-button" aria-label="查看站内通知" title="查看站内通知"></button>
+    <div class="fg-user-menu-wrap">
+      <button id="fg-user-menu-btn" class="fg-user-trigger" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="fg-user-popover" title="账户、外观与系统偏好">
+        <span class="avatar">{{ (display_name or username)[0] }}</span>
+        <span class="account-name">{{ display_name or username }}</span>
+        <span class="role-badge role-{{ role }}">{{ role_label }}</span>
+        <span class="fg-user-caret" aria-hidden="true">▾</span>
+      </button>
+      <div id="fg-user-popover" class="fg-user-popover" role="menu" aria-label="账户与界面偏好">
+        <div class="fg-user-pop-head">
+          <div>
+            <strong>{{ display_name or username }}</strong>
+            <small>账号 {{ username }} · 本地工作台</small>
+          </div>
+          <span class="role-badge role-{{ role }}">{{ role_label }}</span>
+        </div>
+        <button id="theme-toggle" class="fg-menu-item" type="button" role="menuitem" aria-label="切换深浅主题" aria-pressed="false" title="切换深浅液态玻璃主题"></button>
+        <button id="fullscreen-toggle" class="fg-menu-item" type="button" role="menuitem" aria-label="进入全屏" aria-pressed="false" title="进入浏览器全屏"></button>
+        <button id="guided-demo-toggle" class="fg-menu-item" type="button" role="menuitem" title="启动 7 步只读业务流程演示">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>7 步分步演示</span>
+        </button>
+        <div class="fg-user-pop-divider" role="separator"></div>
+        <button class="logout-button fg-menu-item is-danger" type="button" role="menuitem" data-action="logout" title="退出当前登录或切换演示角色账号">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>切换账号 / 退出登录</span>
+        </button>
+      </div>
+    </div>
   </header>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">

@@ -234,22 +234,22 @@
       <section class="dash-kpi-grid" aria-label="核心运营指标">
         <button type="button" class="dash-kpi-card" data-dash-nav="${role === 'operator' ? 'upload' : 'analytics'}">
           <div class="dash-kpi-top"><span>累计监测影像</span>${icon('image')}</div>
-          <div class="dash-kpi-val">${summary.saved || 0}<small>张</small></div>
+          <div class="dash-kpi-val"><span data-fg-num-key="dash-saved" data-fg-num-flash="1">${summary.saved || 0}</span><small>张</small></div>
           <div class="dash-kpi-foot">已完成分析 ${summary.completed || 0} 张 · 覆盖 ${totalMu || 0} 亩示范田</div>
         </button>
         <button type="button" class="dash-kpi-card ${critAlerts > 0 ? 'is-warn' : 'is-good'}" data-dash-nav="${role === 'operator' ? 'closedloop' : 'routes'}">
           <div class="dash-kpi-top"><span>高危预警与待复核</span>${icon('bell')}</div>
-          <div class="dash-kpi-val">${critAlerts + warnAlerts}<small>条预警</small></div>
+          <div class="dash-kpi-val"><span data-fg-num-key="dash-alerts" data-fg-num-flash="1" data-fg-num-invert="1">${critAlerts + warnAlerts}</span><small>条预警</small></div>
           <div class="dash-kpi-foot">严重 ${critAlerts} 条 · 待人工复核 ${summary.pending_review || 0} 张</div>
         </button>
         <button type="button" class="dash-kpi-card ${flyableCount > 0 ? 'is-good' : 'is-warn'}" data-dash-nav="cockpit">
           <div class="dash-kpi-top"><span>全域适飞态势</span>${icon('weather')}</div>
-          <div class="dash-kpi-val">${flyableCount}/${zonesList.length}<small>区适飞</small></div>
+          <div class="dash-kpi-val"><span data-fg-num-key="dash-flyable" data-fg-num-flash="1">${flyableCount}/${zonesList.length}</span><small>区适飞</small></div>
           <div class="dash-kpi-foot">实时融合 Open-Meteo 气象与物理安全护栏</div>
         </button>
         <button type="button" class="dash-kpi-card ${roleKpi.cls}" data-dash-nav="${e(roleKpi.nav)}">
           <div class="dash-kpi-top"><span>${e(roleKpi.label)}</span>${icon('review')}</div>
-          <div class="dash-kpi-val">${e(roleKpi.val)}<small>${e(roleKpi.unit)}</small></div>
+          <div class="dash-kpi-val"><span data-fg-num-key="dash-role-kpi" data-fg-num-flash="1">${e(roleKpi.val)}</span><small>${e(roleKpi.unit)}</small></div>
           <div class="dash-kpi-foot">${e(roleKpi.foot)}</div>
         </button>
       </section>
@@ -423,8 +423,11 @@
 
   window.mountDashboardPage = () => {
     renderDashboardCharts();
+    window.fgMotion?.staggerEnter(document.querySelectorAll('.dash-feed-row'), 4, 28);
 
-    document.getElementById('dash-refresh-btn')?.addEventListener('click', () => {
+    const refreshBtn = document.getElementById('dash-refresh-btn');
+    refreshBtn?.addEventListener('click', () => {
+      window.fgMotion?.setButtonState(refreshBtn, 'loading', '刷新中…');
       if (typeof render === 'function') render();
     });
     document.getElementById('dash-open-fullscreen')?.addEventListener('click', () => {

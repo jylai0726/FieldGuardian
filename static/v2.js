@@ -121,10 +121,12 @@
     const cls = gradeColor(a.grade);
     const diseaseTxt = s ? `${s.primary_target} (${sevNames[lvl] || `${lvl}级`})` : '正常巡测 · 无告警';
     const tabsHtml = (zones || []).map(z => `<button type="button" class="lg-zone-chip ${z.id === active.id ? 'is-active' : ''}" data-lg-pick-zone="${e(z.id)}">${e(z.name)}</button>`).join('');
+    const fmt1 = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(1) : '-';
+    const fmt0 = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(0) : '-';
     return `
       <div class="lg-rail-head">
         <div>
-          <div class="v2-kicker">PARCEL TELEMETRY</div>
+          <div class="v2-kicker">地块实时遥测</div>
           <h3>${e(active.name)}</h3>
         </div>
         <span class="v2-grade-pill ${cls}">${e(a.grade || '-')} 级 · ${a.ml_score != null ? Number(a.ml_score).toFixed(1) : '-'}分</span>
@@ -133,8 +135,8 @@
       <div class="lg-rail-metrics">
         <div class="lg-rail-tile"><small>当前病害态势</small><strong>${e(diseaseTxt)}</strong></div>
         <div class="lg-rail-tile"><small>作物 / 面积 / 土壤</small><strong>${e(cropName(active.crop))} ${e(active.area_mu)}亩 · pH ${e(active.soil_ph ?? '-')}</strong></div>
-        <div class="lg-rail-tile"><small>实时温湿度</small><strong>${e(r.air_temp_c ?? '-')}℃ / ${e(r.air_humidity_pct ?? '-')}%</strong></div>
-        <div class="lg-rail-tile"><small>风速 / 阵风 / 降雨</small><strong>${e(r.wind_speed_ms ?? '-')} / ${e(r.wind_gust_ms ?? '-')} m/s · ${e(r.rainfall_mm ?? 0)}mm</strong></div>
+        <div class="lg-rail-tile"><small>实时温湿度</small><strong>${fmt1(r.air_temp_c)}℃ / ${fmt0(r.air_humidity_pct)}%</strong></div>
+        <div class="lg-rail-tile"><small>风速 / 阵风 / 降雨</small><strong>${fmt1(r.wind_speed_ms)} / ${fmt1(r.wind_gust_ms)} m/s · ${fmt1(r.rainfall_mm ?? 0)}mm</strong></div>
       </div>
       <div class="lg-rail-actions">
         <button type="button" class="btn primary" data-lg-ask-zone="${e(active.name)}">✦ 问 AI 副驾驶诊治</button>
@@ -165,7 +167,7 @@
     return `<span class="delta-tag ${n > 0 ? 'up' : 'down'}">${n > 0 ? '↑+' : '↓'}${n.toFixed(1)}${unit}</span>`;
   }
 
-  function renderFlightGauge(assess, reading, delta = null) {
+  function renderFlightGauge(assess, reading, delta = null, zoneId = '') {
     if (!assess) {
       return `<div class="v2-warning">尚未完成天气同步或适飞评估，请点击「同步实时天气并评估」。</div>`;
     }
@@ -180,6 +182,7 @@
     const pct = Math.max(4, Math.min(100, score));
     const dashTotal = 263.89;
     const dashOffset = (dashTotal * (1 - pct / 100)).toFixed(1);
+    const zKey = zoneId || assess.zone_id || '';
 
     return `
       <div class="wx-banner">
@@ -190,11 +193,11 @@
         <div class="flight-ring">
           <svg class="flight-ring-svg" viewBox="0 0 100 100" aria-hidden="true">
             <circle class="flight-ring-bg" cx="50" cy="50" r="42" />
-            <circle class="flight-ring-fg" cx="50" cy="50" r="42" stroke-dasharray="${dashTotal}" stroke-dashoffset="${dashOffset}" />
+            <circle class="flight-ring-fg" cx="50" cy="50" r="42" stroke-dasharray="${dashTotal}" stroke-dashoffset="${dashOffset}" ${zKey ? `data-fg-ring-key="zone-${e(zKey)}" data-fg-ring-target="${dashOffset}"` : ''} />
           </svg>
           <div class="flight-ring-inner">
             <span class="grade">${e(assess.grade)}级</span>
-            <span class="score">${score.toFixed(1)}分</span>
+            <span class="score" ${zKey ? `data-fg-num-key="zone-score-${e(zKey)}" data-fg-num-flash="1"` : ''}>${score.toFixed(1)}分</span>
           </div>
         </div>
         <div>
@@ -248,6 +251,7 @@
                 <span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s` : '停'}</span></span>
               </div>
               <div class="lg-glass-topbar-actions">
+                <button id="lg-motion-toggle" class="lg-glass-btn ${heroMotionPaused ? '' : 'is-active'}" type="button" aria-pressed="${heroMotionPaused ? 'false' : 'true'}" title="切换动态航拍微动效">${heroMotionPaused ? '动效已停' : '动态航拍'}</button>
                 <button class="lg-glass-btn" type="button" data-v2="sync-all">同步天气</button>
                 <button class="lg-glass-btn" type="button" data-v2="open-new-zone">+ 地区</button>
               </div>
@@ -267,14 +271,6 @@
                 <span>待审核 ${c.pending_routes || 0} · 闭环 ${c.efficacy_closed || 0}</span>
               </div>
             </div>
-
-            <nav class="lg-glass-dock" aria-label="快捷工作台入口">
-              <a class="lg-dock-btn" href="#showcase" title="查看 3D 系统工作流程">3D 流程</a>
-              <a class="lg-dock-btn" href="#upload" title="进入航拍采集与回传">航拍采集</a>
-              <a class="lg-dock-btn" href="#calendar" title="查阅作物病害图鉴与日历">病害图鉴</a>
-              <a class="lg-dock-btn" href="#analytics" title="查看识别结果分析">识别分析</a>
-              <button id="lg-motion-toggle" class="lg-dock-btn ${heroMotionPaused ? '' : 'is-active'}" type="button" aria-pressed="${heroMotionPaused ? 'false' : 'true'}" title="切换动态航拍微动效">${heroMotionPaused ? '动效已停' : '动态航拍'}</button>
-            </nav>
           </div>
         </div>
 
@@ -286,31 +282,29 @@
           <div class="lg-rail-card">
             <div class="lg-rail-head">
               <div>
-                <div class="v2-kicker">CLOSED-LOOP PIPELINE</div>
+                <div class="v2-kicker">闭环调度队列</div>
                 <h3>全闭环运行态势</h3>
               </div>
               <a href="#closedloop" class="btn link-btn">进入闭环 →</a>
             </div>
             <div class="lg-loop-list">
-              <a class="lg-loop-item" href="#routes"><small>待审核模型路由</small><strong>${c.pending_routes || 0}</strong></a>
-              <a class="lg-loop-item" href="#closedloop"><small>待签发智能处方</small><strong>${c.pending_prescriptions || 0}</strong></a>
-              <a class="lg-loop-item" href="#closedloop"><small>进行中无人喷洒</small><strong>${c.active_sprays || 0}</strong></a>
-              <a class="lg-loop-item" href="#closedloop"><small>待 24h 药效复检</small><strong>${c.pending_followups || 0}</strong></a>
+              <a class="lg-loop-item ${(c.pending_routes || 0) > 0 ? 'is-pending' : ''}" href="#routes"><small>待审核模型路由</small><strong>${c.pending_routes || 0}</strong></a>
+              <a class="lg-loop-item ${(c.pending_prescriptions || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>待签发智能处方</small><strong>${c.pending_prescriptions || 0}</strong></a>
+              <a class="lg-loop-item ${(c.active_sprays || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>进行中无人喷洒</small><strong>${c.active_sprays || 0}</strong></a>
+              <a class="lg-loop-item ${(c.pending_followups || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>待 24h 药效复检</small><strong>${c.pending_followups || 0}</strong></a>
             </div>
           </div>
 
-          <div class="lg-rail-card is-mist">
-            <div class="lg-rail-head">
-              <div>
-                <div class="v2-kicker">AI AGRONOMY COPILOT</div>
-                <h3>AI 农艺副驾驶速问</h3>
-              </div>
+          <div class="lg-rail-card is-mist lg-copilot-strip">
+            <div class="lg-copilot-strip-head">
+              <strong>✦ 场景速问 AI 副驾驶</strong>
+              <span class="small muted">点选直达对话抽屉</span>
             </div>
             <p id="lg-copilot-note" class="lg-copilot-note">${e(renderHeroCopilotNote(activeZone))}</p>
-            <form id="lg-copilot-quick-form" class="lg-copilot-form">
-              <input id="lg-copilot-quick-input" type="text" placeholder="问适飞窗口、病害鉴别或轮换处方…" aria-label="向 AI 农艺副驾驶提问">
-              <button type="submit">提问</button>
-            </form>
+            <div class="lg-copilot-chip-row">
+              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="结合未来 48 小时气象窗口，评估${e(activeZone?.name || '各监测区')}最佳适飞时段与作业建议。">✦ 48h 适飞窗口</button>
+              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="排查${e(activeZone?.name || '当前地块')}近期高危病害与土壤微肥风险，给出防控建议。">✦ 病害与微肥研判</button>
+            </div>
           </div>
         </aside>
       </section>
@@ -333,11 +327,11 @@
               </div>
               <div class="v2-row-tight">
                 <button class="btn primary" data-v2="sync-zone" data-zone="${e(z.id)}">同步实时天气</button>
-                ${!['zone_1','zone_2'].includes(z.id) ? `<button class="btn danger" data-v2="del-zone" data-zone="${e(z.id)}">移除</button>` : ''}
+                ${!['zone_1','zone_2'].includes(z.id) ? `<button class="btn danger" data-v2="del-zone" data-zone="${e(z.id)}" data-hold-confirm="800" data-hold-hint="高危操作：请长按 0.8 秒移除监测区域">移除<span class="fg-hold-badge">长按</span></button>` : ''}
               </div>
             </div>
 
-            <div data-zone-gauge="${e(z.id)}">${renderFlightGauge(a, r)}</div>
+            <div data-zone-gauge="${e(z.id)}">${renderFlightGauge(a, r, null, z.id)}</div>
 
             <div class="v2-presets">
               <span class="v2-muted v2-preset-label">快捷工况演练：</span>
@@ -491,14 +485,23 @@
       const res = await api('/api/zones/live-tick', {method:'POST', body:{}});
       window.v2Zones = res.zones || [];
       const flyEl = $('[data-kpi-flyable]');
-      if (flyEl) flyEl.textContent = `${res.zones_flyable} / ${res.zones_total}`;
+      if (flyEl) {
+        const flyTxt = `${res.zones_flyable} / ${res.zones_total}`;
+        if (window.fgMotion?.rollNumber) window.fgMotion.rollNumber(flyEl, flyTxt, { key: 'cockpit-flyable', flash: true });
+        else flyEl.textContent = flyTxt;
+      }
       refreshHeroFocus();
       for (const z of res.zones || []) {
         const gaugeWrap = $(`[data-zone-gauge="${z.id}"]`);
         if (gaugeWrap) {
-          gaugeWrap.innerHTML = renderFlightGauge(z.latest_assessment, z.latest_reading, res.deltas?.[z.id]);
+          gaugeWrap.innerHTML = renderFlightGauge(z.latest_assessment, z.latest_reading, res.deltas?.[z.id], z.id);
+          window.fgMotion?.scanAndRollNumbers(gaugeWrap);
+          const ringFg = gaugeWrap.querySelector('.flight-ring-fg[data-fg-ring-target]');
+          if (ringFg && window.fgMotion?.animateSvgRing) {
+            window.fgMotion.animateSvgRing(ringFg, Number(ringFg.dataset.fgRingTarget));
+          }
           const cardEl = gaugeWrap.closest('[data-zone-card]');
-          if (cardEl) {
+          if (cardEl && !window.fgMotion) {
             cardEl.classList.remove('v2-pulse');
             void cardEl.offsetWidth;
             cardEl.classList.add('v2-pulse');
@@ -778,7 +781,7 @@
             <div class="v2-actions">
               <button class="btn ${m.enabled ? '' : 'primary'}" data-v2="toggle-model" data-model="${e(m.model_id)}" data-enabled="${!m.enabled}">${m.enabled ? '停用模型' : '启用模型'}</button>
               ${m.enabled ? `<button class="btn" data-v2="test-model" data-model="${e(m.model_id)}" data-name="${e(m.name)}">传图试跑</button>` : ''}
-              ${!m.is_builtin ? `<button class="btn danger" data-v2="delete-model" data-model="${e(m.model_id)}">卸载插件</button>` : ''}
+              ${!m.is_builtin ? `<button class="btn danger" data-v2="delete-model" data-model="${e(m.model_id)}" data-hold-confirm="800" data-hold-hint="高危操作：请长按 0.8 秒卸载模型插件">卸载插件<span class="fg-hold-badge">长按</span></button>` : ''}
             </div>
           </section>`;
         }).join('')}
@@ -1390,7 +1393,13 @@
     const btn = event.target.closest('[data-v2]');
     if (!btn || btn.disabled) return;
     const act = btn.dataset.v2;
-    btn.disabled = true;
+    const instantActions = new Set(['open-new-zone', 'open-register-model', 'test-model', 'routes-tab', 'manual-dispatch', 'override-sev', 'eval-efficacy']);
+    if (!instantActions.has(act)) {
+      if (window.fgMotion?.setButtonState) window.fgMotion.setButtonState(btn, 'loading', '处理中…');
+      else btn.disabled = true;
+    } else {
+      btn.disabled = true;
+    }
     try {
       if (act === 'open-new-zone') { btn.disabled = false; openNewZoneDialog(); return; }
       if (act === 'open-register-model') { btn.disabled = false; openRegisterModelDialog(); return; }
@@ -1406,7 +1415,6 @@
         toast(`已同步 ${res.synced.length} 个地区实时天气${res.errors.length ? `（${res.errors.length} 个失败）` : ''}`);
         await render();
       } else if (act === 'del-zone') {
-        if (!confirm('确认移除该自定义监测区域？')) { btn.disabled = false; return; }
         await api(`/api/zones/${btn.dataset.zone}`, {method:'DELETE'});
         toast('监测区域已移除');
         await render();
@@ -1429,7 +1437,8 @@
       } else if (act === 'assess-spray') {
         const res = await api('/api/flight/assess', {method:'POST', body:{zone_id:btn.dataset.zone, mission_type:'spray'}});
         toast(`喷洒适喷校验：${res.grade}级（${res.ml_score}分）— ${res.hard_gate_reasons.length ? res.hard_gate_reasons.join('；') : res.summary}`, res.grade === 'D');
-        btn.disabled = false;
+        if (window.fgMotion?.setButtonState) window.fgMotion.setButtonState(btn, res.grade === 'D' ? 'error' : 'success', res.grade === 'D' ? '' : `${res.grade}级通过`);
+        else btn.disabled = false;
       } else if (act === 'approve-route') {
         const sel = document.querySelector(`[data-route-select="${btn.dataset.route}"]`);
         const modelId = sel ? sel.value : null;
@@ -1445,7 +1454,6 @@
         toast('模型状态已更新');
         await render();
       } else if (act === 'delete-model') {
-        if (!confirm('确认卸载该扩展模型插件？')) { btn.disabled = false; return; }
         await api(`/api/registry/models/${encodeURIComponent(btn.dataset.model)}`, {method:'DELETE'});
         toast('插件已卸载');
         await render();
@@ -1506,7 +1514,8 @@
       }
     } catch (err) {
       toast(err.message, true);
-      btn.disabled = false;
+      if (window.fgMotion?.setButtonState) window.fgMotion.setButtonState(btn, 'error');
+      else btn.disabled = false;
     }
   });
 })();

@@ -31,6 +31,9 @@ function switchAuthTab(tabName) {
   });
   if (panelLogin) panelLogin.classList.toggle('is-hidden', isReg);
   if (panelRegister) panelRegister.classList.toggle('is-hidden', !isReg);
+  const shownPanel = isReg ? panelRegister : panelLogin;
+  window.fgMotion?.triggerPageEnter(shownPanel);
+  requestAnimationFrame(() => window.fgMotion?.syncAllTabLenses(document));
   const focusEl = isReg ? document.querySelector('#reg-username') : usernameInput;
   if (focusEl) focusEl.focus();
 }

@@ -118,14 +118,19 @@
     // 3. Upgrade topbar fullscreen toggle & F11 to native OS window fullscreen
     const fsBtn = document.getElementById('fullscreen-toggle');
     if (fsBtn && typeof api.toggle_fullscreen === 'function') {
+      const syncDesktopFsLabel = (active) => {
+        fsBtn.setAttribute('aria-pressed', String(active));
+        fsBtn.title = active ? '退出桌面全屏（F11）' : '进入桌面全屏（F11）';
+        const span = fsBtn.querySelector('span');
+        if (span) span.textContent = active ? '退出桌面全屏' : '进入桌面全屏';
+      };
+      syncDesktopFsLabel(false);
       fsBtn.addEventListener('click', async (event) => {
         event.preventDefault();
         event.stopImmediatePropagation();
         const res = await api.toggle_fullscreen();
         if (res && res.ok) {
-          const active = Boolean(res.fullscreen);
-          fsBtn.setAttribute('aria-pressed', String(active));
-          fsBtn.title = active ? '退出桌面全屏（F11）' : '进入桌面全屏（F11）';
+          syncDesktopFsLabel(Boolean(res.fullscreen));
         }
       }, true);
     }

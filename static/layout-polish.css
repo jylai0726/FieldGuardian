@@ -1,0 +1,779 @@
+/* ==========================================================================
+ * FieldGuardian Phase 3 Layout, Information Architecture & Theme Polish
+ * 100% strict CSP safe (style-src 'self'), Light & Dark Liquid Glass unified.
+ * ========================================================================== */
+
+/* ==========================================================================
+ * 1. Consolidated Global Topbar (6 Balanced Anchors + User Account Popover)
+ * ========================================================================== */
+.topbar {
+  gap: 10px !important;
+  padding: 0 20px !important;
+}
+
+.topbar .brand {
+  margin-right: 4px;
+}
+
+/* Unified Command-Search Capsule (#global-search + embedded #cmd-palette-toggle) */
+.topbar .global-search {
+  margin-left: auto !important;
+  width: min(320px, 28vw) !important;
+  height: 36px;
+  padding: 0 6px 0 13px !important;
+  gap: 8px !important;
+}
+
+.topbar .global-search input {
+  font-size: 12.5px;
+}
+
+.topbar .global-search .fg-search-cmd-trigger {
+  flex-shrink: 0;
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 8px !important;
+  border-radius: 999px !important;
+  border: 1px solid rgba(15, 23, 42, 0.10) !important;
+  background: rgba(15, 23, 42, 0.05) !important;
+  box-shadow: none !important;
+  color: var(--muted, #63636c) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.topbar .global-search .fg-search-cmd-trigger:hover {
+  background: rgba(0, 122, 255, 0.12) !important;
+  border-color: rgba(0, 122, 255, 0.30) !important;
+  color: var(--lg-blue-deep, #005fd1) !important;
+  transform: none !important;
+}
+
+:root[data-theme="dark"] .topbar .global-search .fg-search-cmd-trigger {
+  background: rgba(255, 255, 255, 0.09) !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  color: #b4bece !important;
+}
+
+:root[data-theme="dark"] .topbar .global-search .fg-search-cmd-trigger:hover {
+  background: rgba(56, 189, 248, 0.18) !important;
+  color: #e6f3ff !important;
+}
+
+.topbar .global-search .fg-search-cmd-trigger kbd {
+  border: 0 !important;
+  background: transparent !important;
+  padding: 0 !important;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10.5px;
+  color: inherit;
+}
+
+/* Unified Notification Icon Pill across all routes */
+#header-notifications {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.88), rgba(244, 246, 252, 0.72));
+  box-shadow: var(--shadow-pill-clear);
+}
+
+:root[data-theme="dark"] #header-notifications {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.15);
+}
+
+/* User Account Capsule & Liquid Glass Popover Menu */
+.fg-user-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.fg-user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 3px 11px 3px 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.10);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(244, 246, 252, 0.76));
+  box-shadow: var(--shadow-pill-clear);
+  color: var(--text, #1d1d1f);
+  font-size: 12.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .fg-user-trigger {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #f1f5f9;
+}
+
+.fg-user-trigger .avatar {
+  width: 28px;
+  height: 28px;
+  font-size: 12px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.fg-user-trigger .account-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  font-weight: 600;
+}
+
+.fg-user-caret {
+  font-size: 11px;
+  opacity: 0.65;
+  transition: transform 180ms var(--fg-ease-out, ease-out);
+}
+
+.fg-user-trigger[aria-expanded="true"] .fg-user-caret {
+  transform: rotate(180deg);
+}
+
+.fg-user-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 1150;
+  width: 256px;
+  padding: 10px;
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(245, 248, 255, 0.90) 100%);
+  backdrop-filter: blur(26px) saturate(195%);
+  -webkit-backdrop-filter: blur(26px) saturate(195%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: var(--shadow-float, 0 22px 54px -16px rgba(15, 23, 42, 0.28));
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, -6px, 0) scale(0.968);
+  transform-origin: top right;
+  transition: opacity 160ms var(--fg-ease-out, ease-out), transform 190ms var(--fg-ease-out, ease-out), visibility 160ms;
+}
+
+:root[data-theme="dark"] .fg-user-popover {
+  background: linear-gradient(160deg, rgba(32, 35, 46, 0.95) 0%, rgba(20, 22, 30, 0.92) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.fg-user-popover.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.fg-user-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 10px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--soft-border, rgba(15, 23, 42, 0.08));
+}
+
+.fg-user-pop-head strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--text, #1d1d1f);
+}
+
+.fg-user-pop-head small {
+  display: block;
+  font-size: 11px;
+  color: var(--muted, #63636c);
+}
+
+.fg-user-popover .fg-menu-item {
+  width: 100% !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 10px !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  color: var(--text, #1d1d1f) !important;
+  font-size: 12.5px !important;
+  font-weight: 540 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: flex-start !important;
+  gap: 10px !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fg-user-popover .fg-menu-item::before {
+  display: none !important;
+}
+
+.fg-user-popover .fg-menu-item svg {
+  width: 16px;
+  height: 16px;
+  color: var(--muted, #63636c);
+  flex-shrink: 0;
+}
+
+.fg-user-popover .fg-menu-item:hover {
+  background: rgba(0, 122, 255, 0.09) !important;
+  color: var(--lg-blue-deep, #005fd1) !important;
+  transform: none !important;
+}
+
+.fg-user-popover .fg-menu-item:hover svg {
+  color: var(--lg-blue, #007aff);
+}
+
+:root[data-theme="dark"] .fg-user-popover .fg-menu-item {
+  color: #e2e8f0 !important;
+}
+
+:root[data-theme="dark"] .fg-user-popover .fg-menu-item:hover {
+  background: rgba(56, 189, 248, 0.14) !important;
+  color: #ffffff !important;
+}
+
+.fg-user-pop-divider {
+  height: 1px;
+  background: var(--soft-border, rgba(15, 23, 42, 0.08));
+  margin: 4px 4px;
+}
+
+.fg-user-popover .fg-menu-item.is-danger {
+  color: var(--red, #d91b42) !important;
+}
+
+.fg-user-popover .fg-menu-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.10) !important;
+  color: #dc2626 !important;
+}
+
+:root[data-theme="dark"] .fg-user-popover .fg-menu-item.is-danger {
+  color: #fda4af !important;
+}
+
+/* ==========================================================================
+ * 2. Cockpit Hero & Right Rail Deduplication + Pending Highlights (#cockpit)
+ * ========================================================================== */
+
+/* Eliminate redundant bottom-right FAB (persistent topbar #agent-toggle covers all pages) */
+#fg-agent-fab {
+  display: none !important;
+}
+
+/* Guarantee zero collision between Hero readout and top-right sync bar across laptop widths */
+@media (max-width: 1560px) {
+  .lg-hero-top-row {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .lg-glass-topbar {
+    position: relative !important;
+    top: auto !important;
+    right: auto !important;
+    order: -1;
+    align-self: flex-end;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
+.lg-loop-item.is-pending {
+  border-color: rgba(245, 158, 11, 0.36) !important;
+  background: rgba(245, 158, 11, 0.09) !important;
+}
+
+.lg-loop-item.is-pending strong {
+  color: #b45309 !important;
+}
+
+:root[data-theme="dark"] .lg-loop-item.is-pending {
+  background: rgba(245, 158, 11, 0.14) !important;
+  border-color: rgba(251, 191, 36, 0.36) !important;
+}
+
+:root[data-theme="dark"] .lg-loop-item.is-pending strong {
+  color: #fbbf24 !important;
+}
+
+/* Compact 1-row contextual AI prompt bar replacing redundant full AI ask box on Cockpit */
+.lg-copilot-strip {
+  padding: 12px 15px !important;
+  gap: 8px !important;
+}
+
+.lg-copilot-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lg-copilot-strip-head strong {
+  font-size: 13px;
+  color: var(--text, #1d1d1f);
+}
+
+.lg-copilot-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lg-copilot-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 122, 255, 0.22);
+  background: rgba(255, 255, 255, 0.84);
+  color: var(--lg-blue-deep, #005fd1);
+  font-size: 11.5px;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+:root[data-theme="dark"] .lg-copilot-chip {
+  background: rgba(50, 145, 255, 0.14);
+  border-color: rgba(90, 168, 255, 0.32);
+  color: #93c5fd;
+}
+
+.lg-zone-tabs {
+  gap: 6px !important;
+}
+
+.lg-zone-chip {
+  padding: 5px 11px !important;
+}
+
+/* ==========================================================================
+ * 3. Analytics First-Screen Density & Control Separation (#analytics)
+ * ========================================================================== */
+.ml-split-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 6px 12px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  background: var(--surface, rgba(255, 255, 255, 0.78));
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+}
+
+.ml-split-ribbon .ml-split-sep {
+  opacity: 0.35;
+}
+
+.ml-export-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--border-strong, rgba(15, 23, 42, 0.14));
+  margin: 0 2px;
+}
+
+.ml-export-btn {
+  border-style: dashed !important;
+  opacity: 0.86;
+}
+
+.ml-export-btn:hover {
+  opacity: 1;
+}
+
+.ml-kpi-alert-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  margin-left: 4px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 650;
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+:root[data-theme="dark"] .ml-kpi-alert-pill {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fbbf24;
+}
+
+.ml-mobile-filter-toggle {
+  display: none;
+}
+
+/* Normalize date input & select heights on Analytics filter bar for razor-straight baseline */
+#ml-filter-form {
+  align-items: end !important;
+}
+
+#ml-filter-form label {
+  margin: 0 !important;
+}
+
+#ml-filter-form input,
+#ml-filter-form select {
+  height: 34px !important;
+  min-height: 34px !important;
+  margin: 0 !important;
+  box-sizing: border-box;
+  line-height: 1.2;
+}
+
+#ml-filter-form .ml-filter-actions {
+  align-items: center;
+  height: 34px;
+}
+
+/* ==========================================================================
+ * 4. Disease Atlas & Calendar Compact Top Stack (#calendar)
+ * ========================================================================== */
+.da-compact-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 9px 14px;
+  border-radius: 14px;
+  background: var(--surface, rgba(255, 255, 255, 0.78));
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.08));
+  font-size: 12.5px;
+  color: var(--text-2, #3a3a42);
+}
+
+.da-compact-stats strong {
+  color: var(--text, #1d1d1f);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.da-compact-stats .da-stat-dot {
+  opacity: 0.3;
+}
+
+.da-filter-bar {
+  align-items: flex-end;
+}
+
+.da-filter-bar .da-filter-search {
+  flex: 1 1 260px;
+  min-width: 200px;
+}
+
+.da-filter-bar .da-filter-crop {
+  flex: 0 1 220px;
+}
+
+/* ==========================================================================
+ * 5. Model Registry 2-Column Alignment & Balanced 3-Column KPI Strip (#registry)
+ * ========================================================================== */
+.mr-summary-bar.is-three-col {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.mr-batch-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  background: var(--surface-2, rgba(15, 23, 42, 0.05));
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.10));
+  color: var(--muted, #63636c);
+}
+
+.mr-batch-chip code {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 11px;
+  color: var(--text, #1d1d1f);
+}
+
+/* Enforce identical vertical baseline for metric tiles across left/right Registry cards */
+.mr-card-top {
+  min-height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.mr-card .mr-card-meta {
+  min-height: 36px;
+}
+
+/* ==========================================================================
+ * 6. Upload Form Density & Compact Inline Hint (#upload)
+ * ========================================================================== */
+.fg-upload-hint-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  font-size: 11.5px;
+  color: var(--muted, #63636c);
+  background: rgba(0, 122, 255, 0.05);
+  border-bottom: 1px solid var(--soft-border, rgba(15, 23, 42, 0.06));
+}
+
+.fg-upload-hint-bar.is-warn {
+  background: rgba(245, 158, 11, 0.09);
+  color: #92400e;
+}
+
+:root[data-theme="dark"] .fg-upload-hint-bar.is-warn {
+  color: #fde68a;
+}
+
+.fg-upload-hint-bar svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#upload-metadata .form-grid {
+  gap: 10px 12px;
+  align-items: end;
+}
+
+#upload-metadata .form-field {
+  gap: 5px;
+}
+
+#upload-metadata .fg-label-row {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+#upload-metadata .form-field small {
+  display: none;
+}
+
+/* Higher contrast disabled primary CTA */
+.btn.primary:disabled {
+  opacity: 0.78 !important;
+  background: linear-gradient(180deg, #64748b 0%, #475569 100%) !important;
+  border-color: rgba(148, 163, 184, 0.4) !important;
+  color: #f8fafc !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Prevent dangling middot on wrapped Registry card kicker */
+.mr-card-kicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.mr-card-kicker .mr-kicker-ver {
+  flex-basis: auto;
+}
+
+/* ==========================================================================
+ * 7. AI Copilot Drawer: Auto-Collapsing Chips & Liquid Glass Blue Harmony
+ * ========================================================================== */
+.agent-quick-bar.is-collapsed {
+  display: none;
+}
+
+/* Harmonize Copilot drawer accent with Liquid Glass Blue outside Command Center */
+body:not(.command-center-open) .agent-drawer {
+  --accent: var(--lg-blue, #007aff);
+  --accent-soft: rgba(0, 122, 255, 0.11);
+  --accent-border: rgba(0, 122, 255, 0.30);
+}
+
+body:not(.command-center-open) .agent-brand-icon {
+  background: linear-gradient(155deg, #3b99ff 0%, #0a74ff 62%, #0058d6 100%) !important;
+  color: #ffffff !important;
+}
+
+body:not(.command-center-open) .agent-msg.user .agent-bubble {
+  background: linear-gradient(155deg, rgba(50, 145, 255, 0.94), rgba(8, 108, 242, 0.98)) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
+}
+
+/* Command Center event stream: prevent 4th card mid-text horizontal/vertical clipping */
+.cmd-event-list,
+#cmd-alert-list,
+.cmd-alerts-list {
+  overflow-y: auto;
+  padding-bottom: 10px;
+  scrollbar-width: thin;
+}
+
+/* ==========================================================================
+ * 8. Mobile (390px) Dedicated Layout Polish
+ * ========================================================================== */
+@media (max-width: 1180px) {
+  .topbar .global-search {
+    width: 210px !important;
+  }
+  .fg-user-trigger .role-badge {
+    display: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .topbar .global-search {
+    display: none !important;
+  }
+  .mr-summary-bar.is-three-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  /* Clean 390px topbar: menu + brand + AI + bell + compact avatar menu */
+  .topbar {
+    height: 54px !important;
+    padding: 0 12px !important;
+    gap: 6px !important;
+  }
+
+  .topbar .brand {
+    margin-right: auto;
+  }
+
+  .fg-user-trigger {
+    height: 32px;
+    padding: 2px 7px 2px 3px;
+    gap: 4px;
+  }
+
+  .fg-user-trigger .avatar {
+    display: inline-flex !important;
+    width: 26px;
+    height: 26px;
+  }
+
+  .fg-user-trigger .account-name,
+  .fg-user-trigger .role-badge {
+    display: none !important;
+  }
+
+  #header-notifications {
+    width: 32px;
+    height: 32px;
+  }
+
+  /* Hide desktop Ctrl+J kbd hint on mobile widths */
+  .topbar-agent-btn kbd {
+    display: none !important;
+  }
+
+  /* Hide inline pipe divider when Analytics summary ribbon wraps on mobile */
+  .ml-split-ribbon .ml-split-sep {
+    display: none;
+  }
+
+  /* Unbury Cockpit aerial farmland map on 390px mobile */
+  .lg-aerial-stage {
+    min-height: 0 !important;
+    padding: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden;
+    background: var(--panel-solid, #ffffff) !important;
+  }
+
+  :root[data-theme="dark"] .lg-aerial-stage {
+    background: rgba(24, 28, 38, 0.96) !important;
+  }
+
+  .lg-aerial-media {
+    position: relative !important;
+    inset: auto !important;
+    height: 175px !important;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .lg-aerial-atmosphere,
+  .lg-aerial-sunveil {
+    position: absolute !important;
+    height: 175px !important;
+    bottom: auto !important;
+  }
+
+  .lg-hero-top-row,
+  .lg-hero-bottom {
+    position: relative !important;
+    z-index: 2;
+    padding: 12px 14px !important;
+    background: transparent;
+  }
+
+  .lg-hero-top-row {
+    padding-bottom: 6px !important;
+  }
+
+  .lg-hero-readout .lg-hero-kicker,
+  .lg-hero-readout .lg-hero-title,
+  .lg-hero-readout .lg-hero-sub {
+    color: var(--text, #1d1d1f) !important;
+    text-shadow: none !important;
+  }
+
+  :root[data-theme="dark"] .lg-hero-readout .lg-hero-title {
+    color: #f8fafc !important;
+  }
+
+  .lg-hero-readout .lg-hero-sub {
+    color: var(--muted, #63636c) !important;
+  }
+
+  /* Analytics mobile collapsible filter so first chart appears above fold */
+  .ml-mobile-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #ml-filter-form.is-mobile-collapsed {
+    display: none;
+  }
+
+  .mr-card-top {
+    min-height: 0;
+  }
+
+  .mr-summary-bar.is-three-col {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .mr-summary-bar.is-three-col > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .da-filter-bar .da-filter-crop,
+  .da-filter-bar .da-filter-search {
+    flex: 1 1 100%;
+  }
+}

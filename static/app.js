@@ -141,18 +141,39 @@ function setFormError(form, message) {
   element.textContent = message;
 }
 function openDialog(content) {
+  dialog.classList.remove('is-closing');
   $('#dialog-content').innerHTML = content;
   if (!dialog.open) dialog.showModal();
+  window.fgMotion?.bindSmoothDetails(dialog);
+}
+function closeDialog() {
+  if (window.fgMotion?.closeDialogAnimated) window.fgMotion.closeDialogAnimated(dialog);
+  else if (dialog.open) dialog.close();
 }
 function dialogHead(title) { return `<div class="dialog-head"><h2>${esc(title)}</h2><button class="icon-button" data-action="close-dialog" aria-label="关闭详情">${icon('close')}</button></div>`; }
 
 let deleteIds = [], deleteReturnPhoto = null;
+async function deletePhotosDirectly(ids, triggerBtn = null) {
+  if (!ids.length) return;
+  if (triggerBtn) window.fgMotion?.setButtonState(triggerBtn, 'loading', '删除中…');
+  try {
+    await api('/api/photos/delete', {method:'POST', body:{ids}});
+    for (const photoId of ids) selected.delete(photoId);
+    queue = queue.filter(q => !ids.includes(q.photoId));
+    if (dialog.open) closeDialog();
+    toast(`已删除 ${ids.length} 张照片`);
+    await render();
+  } catch (error) {
+    if (triggerBtn) window.fgMotion?.setButtonState(triggerBtn, 'error');
+    toast(error.message, true);
+  }
+}
 async function confirmPhotoDeletion(ids) {
   if (!ids.length) return;
   const photos = await Promise.all(ids.map(id=>api(`/api/photos/${id}`)));
   deleteIds = ids;
   deleteReturnPhoto = dialog.open && ids.length===1 ? ids[0] : null;
-  openDialog(dialogHead(`删除${ids.length===1?'照片':` ${ids.length} 张照片`}`) + `<div class="dialog-body compact"><p>确定删除${ids.length===1?`照片「${esc(photos[0].filename)}」`:`这 ${ids.length} 张照片`}吗？</p><p class="small muted top-space">删除后将从照片库、任务照片、业务统计和关联通知列表中移除。原图及分析、复核历史保留归档。</p><div class="delete-file-list">${photos.map(p=>`<div>${icon('image')}<span>${esc(p.filename)}</span></div>`).join('')}</div><div class="form-actions"><button class="btn" data-action="cancel-delete" autofocus>取消</button><button class="btn danger solid-danger" data-action="confirm-delete">${icon('trash')}确认删除</button></div></div>`);
+  openDialog(dialogHead(`删除${ids.length===1?'照片':` ${ids.length} 张照片`}`) + `<div class="dialog-body compact"><p>确定删除${ids.length===1?`照片「${esc(photos[0].filename)}」`:`这 ${ids.length} 张照片`}吗？</p><p class="small muted top-space">删除后将从照片库、任务照片、业务统计和关联通知列表中移除。原图及分析、复核历史保留归档。</p><div class="delete-file-list">${photos.map(p=>`<div>${icon('image')}<span>${esc(p.filename)}</span></div>`).join('')}</div><div class="form-actions"><button class="btn" data-action="cancel-delete" autofocus>取消</button><button class="btn danger solid-danger" data-action="confirm-delete" data-hold-confirm="800" data-hold-hint="请长按 0.8 秒确认删除">${icon('trash')}长按确认删除</button></div></div>`);
   $('[data-action=cancel-delete]').focus();
 }
 
@@ -179,9 +200,12 @@ async function render() {
   $('#breadcrumb-current').textContent = displayTitle;
   document.title = `${displayTitle} · 农田卫士智慧植保工作台`;
   $$('#navigation a').forEach(a => {a.classList.toggle('active', a.hash === `#${currentPage}`); a.setAttribute('aria-current',a.hash === `#${currentPage}` ? 'page' : 'false');});
+  window.fgMotion?.syncAllTabLenses($('#navigation'));
   $('#sidebar').classList.remove('open');
   $('#menu-toggle').setAttribute('aria-expanded','false');
-  main.innerHTML = '<div class="loading">正在读取本地记录…</div>';
+  const hadContent = main.children.length > 0 && !main.querySelector(':scope > .loading');
+  if (!hadContent) main.innerHTML = '<div class="loading">正在读取本地记录…</div>';
+  window.fgMotion?.startRouteProgress();
   try {
     zones = await api('/api/zones');
     fields = zones;
@@ -198,6 +222,7 @@ async function render() {
     else html = await analyticsDashboard();
     if (ticket !== epoch) return;
     main.innerHTML = html;
+    window.fgMotion?.triggerPageEnter(main);
     if (currentPage === 'dashboard' && typeof mountDashboardPage === 'function') mountDashboardPage();
     if (currentPage === 'cockpit') mountCockpitPage();
     if (currentPage === 'upload') {
@@ -215,8 +240,16 @@ async function render() {
     if (currentPage === 'calendar') drawCalendar();
     if (currentPage === 'governance' && typeof mountGovernancePage === 'function') mountGovernancePage();
     if (currentPage === 'analytics') mountModelCharts();
+    requestAnimationFrame(() => {
+      if (ticket !== epoch) return;
+      window.fgMotion?.syncAllTabLenses(main);
+      window.fgMotion?.scanAndRollNumbers(main);
+      window.fgMotion?.bindSmoothDetails(main);
+    });
   } catch(error) {
     if (ticket === epoch) main.innerHTML = `<div class="panel error-page"><h2>暂时无法读取记录</h2><p>${esc(error.message)}</p><button class="btn top-space" data-action="refresh">${icon('retry')}重新读取</button></div>`;
+  } finally {
+    if (ticket === epoch) window.fgMotion?.endRouteProgress();
   }
 }
 
@@ -264,18 +297,17 @@ function uploadPage() {
   + `<div class="panel-tabs" role="tablist" aria-label="导入方式"><button role="tab" aria-selected="${uploadType==='local'}" data-action="upload-tab" data-type="local" class="${uploadType==='local'?'active':''}">${icon('upload')} 本地图片上传</button><button role="tab" aria-selected="${uploadType==='drone_import'}" data-action="upload-tab" data-type="drone_import" class="${uploadType==='drone_import'?'active':''}">${icon('drone')} 无人机航拍导入</button><button role="tab" aria-selected="${uploadType==='live_camera'}" data-action="upload-tab" data-type="live_camera" class="${uploadType==='live_camera'?'active':''}">${icon('image')} 实时无人机图传 (外接摄像头)</button></div>`
   + (uploadType==='live_camera' ? (typeof liveCameraShell === 'function' ? liveCameraShell() : '') : (
     (uploadType==='drone_import' ? '<div id="drone-return-root"></div>' : '')
-  + (uploadType==='drone_import' ? `<div class="notice warning">${icon('drone')}<div class="notice-text"><strong>手动航拍导入 · 实际无人机设备尚未接入</strong><p>从电脑选择已导出的航拍照片。任务信息会随照片保存，设备编号和航拍批次允许留空。</p></div></div>` : `<div class="notice neutral">${icon('info')}<div class="notice-text"><strong>原图存储在本机，模型未接入也能正常归档</strong><p>拍摄信息缺失时请留空；上传时间由系统实际记录。</p></div></div>`)
-  + `<div class="upload-layout"><div class="stack"><section class="panel"><div class="panel-head"><h2>选择${uploadType==='drone_import'?'航拍':''}照片</h2><span class="small muted">最多50张 / 单张20MB</span></div><input id="file-picker" type="file" accept=".jpg,.jpeg,.png,.webp" multiple hidden><div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="拖拽或选择照片">${icon('upload')}<h3>将照片拖到这里，或点击选择</h3><p>支持 JPG、JPEG、PNG、WebP 格式</p><span class="btn">${icon('plus')}选择${uploadType==='drone_import'?'航拍':''}照片</span><small>单张图片失败不影响其他照片保存</small></div><div id="upload-queue"></div><div class="upload-footer"><span id="queue-summary">尚未选择照片</span><div class="button-row"><button class="btn" data-action="reset-upload">新建一批</button><button class="btn primary" id="start-upload" data-action="start-upload">${icon('upload')}保存并建立任务</button></div></div></section>
+  + `<div class="upload-layout"><div class="stack"><section class="panel"><div class="panel-head"><h2>选择${uploadType==='drone_import'?'航拍':''}照片</h2><span class="small muted">最多50张 / 单张20MB</span></div><div class="fg-upload-hint-bar ${uploadType==='drone_import'?'is-warn':''}">${icon(uploadType==='drone_import'?'drone':'info')}<span>${uploadType==='drone_import'?'手动航拍导入 · 实际无人机尚未接入，设备编号与批次可留空':'原图存储在本机，支持离线归档与自动触发 Agent 选模'}</span></div><input id="file-picker" type="file" accept=".jpg,.jpeg,.png,.webp" multiple hidden><div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="拖拽或选择照片">${icon('upload')}<h3>将照片拖到这里，或点击选择</h3><p>支持 JPG、JPEG、PNG、WebP 格式</p><span class="btn">${icon('plus')}选择${uploadType==='drone_import'?'航拍':''}照片</span><small>单张图片失败不影响其他照片保存</small></div><div id="upload-queue"></div><div class="upload-footer"><span id="queue-summary">尚未选择照片</span><div class="button-row"><button class="btn" data-action="reset-upload">新建一批</button><button class="btn primary" id="start-upload" data-action="start-upload">${icon('upload')}保存并建立任务</button></div></div></section>
   <section class="panel"><div class="panel-head"><h2>上传任务记录</h2><button class="btn link-btn" data-action="refresh-upload-tasks">刷新</button></div><div id="upload-tasks"><div class="loading">正在读取任务…</div></div></section></div>
   <div class="stack"><section class="panel"><div class="panel-head"><h2>本次照片信息</h2><span class="small muted">按需填写</span></div><div class="panel-body"><form id="upload-metadata"><div class="form-grid">
-  <label class="form-field full">任务名称<span class="optional">可选</span><input name="name" maxlength="100" placeholder="留空将按上传时间命名"></label>
-  <label class="form-field full">关联监测区域<select name="zone_id">${zoneOptions(zones[0]?.id || '')}</select><small>绑定监测区域后，上传自动触发模拟 Agent 路由选模与病情分级。</small></label>
-  <label class="form-field full">登记作物<span class="optional">可选</span><select name="crop">${cropOptions(zones[0]?.crop || '')}</select><small>选择监测区域后自动带出对应作物，可调整。</small></label>
-  <label class="form-field full">照片拍摄时间<span class="optional">可选 · 北京时间</span><input type="datetime-local" name="captured_at"><small>不知道真实拍摄时间时保持留空。</small></label>
-  <label class="form-field full">照片来源<select name="source">${options(sourceLabels,uploadType==='drone_import'?'drone':'unknown')}</select></label>
-  ${uploadType==='drone_import'?'<label class="form-field full">无人机编号<span class="optional">可选</span><input name="drone_id" maxlength="100" placeholder="未提供可留空"></label><label class="form-field full">航拍批次<span class="optional">可选</span><input name="batch" maxlength="100" placeholder="未提供可留空"></label>':''}
-  <label class="check-label full"><input type="checkbox" name="auto_analyze" checked><span>保存后提交分析<br><small>模型未发布时显示“等待模型”。</small></span></label>
-  <label class="check-label full"><input type="checkbox" name="is_demo"><span>标记为模拟资料<br><small>只用于流程演示，从真实业务统计中排除。</small></span></label></div></form></div></section><section class="panel"><div class="panel-head"><h2>保存后的流程</h2></div><div class="panel-body"><ol class="help-list"><li>原图与上传记录保存至本机。</li><li>每张照片关联本次上传任务。</li><li>自动识别作物，再调用对应病害模型；模型不可用时保留“等待模型”。</li><li>进入照片详情可人工复核。</li><li>确认病害后创建站内处理通知。</li></ol></div></section></div></div>`
+  <label class="form-field full"><span class="fg-label-row">任务名称<span class="optional">可选</span></span><input name="name" maxlength="100" placeholder="留空将按上传时间命名"></label>
+  <label class="form-field full"><span class="fg-label-row">关联监测区域</span><select name="zone_id">${zoneOptions(zones[0]?.id || '')}</select></label>
+  <label class="form-field"><span class="fg-label-row">登记作物<span class="optional">可选</span></span><select name="crop">${cropOptions(zones[0]?.crop || '')}</select></label>
+  <label class="form-field"><span class="fg-label-row">照片来源</span><select name="source">${options(sourceLabels,uploadType==='drone_import'?'drone':'unknown')}</select></label>
+  <label class="form-field full"><span class="fg-label-row">照片拍摄时间<span class="optional">可选 · 北京时间</span></span><input type="datetime-local" name="captured_at"></label>
+  ${uploadType==='drone_import'?'<label class="form-field"><span class="fg-label-row">无人机编号<span class="optional">可选</span></span><input name="drone_id" maxlength="100" placeholder="可留空"></label><label class="form-field"><span class="fg-label-row">航拍批次<span class="optional">可选</span></span><input name="batch" maxlength="100" placeholder="可留空"></label>':''}
+  <label class="check-label full"><input type="checkbox" name="auto_analyze" checked><span>保存后提交分析（自动识别作物与病害）</span></label>
+  <label class="check-label full"><input type="checkbox" name="is_demo"><span>标记为模拟资料（从真实业务统计中排除）</span></label></div></form></div></section><section class="panel"><div class="panel-head"><h2>保存后的流程</h2></div><div class="panel-body"><ol class="help-list"><li>原图与上传记录保存至本机并关联任务。</li><li>自动识别作物并路由对应病害模型。</li><li>照片详情支持人工复核与确认处方通知。</li></ol></div></section></div></div>`
   ));
 }
 function phonePairingDialog() {
@@ -286,24 +318,63 @@ function phonePairingDialog() {
 let phonePairingTimer;
 function phonePairingResult(data) {
   clearInterval(phonePairingTimer);
-  openDialog(dialogHead('手机扫码连接') + `<div class="dialog-body compact"><div class="notice">${icon('check')}<div class="notice-text"><strong>用手机相机扫描二维码</strong><p>${data.connection_mode==='public'?'支持手机流量或任意 Wi-Fi，无需同一局域网。':'手机和电脑需连接同一 Wi-Fi。'}连接约30分钟后过期。</p></div></div><div id="phone-pairing-live" class="phone-pairing-status">等待手机上传 · 0 张已保存</div><div class="phone-qr-wrap"><img class="phone-qr" src="${esc(data.qr_url)}" alt="手机上传连接二维码"><span class="small muted">扫码打开手机航拍照片上传页</span></div><label class="form-field">手机上传地址<input id="phone-pairing-url" readonly value="${esc(data.url)}"></label><div class="button-row top-space"><button class="btn" data-action="copy-phone-url">复制地址</button><button class="btn danger" data-action="revoke-phone-pairing" data-id="${data.id}">断开连接</button><button class="btn" data-action="close-dialog">关闭</button></div><p class="small muted top-space">任务 #${data.task_id} 已建立。上传数量自动更新，可在“上传任务记录”查看照片。</p></div>`);
+  openDialog(dialogHead('手机扫码连接') + `<div class="dialog-body compact"><div class="notice">${icon('check')}<div class="notice-text"><strong>用手机相机扫描二维码</strong><p>${data.connection_mode==='public'?'支持手机流量或任意 Wi-Fi，无需同一局域网。':'手机和电脑需连接同一 Wi-Fi。'}连接约30分钟后过期。</p></div></div><div id="phone-pairing-live" class="phone-pairing-status">等待手机上传 · 0 张已保存</div><div class="phone-qr-wrap"><img class="phone-qr" src="${esc(data.qr_url)}" alt="手机上传连接二维码"><span class="small muted">扫码打开手机航拍照片上传页</span></div><label class="form-field">手机上传地址<input id="phone-pairing-url" readonly value="${esc(data.url)}"></label><div class="button-row top-space"><button class="btn" data-action="copy-phone-url">复制地址</button><button class="btn danger" data-action="revoke-phone-pairing" data-id="${data.id}" data-hold-confirm="800" data-hold-hint="高危操作：请长按 0.8 秒断开手机连接">断开连接<span class="fg-hold-badge">长按</span></button><button class="btn" data-action="close-dialog">关闭</button></div><p class="small muted top-space">任务 #${data.task_id} 已建立。上传数量自动更新，可在“上传任务记录”查看照片。</p></div>`);
   phonePairingTimer=setInterval(async()=>{
     const element=$('#phone-pairing-live');if(!dialog.open||!element){clearInterval(phonePairingTimer);return;}
     try{const value=await api(`/api/phone-pairings/${data.id}`);element.textContent=value.active?`连接有效 · ${value.uploaded} 张已保存${value.failed?' · '+value.failed+' 张失败':''}`:'连接已到期或撤销';if(!value.active)clearInterval(phonePairingTimer);}catch(error){element.textContent=error.message;}
   },2500);
 
 }
+function syncQueueIndices() {
+  const list = $('#upload-queue-list');
+  if (!list) return;
+  [...list.querySelectorAll(':scope > .queue-item')].forEach((row, idx) => {
+    row.dataset.queueIdx = String(idx);
+    const badgeEl = row.querySelector('.fg-queue-order');
+    if (badgeEl) badgeEl.textContent = String(idx + 1);
+    const img = row.querySelector('img[data-preview]');
+    if (img) img.dataset.preview = String(idx);
+    const rmBtn = row.querySelector('[data-action="remove-file"]');
+    if (rmBtn) rmBtn.dataset.index = String(idx);
+  });
+}
 function drawQueue() {
   const element = $('#upload-queue');
   if (!element) return;
-  element.innerHTML = queue.length ? `<div class="queue-heading"><span>本次队列 · ${queue.length} 张</span><span>${uploadTaskId ? '任务 #'+uploadTaskId : '尚未入库'}</span></div>` + queue.map((q,i)=>`<div class="queue-item">${q.url ? `<img src="${q.url}" alt="所选照片预览" data-preview="${i}">` : `<span class="queue-placeholder">${icon('image')}</span>`}<div class="queue-info"><strong>${esc(q.file.name)}</strong><small>${(q.file.size/1024/1024).toFixed(2)} MB · ${esc(q.status || '待上传')}</small>${q.error ? `<small class="error-text">${esc(q.error)}</small>`:''}</div>${q.photoId ? `<button class="btn link-btn" data-action="photo" data-id="${q.photoId}">详情</button>`:''}${!q.saved && !uploading ? `<button class="icon-button" aria-label="移除 ${esc(q.file.name)}" data-action="remove-file" data-index="${i}">${icon('close')}</button>`:''}</div>`).join('') : '';
-  $('#queue-summary').textContent = queue.length ? `${queue.filter(q=>q.saved).length} / ${queue.length} 张已保存` : '尚未选择照片';
+  const gripSvg = window.fgDrag?.GRIP_SVG || '';
+  const sortHint = queue.length > 1 && !uploading ? '<span class="fg-sort-hint">可拖拽手柄或按 ↑↓ 调整识别顺序</span>' : '';
+  element.innerHTML = queue.length
+    ? `<div class="queue-heading"><span>本次队列 · ${queue.length} 张</span>${sortHint}<span>${uploadTaskId ? '任务 #' + uploadTaskId : '尚未入库'}</span></div><div id="upload-queue-list" class="fg-sortable-list">` +
+      queue.map((q, i) => `<div class="queue-item fg-sortable-item" data-queue-idx="${i}" data-saved="${q.saved ? '1' : '0'}">${!q.saved && !uploading ? `<button type="button" class="fg-drag-handle" aria-label="拖动或按上下键调整 ${esc(q.file.name)} 顺序" title="拖动或按 ↑↓ 调整顺序">${gripSvg}</button>` : ''}<span class="fg-queue-order">${i + 1}</span>${q.url ? `<img src="${q.url}" alt="所选照片预览" data-preview="${i}">` : `<span class="queue-placeholder">${icon('image')}</span>`}<div class="queue-info"><strong>${esc(q.file.name)}</strong><small>${(q.file.size / 1024 / 1024).toFixed(2)} MB · ${esc(q.status || '待上传')}</small>${q.error ? `<small class="error-text">${esc(q.error)}</small>` : ''}</div>${q.photoId ? `<button class="btn link-btn" data-action="photo" data-id="${q.photoId}">详情</button>` : ''}${!q.saved && !uploading ? `<button class="icon-button" aria-label="移除 ${esc(q.file.name)}" data-action="remove-file" data-index="${i}">${icon('close')}</button>` : ''}</div>`).join('') +
+      '</div>'
+    : '';
+  const listEl = $('#upload-queue-list');
+  if (listEl && window.fgDrag?.makeSortable) {
+    window.fgDrag.makeSortable(listEl, {
+      itemSelector: '.queue-item',
+      handleSelector: '.fg-drag-handle',
+      canDrag: el => !uploading && el.dataset.saved !== '1',
+      onReorder: (from, to) => {
+        if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return;
+        const [moved] = queue.splice(from, 1);
+        queue.splice(to, 0, moved);
+        syncQueueIndices();
+      },
+    });
+  }
+  const sumEl = $('#queue-summary');
+  const nextSummary = queue.length ? `${queue.filter(q=>q.saved).length} / ${queue.length} 张已保存` : '尚未选择照片';
+  if (sumEl) {
+    if (window.fgMotion?.rollNumber && queue.length) window.fgMotion.rollNumber(sumEl, nextSummary, { key: 'upload-queue-summary' });
+    else sumEl.textContent = nextSummary;
+  }
   $('#start-upload').disabled = uploading || !queue.some(q=>!q.saved && !q.invalid);
   $('#start-upload').innerHTML = uploading ? `${icon('clock')}正在保存…` : `${icon('upload')}${uploadTaskId ? '重试未保存项' : '保存并建立任务'}`;
   $$('#upload-metadata input, #upload-metadata select').forEach(x=>{x.disabled=!!uploadTaskId || uploading;});
 }
 function addFiles(files) {
   if (uploading) return;
+  const prevLen = queue.length;
   for (const file of files) {
     if (queue.length >= 50) { toast('每批最多选择50张照片',true); break; }
     if (queue.some(q=>q.file.name===file.name && q.file.size===file.size && q.file.lastModified===file.lastModified)) continue;
@@ -311,6 +382,10 @@ function addFiles(files) {
     queue.push({file,url:invalid?null:URL.createObjectURL(file),invalid,error:invalid?'格式不支持或大小超过20MB，请移除后重新选择':null});
   }
   drawQueue();
+  if (queue.length > prevLen && window.fgMotion?.staggerEnter) {
+    const added = $$('#upload-queue-list > .queue-item').slice(prevLen);
+    window.fgMotion.staggerEnter(added, 6, 28);
+  }
 }
 function resetUpload() {
   queue.forEach(q=>{if(q.url)URL.revokeObjectURL(q.url);});
@@ -321,9 +396,13 @@ function bindUpload() {
   $('#file-picker').addEventListener('change',event=>{addFiles(event.target.files);event.target.value='';});
   dropzone.addEventListener('click',()=>$('#file-picker').click());
   dropzone.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file-picker').click();}});
-  dropzone.addEventListener('dragover',event=>{event.preventDefault();dropzone.classList.add('dragging');});
-  dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('dragging'));
-  dropzone.addEventListener('drop',event=>{event.preventDefault();dropzone.classList.remove('dragging');addFiles(event.dataTransfer.files);});
+  if (window.fgDrag?.enhanceDropzone) {
+    window.fgDrag.enhanceDropzone(dropzone, { onDropFiles: addFiles });
+  } else {
+    dropzone.addEventListener('dragover',event=>{event.preventDefault();dropzone.classList.add('dragging');});
+    dropzone.addEventListener('dragleave',()=>dropzone.classList.remove('dragging'));
+    dropzone.addEventListener('drop',event=>{event.preventDefault();dropzone.classList.remove('dragging');addFiles(event.dataTransfer.files);});
+  }
   $('#upload-metadata [name=zone_id]')?.addEventListener('change',event=>{
     const zone=zones.find(z=>String(z.id)===event.target.value);
     $('#upload-metadata [name=crop]').value=zone?.crop || '';
@@ -388,12 +467,17 @@ async function photosPage(reviewOnly) {
   const labels=[...new Set(config.crops.filter(c=>!photoFilters.crop||c.id===photoFilters.crop).flatMap(c=>c.labels))];
   return heading(reviewOnly?'人工复核':'照片库',reviewOnly?'查看模型候选并确认或修正；判断不清时要求补拍。':'查看原图、上传来源和分析状态，每一次复核都保留记录。',uploadLink(),true)
   + `<form id="photo-filters" class="toolbar"><input name="q" type="search" placeholder="搜索文件名、任务名或照片编号" aria-label="搜索照片" value="${esc(photoFilters.q)}"><select name="crop" aria-label="筛选作物">${cropOptions(photoFilters.crop,'全部作物')}</select><select name="source" aria-label="筛选来源">${options(sourceLabels,photoFilters.source,'全部来源')}</select><select name="analysis_status" aria-label="筛选分析状态">${options(analysisLabels,photoFilters.analysis_status,'全部分析状态')}</select>${reviewOnly?'':`<select name="review_status" aria-label="筛选复核状态">${options(reviewLabels,photoFilters.review_status,'全部复核状态')}</select>`}<select name="region" aria-label="筛选地区">${options(Object.fromEntries(regions.map(x=>[x,x])),photoFilters.region,'全部地区')}</select><select name="label" aria-label="筛选人工病害结论">${options(Object.fromEntries(labels.map(x=>[x,x])),photoFilters.label,'全部人工结论')}</select><label>拍摄起始<input name="captured_from" type="date" value="${esc(photoFilters.captured_from)}"></label><label>拍摄截至<input name="captured_to" type="date" value="${esc(photoFilters.captured_to)}"></label><label>上传起始<input name="uploaded_from" type="date" value="${esc(photoFilters.uploaded_from)}"></label><label>上传截至<input name="uploaded_to" type="date" value="${esc(photoFilters.uploaded_to)}"></label><button class="btn" type="submit">${icon('search')}筛选</button><button class="btn link-btn" type="button" data-action="clear-filters">重置</button></form>
-  <div class="library-controls"><div class="inline-gap"><label class="check-label"><input type="checkbox" data-action="select-all" aria-label="选择本页全部照片" ${result.items.length&&result.items.every(p=>selected.has(p.id))?'checked':''}>共 ${result.total} 张</label><span id="selected-count">已选 ${selected.size} 张</span><button class="btn" data-action="batch-analyze" ${selected.size?'':'disabled'}>${icon('model')}提交分析</button><button class="btn danger" data-action="batch-delete" ${selected.size?'':'disabled'}>${icon('trash')}删除所选</button></div><div class="segmented"><button aria-label="缩略图视图" class="${photoView==='grid'?'active':''}" data-action="view-grid">${icon('dashboard')}</button><button aria-label="列表视图" class="${photoView==='list'?'active':''}" data-action="view-list">${icon('list')}</button></div></div>
-  ${result.items.length ? photoView==='grid' ? `<div class="photo-grid">${result.items.map(p=>`<article class="photo-card"><input type="checkbox" class="photo-select" aria-label="选择 ${esc(p.filename)}" data-photo-select="${p.id}" ${selected.has(p.id)?'checked':''}><button class="photo-open" data-action="photo" data-id="${p.id}">${p.upload_status==='success'?`<img class="photo-image" src="/api/photos/${p.id}/image" alt="${esc(p.filename)}" loading="lazy">`:`<div class="photo-image empty-state">${icon('image')}<p>上传失败 · 可重选文件</p></div>`}<div class="photo-content"><strong>${esc(p.filename)}</strong><small>${esc(cropName(p.registered_crop))} · ${esc(p.field_name||'未关联区域')}</small><div class="photo-badges">${analysisBadge(p)}${p.is_demo?badge('模拟','demo'):reviewBadge(p.review_status)}</div></div></button><div class="photo-card-actions"><button class="btn link-btn danger" data-action="delete-photo" data-id="${p.id}">${icon('trash')}删除照片</button></div></article>`).join('')}</div>` : `<section class="panel"><div class="table-wrap"><table><thead><tr><th></th><th>照片</th><th>作物 / 田块</th><th>来源</th><th>分析</th><th>复核</th><th>拍摄时间</th><th>上传时间</th><th>操作</th></tr></thead><tbody>${result.items.map(p=>`<tr><td><input type="checkbox" aria-label="选择 ${esc(p.filename)}" data-photo-select="${p.id}" ${selected.has(p.id)?'checked':''}></td><td><button class="btn link-btn" data-action="photo" data-id="${p.id}">${esc(p.filename)}</button>${p.is_demo?badge('模拟','demo'):''}<div class="table-sub">PHOTO-${p.id} · ${esc(p.task_name)}</div></td><td>${esc(cropName(p.registered_crop))}<div class="table-sub">${esc(p.field_name||'未关联区域')}</div></td><td>${sourceLabels[p.source]}</td><td>${analysisBadge(p)}</td><td>${reviewBadge(p.review_status)}</td><td class="small muted">${esc(when(p.captured_at))}</td><td class="small muted">${esc(when(p.created_at))}</td><td><button class="btn link-btn danger" data-action="delete-photo" data-id="${p.id}">删除</button></td></tr>`).join('')}</tbody></table></div></section>` : `<section class="panel">${empty(reviewOnly?'没有符合条件的待复核照片':'还没有符合条件的照片','可以调整筛选条件，或上传一批新的田间照片。',uploadLink())}</section>`}
+  <div class="library-controls"><div class="inline-gap"><label class="check-label"><input type="checkbox" data-action="select-all" aria-label="选择本页全部照片" ${result.items.length&&result.items.every(p=>selected.has(p.id))?'checked':''}>共 ${result.total} 张</label><span id="selected-count">已选 ${selected.size} 张</span><button class="btn" data-action="batch-analyze" ${selected.size?'':'disabled'}>${icon('model')}提交分析</button><button class="btn danger" data-action="batch-delete" data-hold-confirm="800" data-hold-hint="高危删除：请长按 0.8 秒直接删除所选照片" ${selected.size?'':'disabled'}>${icon('trash')}删除所选<span class="fg-hold-badge">长按</span></button></div><div class="segmented"><button aria-label="缩略图视图" class="${photoView==='grid'?'active':''}" data-action="view-grid">${icon('dashboard')}</button><button aria-label="列表视图" class="${photoView==='list'?'active':''}" data-action="view-list">${icon('list')}</button></div></div>
+  ${result.items.length ? photoView==='grid' ? `<div class="photo-grid">${result.items.map(p=>`<article class="photo-card"><input type="checkbox" class="photo-select" aria-label="选择 ${esc(p.filename)}" data-photo-select="${p.id}" ${selected.has(p.id)?'checked':''}><button class="photo-open" data-action="photo" data-id="${p.id}">${p.upload_status==='success'?`<img class="photo-image" src="/api/photos/${p.id}/image" alt="${esc(p.filename)}" loading="lazy">`:`<div class="photo-image empty-state">${icon('image')}<p>上传失败 · 可重选文件</p></div>`}<div class="photo-content"><strong>${esc(p.filename)}</strong><small>${esc(cropName(p.registered_crop))} · ${esc(p.field_name||'未关联区域')}</small><div class="photo-badges">${analysisBadge(p)}${p.is_demo?badge('模拟','demo'):reviewBadge(p.review_status)}</div></div></button><div class="photo-card-actions"><button class="btn link-btn danger" data-action="delete-photo" data-id="${p.id}" data-hold-confirm="800" data-hold-hint="高危删除：请长按 0.8 秒删除该照片">${icon('trash')}删除照片<span class="fg-hold-badge">长按</span></button></div></article>`).join('')}</div>` : `<section class="panel"><div class="table-wrap"><table><thead><tr><th></th><th>照片</th><th>作物 / 田块</th><th>来源</th><th>分析</th><th>复核</th><th>拍摄时间</th><th>上传时间</th><th>操作</th></tr></thead><tbody>${result.items.map(p=>`<tr><td><input type="checkbox" aria-label="选择 ${esc(p.filename)}" data-photo-select="${p.id}" ${selected.has(p.id)?'checked':''}></td><td><button class="btn link-btn" data-action="photo" data-id="${p.id}">${esc(p.filename)}</button>${p.is_demo?badge('模拟','demo'):''}<div class="table-sub">PHOTO-${p.id} · ${esc(p.task_name)}</div></td><td>${esc(cropName(p.registered_crop))}<div class="table-sub">${esc(p.field_name||'未关联区域')}</div></td><td>${sourceLabels[p.source]}</td><td>${analysisBadge(p)}</td><td>${reviewBadge(p.review_status)}</td><td class="small muted">${esc(when(p.captured_at))}</td><td class="small muted">${esc(when(p.created_at))}</td><td><button class="btn link-btn danger" data-action="delete-photo" data-id="${p.id}" data-hold-confirm="800" data-hold-hint="高危删除：请长按 0.8 秒删除该照片">长按删除</button></td></tr>`).join('')}</tbody></table></div></section>` : `<section class="panel">${empty(reviewOnly?'没有符合条件的待复核照片':'还没有符合条件的照片','可以调整筛选条件，或上传一批新的田间照片。',uploadLink())}</section>`}
   <div class="pagination"><button class="btn" data-action="photo-prev" ${result.page<=1?'disabled':''}>上一页</button><span>第 ${result.page} / ${result.pages} 页</span><button class="btn" data-action="photo-next" ${result.page>=result.pages?'disabled':''}>下一页</button></div>`;
 }
 function updateSelectedCount() {
-  $('#selected-count').textContent=`已选 ${selected.size} 张`;
+  const el = $('#selected-count');
+  const txt = `已选 ${selected.size} 张`;
+  if (el) {
+    if (window.fgMotion?.rollNumber) window.fgMotion.rollNumber(el, txt, { key: 'photo-selected-count' });
+    else el.textContent = txt;
+  }
   $('[data-action=batch-analyze]').disabled=!selected.size;
   $('[data-action=batch-delete]').disabled=!selected.size;
 }
@@ -427,7 +511,7 @@ async function showPhoto(id) {
     const text = `${esc(b.label)} ${(Number(b.confidence||0)*100).toFixed(0)}%`;
     return `<g><rect class="photo-overlay-rect" x="${rx}" y="${ry}" width="${rw}" height="${rh}" rx="6"/><rect class="photo-overlay-label-bg" x="${rx}" y="${(tagY - 30).toFixed(1)}" width="${Math.min(360, Math.max(120, text.length * 18))}" height="30" rx="4"/><text class="photo-overlay-label-txt" x="${(Number(rx) + 8).toFixed(1)}" y="${(tagY - 8).toFixed(1)}">${text}</text></g>`;
   }).join('')}</svg>` : '';
-  openDialog(dialogHead(`照片 #${id} · ${p.filename}`) + `<div class="dialog-body"><div class="inline-gap bottom-space">${analysisBadge(p)}${reviewBadge(p.review_status)}${sev ? badge(`严重度 ${sev.severity_level}级 · ${sev.grade_label}`, sev.severity_level>=3?'red':sev.severity_level>=1?'yellow':'green') : ''}${p.is_demo?badge('模拟资料','demo'):badge('真实业务')}<button class="btn danger delete-detail" data-action="delete-photo" data-id="${id}">${icon('trash')}删除照片</button></div><div class="detail-grid"><div>${p.upload_status==='success'?`<div class="photo-overlay-wrap"><img id="detail-photo-img" class="detail-photo" data-orig-src="/api/photos/${id}/image" data-explain-src="/api/photos/${id}/explain.jpg" data-mode="orig" src="/api/photos/${id}/image" alt="${esc(p.filename)}">${overlayHtml}</div><dl class="detail-meta"><dt>原始文件</dt><dd>${esc(p.filename)}</dd><dt>像素 / 大小</dt><dd>${p.width} × ${p.height} / ${(p.size/1024/1024).toFixed(2)} MB</dd><dt>关联任务</dt><dd><button class="btn link-btn" data-action="task" data-id="${p.task_id}">#${p.task_id} ${esc(p.task_name)}</button></dd><dt>监测区域 / 地区</dt><dd>${esc(p.field_name||'未关联')} / ${esc(p.region||'未提供')}</dd><dt>登记作物</dt><dd>${esc(cropName(p.registered_crop))}</dd>${sev?`<dt>病斑面积占比</dt><dd>${(Number(sev.lesion_area_ratio||0)*100).toFixed(1)}% · 检出 ${sev.detection_count||0} 处</dd>`:''}<dt>拍摄来源</dt><dd>${sourceLabels[p.source]} · 本地上传渠道</dd><dt>上传时间</dt><dd>${esc(when(p.created_at))}</dd></dl><div class="v2-row"><a href="/api/photos/${id}/image?download=1" class="btn">${icon('download')}下载原图</a><button type="button" class="btn" id="toggle-gradcam-btn" data-action="toggle-gradcam">查看 Grad-CAM 热力图</button></div>`:`<div class="panel">${empty('照片尚未保存',esc(p.error||'上传失败'),'','image')}<div class="panel-body"><form id="retry-upload-form" data-id="${id}" data-task="${p.task_id}"><label class="form-field">重新选择图片<input type="file" name="file" required accept=".jpg,.jpeg,.png,.webp"></label><button class="btn primary top-space" type="submit">重试上传到原任务</button></form></div></div>`}<details class="top-space"><summary class="small muted">照片追溯记录（${p.events.length}）</summary>${timeline(p.events)}</details></div><div>
+  openDialog(dialogHead(`照片 #${id} · ${p.filename}`) + `<div class="dialog-body"><div class="inline-gap bottom-space">${analysisBadge(p)}${reviewBadge(p.review_status)}${sev ? badge(`严重度 ${sev.severity_level}级 · ${sev.grade_label}`, sev.severity_level>=3?'red':sev.severity_level>=1?'yellow':'green') : ''}${p.is_demo?badge('模拟资料','demo'):badge('真实业务')}<button class="btn danger delete-detail" data-action="delete-photo" data-id="${id}" data-hold-confirm="800" data-hold-hint="高危删除：请长按 0.8 秒删除该照片">${icon('trash')}删除照片<span class="fg-hold-badge">长按</span></button></div><div class="detail-grid"><div>${p.upload_status==='success'?`<div class="photo-overlay-wrap"><img id="detail-photo-img" class="detail-photo" data-orig-src="/api/photos/${id}/image" data-explain-src="/api/photos/${id}/explain.jpg" data-mode="orig" src="/api/photos/${id}/image" alt="${esc(p.filename)}">${overlayHtml}</div><dl class="detail-meta"><dt>原始文件</dt><dd>${esc(p.filename)}</dd><dt>像素 / 大小</dt><dd>${p.width} × ${p.height} / ${(p.size/1024/1024).toFixed(2)} MB</dd><dt>关联任务</dt><dd><button class="btn link-btn" data-action="task" data-id="${p.task_id}">#${p.task_id} ${esc(p.task_name)}</button></dd><dt>监测区域 / 地区</dt><dd>${esc(p.field_name||'未关联')} / ${esc(p.region||'未提供')}</dd><dt>登记作物</dt><dd>${esc(cropName(p.registered_crop))}</dd>${sev?`<dt>病斑面积占比</dt><dd>${(Number(sev.lesion_area_ratio||0)*100).toFixed(1)}% · 检出 ${sev.detection_count||0} 处</dd>`:''}<dt>拍摄来源</dt><dd>${sourceLabels[p.source]} · 本地上传渠道</dd><dt>上传时间</dt><dd>${esc(when(p.created_at))}</dd></dl><div class="v2-row"><a href="/api/photos/${id}/image?download=1" class="btn">${icon('download')}下载原图</a><button type="button" class="btn" id="toggle-gradcam-btn" data-action="toggle-gradcam">查看 Grad-CAM 热力图</button></div>`:`<div class="panel">${empty('照片尚未保存',esc(p.error||'上传失败'),'','image')}<div class="panel-body"><form id="retry-upload-form" data-id="${id}" data-task="${p.task_id}"><label class="form-field">重新选择图片<input type="file" name="file" required accept=".jpg,.jpeg,.png,.webp"></label><button class="btn primary top-space" type="submit">重试上传到原任务</button></form></div></div>`}<details class="top-space"><summary class="small muted">照片追溯记录（${p.events.length}）</summary>${timeline(p.events)}</details></div><div>
   <section class="detail-section"><h3>模型分析 ${last?`<span class="mono">${esc(last.model_version)}</span>`:''}</h3><div class="inner">${p.error?`<div class="form-error">${esc(p.error)}</div>`:''}${last ? `<div class="prediction"><strong>作物：${esc(cropName(last.crop))}</strong><div class="candidate"><span>作物置信度</span><span>${(last.confidence*100).toFixed(1)}%</span></div><div class="mono">${esc(when(last.created_at))} · 版本 ${esc(last.model_version)}</div>${sorted.map(c=>`<div class="candidate"><span>${esc(c.label)}</span><span>${(c.confidence*100).toFixed(1)}%</span></div>`).join('')}<p class="muted small top-space">${esc(p.review_reason||'模型输出需人工确认')}。置信度不表示病情严重程度。</p></div>`:`<div class="notice neutral">${icon('model')}<div class="notice-text"><strong>${p.upload_status==='failed'?'请先保存照片':'等待模型'}</strong><p>尚无模型预测。未生成作物识别、病害结论或置信度。</p></div></div>`}${p.upload_status==='success'?`<button class="btn top-space" data-action="analyze" data-id="${id}">${icon('retry')}提交 / 重试分析</button>`:''}${p.predictions.length>1?`<details class="top-space"><summary class="small">历次模型输出（${p.predictions.length}）</summary>${p.predictions.map(pr=>`<div class="review-history"><span class="mono">${esc(pr.model_version)}</span> · ${esc(when(pr.created_at))}<p>${esc(cropName(pr.crop))} · ${esc(pr.payload.disease_candidates.map(c=>`${c.label} ${(c.confidence*100).toFixed(1)}%`).join(' / '))}</p></div>`).join('')}</details>`:''}</div></section>
   ${p.upload_status==='success'?`<section class="detail-section"><h3>人工复核与登记</h3><div class="inner"><form id="review-form" data-id="${id}"><div class="form-grid"><label class="form-field full">复核操作<select name="action"><option value="corrected">人工登记 / 修正类别</option>${last?'<option value="confirmed">确认模型首选结果</option>':''}<option value="uncertain">无法判断</option><option value="reshoot">要求补拍</option></select></label><label class="form-field">作物<select name="crop">${cropOptions(initialCrop,'请选择',true)}</select></label><label class="form-field">人工判断类别<select name="label">${labelsFor(initialCrop,initialLabel)}</select></label><label class="form-field full">复核人员<input name="reviewer" required maxlength="80" placeholder="请输入姓名"></label><label class="form-field full">备注<span class="optional">可选</span><textarea name="note" rows="2" maxlength="2000" placeholder="记录观察依据、需补充的信息或补拍要求"></textarea></label></div><p class="small muted top-space">人工记录独立保存，不覆盖模型原始输出。</p><div class="form-actions"><button class="btn primary" type="submit">${icon('check')}保存人工复核</button></div></form></div></section>`:''}
   ${review?`<section class="detail-section"><h3>复核记录（${p.reviews.length}）</h3><div class="inner">${p.reviews.map(r=>`<div class="review-history"><strong>${esc(r.reviewer)} · ${esc(reviewLabels[r.action])}</strong><p>${r.crop?esc(cropName(r.crop))+' / '+esc(r.label):'未给出病害结论'}</p><p>${esc(r.note||'未填写备注')}</p><small>${esc(when(r.created_at))} · ${r.prediction_id?'关联预测 #'+r.prediction_id:'独立人工登记，无模型预测'}</small></div>`).join('')}</div></section><button class="btn blue" data-action="notify" data-id="${id}" ${['confirmed','corrected'].includes(review.action)&&review.label&&review.label!=='健康'?'':'disabled'}>${icon('bell')}按最新复核生成站内处理通知</button><p class="small muted top-space">药物品种和配比待人工确认。通知只保存在站内。</p>`:''}
@@ -497,13 +581,13 @@ document.addEventListener('click',async event=>{
   if(action==='scope'||action==='select-all')return;
   if(uploading&&!['close-dialog'].includes(action)){toast('正在保存照片，请等待本批完成');return;}
   try {
-    if(action==='close-dialog')dialog.close();
-    else if(action==='refresh')await render();
-    else if(action==='logout'){button.disabled=true;await api('/api/auth/logout',{method:'POST'});location.assign('/login');}
-    else if(action==='delete-photo')await confirmPhotoDeletion([id]);
-    else if(action==='batch-delete')await confirmPhotoDeletion([...selected]);
-    else if(action==='cancel-delete'){if(deleteReturnPhoto)await showPhoto(deleteReturnPhoto);else dialog.close();}
-    else if(action==='confirm-delete'){button.disabled=true;await api('/api/photos/delete',{method:'POST',body:{ids:deleteIds}});const count=deleteIds.length;for(const photoId of deleteIds){selected.delete(photoId);}queue=queue.filter(q=>!deleteIds.includes(q.photoId));dialog.close();deleteIds=[];deleteReturnPhoto=null;toast(`已删除 ${count} 张照片`);await render();}
+    if(action==='close-dialog')closeDialog();
+    else if(action==='refresh'){window.fgMotion?.setButtonState(button,'loading','刷新中…');await render();}
+    else if(action==='logout'){window.fgMotion?.setButtonState(button,'loading','退出中…');await api('/api/auth/logout',{method:'POST'});location.assign('/login');}
+    else if(action==='delete-photo')await deletePhotosDirectly([id], button);
+    else if(action==='batch-delete')await deletePhotosDirectly([...selected], button);
+    else if(action==='cancel-delete'){if(deleteReturnPhoto)await showPhoto(deleteReturnPhoto);else closeDialog();}
+    else if(action==='confirm-delete'){window.fgMotion?.setButtonState(button,'loading','删除中…');await api('/api/photos/delete',{method:'POST',body:{ids:deleteIds}});const count=deleteIds.length;for(const photoId of deleteIds){selected.delete(photoId);}queue=queue.filter(q=>!deleteIds.includes(q.photoId));closeDialog();deleteIds=[];deleteReturnPhoto=null;toast(`已删除 ${count} 张照片`);await render();}
     else if(action==='new-field')editField();
     else if(action==='edit-field')editField(id);
     else if(action==='photo')await showPhoto(id);
@@ -512,20 +596,20 @@ document.addEventListener('click',async event=>{
     else if(action==='remove-file'){const [q]=queue.splice(Number(button.dataset.index),1);if(q.url)URL.revokeObjectURL(q.url);drawQueue();}
     else if(action==='reset-upload'){resetUpload();await render();}
     else if(action==='upload-tab'){uploadType=button.dataset.type;resetUpload();await render();}
-    else if(action==='refresh-upload-tasks')await loadUploadTasks();
-    else if(action==='retry-task'){button.disabled=true;const r=await api(`/api/tasks/${id}/retry`,{method:'POST'});toast(r.message);await showTask(id);if(currentPage==='upload')await loadUploadTasks();}
-    else if(action==='analyze'){button.disabled=true;const p=await api(`/api/photos/${id}/analyze`,{method:'POST'});toast(p.analysis_status==='waiting_model'?'模型尚未接入，照片继续等待；未生成预测':analysisLabels[p.analysis_status],p.analysis_status==='failed');await showPhoto(id);}
-    else if(action==='notify'){button.disabled=true;const result=await api(`/api/photos/${id}/notifications`,{method:'POST'});toast(result.duplicate?'这条复核记录已有站内任务':'已生成站内处理任务 #'+result.id);dialog.close();location.hash='notifications';if(currentPage==='notifications')await render();}
+    else if(action==='refresh-upload-tasks'){window.fgMotion?.setButtonState(button,'loading','刷新中…');await loadUploadTasks();window.fgMotion?.setButtonState(button,'success','已刷新');}
+    else if(action==='retry-task'){window.fgMotion?.setButtonState(button,'loading','重试中…');const r=await api(`/api/tasks/${id}/retry`,{method:'POST'});toast(r.message);await showTask(id);if(currentPage==='upload')await loadUploadTasks();}
+    else if(action==='analyze'){window.fgMotion?.setButtonState(button,'loading','分析中…');const p=await api(`/api/photos/${id}/analyze`,{method:'POST'});toast(p.analysis_status==='waiting_model'?'模型尚未接入，照片继续等待；未生成预测':analysisLabels[p.analysis_status],p.analysis_status==='failed');await showPhoto(id);}
+    else if(action==='notify'){window.fgMotion?.setButtonState(button,'loading','生成中…');const result=await api(`/api/photos/${id}/notifications`,{method:'POST'});toast(result.duplicate?'这条复核记录已有站内任务':'已生成站内处理任务 #'+result.id);closeDialog();location.hash='notifications';if(currentPage==='notifications')await render();}
     else if(action==='view-grid'||action==='view-list'){photoView=action==='view-grid'?'grid':'list';await render();}
     else if(action==='clear-filters'){photoFilters={};photoPage=1;selected.clear();await render();}
     else if(action==='photo-prev'||action==='photo-next'){photoPage+=action==='photo-prev'?-1:1;selected.clear();await render();}
-    else if(action==='batch-analyze'){button.disabled=true;let failed=0;for(const photoId of selected){try{await api(`/api/photos/${photoId}/analyze`,{method:'POST'});}catch{failed++;}}toast(`${selected.size} 张已提交。${failed?failed+' 张提交失败，请检查照片状态。':config.model_connected?'请核对实际分析状态。':'缺少模型的照片继续等待。'}`,!!failed);await render();}
+    else if(action==='batch-analyze'){window.fgMotion?.setButtonState(button,'loading','提交中…');let failed=0;for(const photoId of selected){try{await api(`/api/photos/${photoId}/analyze`,{method:'POST'});}catch{failed++;}}toast(`${selected.size} 张已提交。${failed?failed+' 张提交失败，请检查照片状态。':config.model_connected?'请核对实际分析状态。':'缺少模型的照片继续等待。'}`,!!failed);await render();}
     else if(action==='month'){$$('.month').forEach(b=>b.classList.toggle('active',b===button));drawCalendar();}
     else if(action==='add-crop')openDialog(dialogHead('添加作物草稿')+'<div class="dialog-body compact"><form id="crop-form"><label class="form-field">作物名称<input name="name" required maxlength="40" placeholder="只创建名称，类别和模型保持待配置"></label><p class="small muted top-space">草稿作物可归档照片，尚不能执行分析。</p><div class="form-actions"><button type="button" class="btn" data-action="close-dialog">取消</button><button class="btn primary" type="submit">保存草稿</button></div></form></div>');
     else if(action==='open-phone-pairing')phonePairingDialog();
-    else if(action==='copy-phone-url'){const input=$('#phone-pairing-url');input.select();if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else document.execCommand('copy');toast('手机连接地址已复制');}
-    else if(action==='revoke-phone-pairing'){await api(`/api/phone-pairings/${id}`,{method:'DELETE'});dialog.close();toast('手机连接已断开');}
-  }catch(error){toast(error.message,true);button.disabled=false;}
+    else if(action==='copy-phone-url'){const input=$('#phone-pairing-url');input.select();if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(input.value);else document.execCommand('copy');window.fgMotion?.setButtonState(button,'success','已复制');toast('手机连接地址已复制');}
+    else if(action==='revoke-phone-pairing'){window.fgMotion?.setButtonState(button,'loading','断开中…');await api(`/api/phone-pairings/${id}`,{method:'DELETE'});closeDialog();toast('手机连接已断开');}
+  }catch(error){toast(error.message,true);window.fgMotion?.setButtonState(button,'error');}
 });
 
 document.addEventListener('input',event=>{
@@ -553,7 +637,7 @@ document.addEventListener('submit',async event=>{
   try{
     if(form.id==='field-form'){
       await api(form.dataset.id?`/api/fields/${form.dataset.id}`:'/api/fields',{method:form.dataset.id?'PATCH':'POST',body:formObject(form)});
-      dialog.close();toast('田块资料已保存');await render();
+      closeDialog();toast('田块资料已保存');await render();
     }else if(form.id==='photo-filters'){
       photoFilters=formObject(form);photoPage=1;selected.clear();await render();
     }else if(form.id==='review-form'){
@@ -565,7 +649,7 @@ document.addEventListener('submit',async event=>{
       const result=await api(`/api/tasks/${form.dataset.task}/photos`,{method:'POST',body:data});
       toast('照片已保存到原任务');await showPhoto(result.id);await render();
     }else if(form.id==='crop-form'){
-      await api('/api/crops',{method:'POST',body:formObject(form)});config=await api('/api/config');dialog.close();toast('作物草稿已保存');await render();
+      await api('/api/crops',{method:'POST',body:formObject(form)});config=await api('/api/config');closeDialog();toast('作物草稿已保存');await render();
     }else if(form.id==='phone-pairing-form'){
       const data=formObject(form);data.zone_id=data.zone_id||null;data.is_demo=form.elements.is_demo.checked;
       const pairing=await api('/api/phone-pairings',{method:'POST',body:data});phonePairingResult(pairing);
@@ -603,7 +687,7 @@ document.addEventListener('click',event=>{
 });
 window.addEventListener('beforeunload',event=>{if(uploading){event.preventDefault();event.returnValue='';}});
 window.addEventListener('hashchange',()=>{selected.clear();photoPage=1;if(!uploading)render();});
-dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)dialog.close();}});
+dialog.addEventListener('click',event=>{if(event.target===dialog){const box=dialog.getBoundingClientRect();if(event.clientX<box.left||event.clientX>box.right||event.clientY<box.top||event.clientY>box.bottom)closeDialog();}});
 function initializeWorkbench(){
   api('/api/config').then(value=>{
     config=value;

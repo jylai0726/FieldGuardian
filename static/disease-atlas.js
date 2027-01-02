@@ -50,7 +50,7 @@
           <p class="da-card-summary">${e(d.symptom_summary)}</p>
         </div>
         <div class="da-card-foot">
-          <button type="button" class="btn primary" data-da="open-detail" data-did="${e(d.disease_id)}">查看档案</button>
+          <button type="button" class="btn" data-da="open-detail" data-did="${e(d.disease_id)}">查看档案</button>
           <button type="button" class="btn" data-da="add-compare" data-did="${e(d.disease_id)}">病害对比</button>
         </div>
       </article>`;
@@ -62,15 +62,17 @@
     const healthy = a.healthy_controls || [];
     const gaps = a.image_gaps || [];
     return `
-      <div class="mr-summary-bar">
-        <div class="mr-stat-pill"><small>病害档案数</small><strong>${a.total_diseases} 类</strong></div>
-        <div class="mr-stat-pill"><small>健康对照类</small><strong>${a.total_healthy} 类</strong></div>
-        <div class="mr-stat-pill"><small>授权实拍图 · 另有 ${a.total_reference_images} 张鉴别参考</small><strong>${a.total_verified_images} 张</strong></div>
-        <div class="mr-stat-pill"><small>图片待补齐类别（目标 3–5 张）</small><strong>${gaps.length} 类</strong></div>
+      <div class="da-compact-stats" aria-label="病害档案概览">
+        <span>病害档案 <strong>${a.total_diseases}</strong> 类</span>
+        <span class="da-stat-dot" aria-hidden="true">·</span>
+        <span>健康对照 <strong>${a.total_healthy}</strong> 类</span>
+        <span class="da-stat-dot" aria-hidden="true">·</span>
+        <span>授权实拍 <strong>${a.total_verified_images}</strong> 张（鉴别参考 ${a.total_reference_images} 张）</span>
+        ${gaps.length ? `<span class="da-stat-dot" aria-hidden="true">·</span><span class="muted">待补齐实拍 ${gaps.length} 类</span>` : ''}
       </div>
 
       <form class="da-filter-bar" id="da-atlas-form">
-        <label>作物筛选
+        <label class="da-filter-crop">作物筛选
           <select name="crop">
             <option value="">全部作物（小麦 / 玉米 / 大豆）</option>
             <option value="wheat" ${daFilters.crop === 'wheat' ? 'selected' : ''}>小麦（8 病害 + 健康）</option>
@@ -78,8 +80,8 @@
             <option value="soybean" ${daFilters.crop === 'soybean' ? 'selected' : ''}>大豆（6 病害 + 健康）</option>
           </select>
         </label>
-        <label>关键词检索（规范病名 / 已确认别名 / 症状）
-          <input name="q" type="search" value="${e(daFilters.q)}" placeholder="例如：条锈病 / 玉米大斑病 / 灰斑病 / 孢子堆">
+        <label class="da-filter-search">关键词检索
+          <input name="q" type="search" value="${e(daFilters.q)}" placeholder="输入病名或症状，如：条锈病 / 灰斑病 / 孢子堆">
         </label>
         <button type="submit" class="btn primary">检索</button>
         <button type="button" class="btn link-btn" data-da="reset-atlas">重置</button>
@@ -287,9 +289,14 @@
       cmp = null;
     }
     const opts = sel => allItems.map(x => `<option value="${e(x.disease_id)}" ${x.disease_id === sel ? 'selected' : ''}>${e(x.crop_name)} / ${e(x.raw_label)} (${e(x.canonical_name)})</option>`).join('');
-    const renderPhotoBlock = side => {
+    const gripSvg = window.fgDrag?.GRIP_SVG || '';
+    const renderPhotoBlock = (side, slotSide) => {
       const imgs = side.images || [];
-      return `<section class="mr-section">
+      return `<section class="mr-section da-compare-slot" data-compare-slot="${slotSide}" data-compare-disease="${e(side.disease_id)}" data-compare-label="${e(side.crop_name)} / ${e(side.raw_label)}">
+        <div class="da-compare-slot-head">
+          <span class="da-compare-slot-tag">${slotSide === 'left' ? '左侧槽位 A' : '右侧槽位 B'}</span>
+          <button type="button" class="fg-drag-handle" data-compare-handle aria-label="拖动${slotSide === 'left' ? '左侧' : '右侧'}卡片到另一侧互换" title="拖到另一侧卡片即可互换">${gripSvg}</button>
+        </div>
         <h3>${e(side.crop_name)} / ${e(side.raw_label)}</h3>
         <p class="small muted">${e(side.canonical_name)} · ${e(side.pathogen_type)}</p>
         ${imgs.length
@@ -298,19 +305,29 @@
       </section>`;
     };
 
+    const quickTrayItems = allItems.slice(0, 12);
+
     return `
+      <div id="da-compare-workspace">
       <form class="da-filter-bar" id="da-compare-form">
         <label>左侧病害<select name="a">${opts(aId)}</select></label>
         <label>右侧病害<select name="b">${opts(bId)}</select></label>
         <button type="submit" class="btn primary">刷新对比</button>
         <button type="button" class="btn" data-da="swap-compare">左右互换</button>
       </form>
+      ${quickTrayItems.length ? `
+      <div class="da-drag-tray top-space" aria-label="快速拖拽病害到对比槽位">
+        <span class="da-drag-tray-label">拖入左/右槽位对比：</span>
+        <div class="da-drag-chips">
+          ${quickTrayItems.map(x => `<button type="button" class="da-drag-chip ${x.disease_id === aId || x.disease_id === bId ? 'is-active' : ''}" data-drag-disease="${e(x.disease_id)}" data-drag-label="${e(x.crop_name)} · ${e(x.raw_label)}" title="拖拽此标签到下方左侧或右侧卡片即可替换">${e(x.crop_name)} · ${e(x.raw_label)}</button>`).join('')}
+        </div>
+      </div>` : ''}
       ${cmp ? `
-      <div class="da-compare-grid">
-        ${renderPhotoBlock(cmp.left)}
-        ${renderPhotoBlock(cmp.right)}
+      <div class="da-compare-grid top-space">
+        ${renderPhotoBlock(cmp.left, 'left')}
+        ${renderPhotoBlock(cmp.right, 'right')}
       </div>
-      <section class="mr-section">
+      <section class="mr-section top-space">
         <h3>病斑形态、部位与鉴别要点逐项对照</h3>
         <div class="mr-table-wrap">
           <table class="mr-table">
@@ -320,7 +337,8 @@
             </tbody>
           </table>
         </div>
-      </section>` : '<div class="mr-warn-box">请选择两种病害进行并排对比。</div>'}`;
+      </section>` : '<div class="mr-warn-box">请选择两种病害进行并排对比。</div>'}
+      </div>`;
   }
 
   async function openDiseaseDetail(diseaseId) {
@@ -454,8 +472,26 @@
     </div>`;
   };
 
-  // Override legacy drawCalendar no-op so app.js post-render hook never errors
-  window.drawCalendar = () => {};
+  // Bind Phase 2 drag-to-swap & quick-pick compare chips right after calendarPage mounts
+  window.drawCalendar = () => {
+    const compareWs = document.getElementById('da-compare-workspace');
+    if (compareWs && window.fgDrag?.bindCompareSlots) {
+      window.fgDrag.bindCompareSlots(compareWs, {
+        onSwap: async () => {
+          daComparePair = [daComparePair[1], daComparePair[0]];
+          await render();
+        },
+        onAssign: async (side, diseaseId) => {
+          if (side === 'left') {
+            daComparePair = [diseaseId, daComparePair[1] === diseaseId ? daComparePair[0] : daComparePair[1]];
+          } else {
+            daComparePair = [daComparePair[0] === diseaseId ? daComparePair[1] : daComparePair[0], diseaseId];
+          }
+          await render();
+        },
+      });
+    }
+  };
 
   document.addEventListener('submit', async ev => {
     if (ev.target.id === 'da-atlas-form') {

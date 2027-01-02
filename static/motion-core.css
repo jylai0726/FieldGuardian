@@ -1,0 +1,814 @@
+/* ==========================================================================
+ * FieldGuardian Phase 1 Motion System (motion-core.css)
+ * Inspired by: Motion, NumberFlow, Animate UI, React Bits (Hold), Magic UI
+ * (Animated List / Active BorderBeam), Bézier Easing.
+ *
+ * Guarantees:
+ *   - 100% strict CSP compliant (style-src 'self', zero inline styles)
+ *   - GPU-composited properties only (transform, opacity, clip-path)
+ *   - Controlled amplitude, mobile backdrop-filter throttling, reduced-motion safe
+ * ========================================================================== */
+
+@property --fg-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+:root {
+  --fg-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --fg-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --fg-ease-inout: cubic-bezier(0.4, 0, 0.2, 1);
+  --fg-spring-soft: cubic-bezier(0.22, 1.14, 0.36, 1);
+  --fg-press: cubic-bezier(0.2, 0, 0, 1);
+
+  --fg-dur-press: 90ms;
+  --fg-dur-fast: 150ms;
+  --fg-dur-base: 210ms;
+  --fg-dur-drawer: 260ms;
+  --fg-dur-num: 380ms;
+
+  /* Calibrate liquid-glass button spring from 1.38 (too bouncy) to 1.14 (crisp) */
+  --lg-spring: cubic-bezier(0.22, 1.14, 0.36, 1);
+}
+
+/* ==========================================================================
+ * 1. Route Transition Progress Bar & Page Entrance
+ * ========================================================================== */
+#fg-route-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 1500;
+  pointer-events: none;
+  background: linear-gradient(90deg, #3291ff 0%, #007aff 52%, #10b981 100%);
+  transform-origin: left center;
+  transform: scaleX(0);
+  opacity: 0;
+  transition: opacity 160ms var(--fg-ease-out), transform 220ms var(--fg-ease-out);
+}
+
+#fg-route-progress.is-loading {
+  opacity: 1;
+  transform: scaleX(0.72);
+  transition: opacity 120ms ease-out, transform 900ms cubic-bezier(0.1, 0.8, 0.2, 1);
+}
+
+#fg-route-progress.is-finishing {
+  opacity: 0;
+  transform: scaleX(1);
+  transition: transform 140ms var(--fg-ease-out), opacity 180ms ease-out 90ms;
+}
+
+@keyframes fgPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fg-page-enter {
+  animation: fgPageEnter 190ms var(--fg-ease-out) both;
+}
+
+/* ==========================================================================
+ * 2. Tactile Button Physics, Stateful Async Feedback & 0.8s Hold-to-Confirm
+ * ========================================================================== */
+.btn,
+.topbar-kbd-btn,
+.topbar-cmd-btn,
+.logout-button,
+.topbar-agent-btn,
+.lg-glass-btn,
+.icon-button,
+.gd-btn,
+.agent-send-btn,
+.login-submit,
+.dash-kpi-card,
+.dash-zone-tile,
+.dash-task-item,
+.dash-prompt-chip,
+.demo-role-btn {
+  transition:
+    transform 210ms var(--fg-spring-soft),
+    background-color 160ms ease,
+    background 160ms ease,
+    border-color 160ms ease,
+    box-shadow 180ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Fast tactile press down (90ms) across desktop & touch */
+.btn:not(:disabled):active,
+.topbar-kbd-btn:not(:disabled):active,
+.topbar-cmd-btn:not(:disabled):active,
+.logout-button:not(:disabled):active,
+.topbar-agent-btn:not(:disabled):active,
+.lg-glass-btn:not(:disabled):active,
+.icon-button:not(:disabled):active,
+.gd-btn:not(:disabled):active,
+.agent-send-btn:not(:disabled):active,
+.login-submit:not(:disabled):active,
+.dash-prompt-chip:not(:disabled):active,
+.demo-role-btn:not(:disabled):active {
+  transform: scale(0.972);
+  transition-duration: var(--fg-dur-press);
+  transition-timing-function: var(--fg-press);
+}
+
+.dash-kpi-card:active,
+.dash-zone-tile:active,
+.dash-task-item:active {
+  transform: scale(0.988);
+  transition-duration: var(--fg-dur-press);
+  transition-timing-function: var(--fg-press);
+}
+
+/* Guard hover lift strictly to fine pointers so touch devices never get stuck hover */
+@media (hover: hover) and (pointer: fine) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.012);
+  }
+  .btn.primary:not(:disabled):hover {
+    transform: translateY(-1px) scale(1.014);
+  }
+  .dash-kpi-card:hover {
+    transform: translateY(-2px);
+  }
+  .dash-zone-tile:hover {
+    transform: translateY(-1.5px);
+  }
+  .dash-task-item:hover {
+    transform: translateX(2px);
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .btn:hover,
+  .btn.primary:hover,
+  .topbar-agent-btn:hover,
+  .topbar-kbd-btn:hover,
+  .topbar-cmd-btn:hover,
+  .logout-button:hover,
+  .lg-glass-btn:hover,
+  .dash-kpi-card:hover,
+  .dash-zone-tile:hover,
+  .dash-task-item:hover,
+  .dash-prompt-chip:hover,
+  .dash-photo-thumb:hover,
+  .da-card:hover,
+  .ml-chart-card:hover,
+  .demo-role-btn:hover,
+  .fg-agent-fab:hover {
+    transform: none !important;
+  }
+}
+
+/* Stateful Async Button: Loading Spinner, Success Checkmark & Error Micro-Shake */
+.fg-btn-loading {
+  cursor: progress !important;
+  opacity: 0.88 !important;
+}
+
+.fg-btn-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: fgSpin 650ms linear infinite;
+}
+
+@keyframes fgSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.fg-btn-success {
+  border-color: rgba(16, 185, 129, 0.58) !important;
+  color: #0d7a4c !important;
+}
+
+:root[data-theme="dark"] .fg-btn-success {
+  color: #6ee7b7 !important;
+  border-color: rgba(52, 211, 153, 0.58) !important;
+}
+
+.btn.primary.fg-btn-success {
+  background: linear-gradient(180deg, #22c55e 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
+}
+
+.fg-check-svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.fg-check-path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  animation: fgCheckDraw 240ms var(--fg-ease-out) forwards;
+}
+
+@keyframes fgCheckDraw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fgMicroShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-3px); }
+  52% { transform: translateX(3px); }
+  78% { transform: translateX(-2px); }
+}
+
+.fg-btn-error,
+[data-hold-state="hint"] {
+  animation: fgMicroShake 220ms var(--fg-ease-out);
+  border-color: rgba(239, 68, 68, 0.65) !important;
+}
+
+/* 0.8s Hold-to-Confirm Destructive Button (React Bits Hold Button pattern) */
+[data-hold-confirm] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+[data-hold-confirm] > :not(.fg-hold-fill) {
+  position: relative;
+  z-index: 1;
+}
+
+.fg-hold-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.24) 0%, rgba(220, 38, 38, 0.44) 100%);
+  will-change: transform;
+}
+
+.btn.solid-danger .fg-hold-fill,
+.btn.danger.solid-danger .fg-hold-fill {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.34) 100%);
+}
+
+:root[data-theme="dark"] .fg-hold-fill {
+  background: linear-gradient(90deg, rgba(244, 63, 94, 0.30) 0%, rgba(225, 29, 72, 0.56) 100%);
+}
+
+[data-hold-confirm][data-hold-state="holding"] {
+  transform: scale(0.972);
+  border-color: rgba(220, 38, 38, 0.72) !important;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18) !important;
+}
+
+[data-hold-confirm][data-hold-state="done"] {
+  transform: scale(1.02);
+  border-color: rgba(220, 38, 38, 0.9) !important;
+}
+
+.btn.link-btn[data-hold-confirm] {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(220, 38, 38, 0.24);
+  background: rgba(239, 68, 68, 0.06);
+}
+
+:root[data-theme="dark"] .btn.link-btn[data-hold-confirm] {
+  border-color: rgba(248, 113, 113, 0.30);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.fg-hold-badge {
+  font-size: 10px;
+  font-weight: 600;
+  opacity: 0.76;
+  margin-left: 2px;
+  letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+ * 3. Liquid Lens Sliding Tab Indicator (Tabs & Sidebar Active Pill)
+ * ========================================================================== */
+.fg-lens-host {
+  position: relative;
+}
+
+.fg-lens-host > button,
+.fg-lens-host > a {
+  position: relative;
+  z-index: 1;
+}
+
+.fg-tab-lens {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(246, 249, 254, 0.92) 100%);
+  box-shadow: var(--shadow-lens, 0 3px 10px -2px rgba(15, 23, 42, 0.14));
+  transform-origin: top left;
+  will-change: transform;
+  opacity: 0;
+}
+
+.fg-tab-lens.is-ready {
+  opacity: 1;
+}
+
+:root[data-theme="dark"] .fg-tab-lens {
+  border-color: rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.12) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 12px -3px rgba(0, 0, 0, 0.44);
+}
+
+/* When lens is mounted & ready, make active tab pill transparent so the gliding lens is the sole fill */
+.fg-lens-ready > button.active,
+.fg-lens-ready > button.is-active,
+.fg-lens-ready > a.active {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.fg-lens-host.mr-drawer-tabs .fg-tab-lens {
+  border-radius: 10px 10px 0 0;
+  border: none;
+  border-bottom: 2px solid var(--lg-blue, #007aff);
+  background: rgba(0, 122, 255, 0.08);
+  box-shadow: none;
+}
+
+:root[data-theme="dark"] .fg-lens-host.mr-drawer-tabs .fg-tab-lens {
+  border-bottom-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+}
+
+/* Sidebar Liquid Lens */
+#navigation.fg-lens-host .fg-tab-lens {
+  border-radius: 16px;
+}
+
+/* ==========================================================================
+ * 4. NumberFlow-Style Vertical Digit Roller (Tabular Nums + Alpha Mask)
+ * ========================================================================== */
+.dash-kpi-val,
+.ml-kpi strong,
+.v2-kpi strong,
+.cmd-kpi-main strong,
+.lg-lens-card strong,
+.flight-ring-inner .score,
+.dash-zone-metrics b,
+.cmd-zm span,
+.lg-loop-item strong,
+#queue-summary,
+#selected-count,
+#auto-sync-countdown {
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-nf-wrap {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+
+.fg-nf-col {
+  display: inline-block;
+  overflow: hidden;
+  height: 1.16em;
+  line-height: 1.16em;
+  vertical-align: -0.12em;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 14%, #000 86%, transparent 100%);
+}
+
+.fg-nf-tape {
+  display: inline-flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.fg-nf-digit {
+  display: block;
+  height: 1.16em;
+  line-height: 1.16em;
+  text-align: center;
+}
+
+@keyframes fgNumFlashUp {
+  0% { color: #10b981; }
+  100% { color: inherit; }
+}
+
+@keyframes fgNumFlashDown {
+  0% { color: #f59e0b; }
+  100% { color: inherit; }
+}
+
+.fg-num-up {
+  animation: fgNumFlashUp 520ms var(--fg-ease-out);
+}
+
+.fg-num-down {
+  animation: fgNumFlashDown 520ms var(--fg-ease-out);
+}
+
+/* ==========================================================================
+ * 5. Smooth Overlays: Native <dialog>, Ctrl+K Palette, Model Drawer,
+ *    16:9 Command Center, AI Copilot Drawer & Mobile Sidebar Scrim
+ * ========================================================================== */
+
+/* 5.1 Native <dialog> */
+dialog {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0) scale(0.972);
+  transition:
+    opacity 190ms var(--fg-ease-out),
+    transform 210ms var(--fg-ease-out),
+    overlay 190ms allow-discrete,
+    display 190ms allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0) scale(0.972);
+  }
+}
+
+dialog.is-closing {
+  opacity: 0 !important;
+  transform: translate3d(0, 6px, 0) scale(0.976) !important;
+  transition: opacity 130ms var(--fg-ease-in), transform 130ms var(--fg-ease-in) !important;
+}
+
+dialog::backdrop {
+  opacity: 0;
+  transition: opacity 190ms var(--fg-ease-out), overlay 190ms allow-discrete, display 190ms allow-discrete;
+}
+
+dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+dialog.is-closing::backdrop {
+  opacity: 0 !important;
+  transition: opacity 130ms var(--fg-ease-in) !important;
+}
+
+/* 5.2 Ctrl+K Command Palette (also fixes .fg-palette -> .fg-palette-modal mismatch!) */
+.fg-palette-backdrop {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 160ms var(--fg-ease-out), visibility 160ms;
+}
+
+.fg-palette-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.fg-palette-modal {
+  border-radius: 26px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.92) 0%, rgba(246, 249, 255, 0.86) 100%);
+  backdrop-filter: blur(28px) saturate(195%);
+  -webkit-backdrop-filter: blur(28px) saturate(195%);
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  box-shadow: var(--shadow-float, 0 24px 64px rgba(0, 0, 0, 0.32));
+  opacity: 0;
+  transform: translate3d(0, -10px, 0) scale(0.968);
+  transition: transform 200ms var(--fg-ease-out), opacity 170ms var(--fg-ease-out);
+  will-change: transform, opacity;
+}
+
+:root[data-theme="dark"] .fg-palette-modal {
+  background: linear-gradient(160deg, rgba(32, 35, 46, 0.92) 0%, rgba(20, 22, 30, 0.88) 100%);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.fg-palette-backdrop.is-open .fg-palette-modal {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.fg-palette-item {
+  transition: background-color 120ms ease, border-color 120ms ease, transform 120ms ease;
+}
+
+/* 5.3 Model Registry Slide-Over Drawer */
+.mr-drawer-backdrop {
+  opacity: 0;
+  transition: opacity 210ms var(--fg-ease-out);
+}
+
+.mr-drawer-backdrop.is-open {
+  opacity: 1;
+}
+
+.mr-drawer-backdrop.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms var(--fg-ease-in);
+}
+
+.mr-drawer {
+  transform: translate3d(100%, 0, 0);
+  transition: transform var(--fg-dur-drawer) var(--fg-ease-out);
+  will-change: transform;
+}
+
+.mr-drawer-backdrop.is-open .mr-drawer {
+  transform: translate3d(0, 0, 0);
+}
+
+.mr-drawer-backdrop.is-closing .mr-drawer {
+  transform: translate3d(100%, 0, 0);
+  transition: transform 180ms var(--fg-ease-in);
+}
+
+/* 5.4 16:9 Command Center Full-Viewport Overlay */
+.cmd-overlay {
+  display: flex !important;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(0.986);
+  transition:
+    opacity 200ms var(--fg-ease-out),
+    transform 230ms var(--fg-ease-out),
+    visibility 200ms,
+    background-color 200ms ease,
+    color 200ms ease;
+  will-change: transform, opacity;
+}
+
+.cmd-overlay.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+}
+
+/* 5.5 AI Copilot Drawer: remove layout-thrashing width transition, refine slide curve */
+.agent-drawer {
+  transition: transform var(--fg-dur-drawer) var(--fg-ease-out) !important;
+  will-change: transform;
+}
+
+.agent-backdrop {
+  transition: opacity 200ms var(--fg-ease-out) !important;
+}
+
+/* 5.6 Toast: smoother spring lift */
+#toast {
+  transition: opacity 190ms var(--fg-ease-out), transform 230ms var(--fg-spring-soft) !important;
+}
+
+/* 5.7 Mobile Sidebar Slide Drawer + Backdrop Scrim */
+#fg-sidebar-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: rgba(10, 16, 28, 0.36);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 200ms var(--fg-ease-out), visibility 200ms;
+}
+
+#fg-sidebar-scrim.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+@media (max-width: 760px) {
+  .sidebar {
+    display: flex !important;
+    transform: translate3d(-104%, 0, 0);
+    visibility: hidden;
+    pointer-events: none;
+    transition: transform 240ms var(--fg-ease-out), visibility 240ms;
+    will-change: transform;
+  }
+  .sidebar.open {
+    transform: translate3d(0, 0, 0);
+    visibility: visible;
+    pointer-events: auto;
+  }
+}
+
+/* ==========================================================================
+ * 6. Magic UI Restrained Accents: Animated List & Active-Only BorderBeam
+ * ========================================================================== */
+@keyframes fgListItemIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 7px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.fg-list-enter {
+  animation: fgListItemIn 220ms var(--fg-ease-out) both;
+}
+
+/* Active-Only BorderBeam: strictly zero animation at rest! */
+@keyframes fgBeamRotate {
+  to {
+    --fg-beam-angle: 360deg;
+  }
+}
+
+.fg-beam-active {
+  position: relative;
+}
+
+.fg-beam-active::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--fg-beam-angle),
+    transparent 0deg,
+    transparent 240deg,
+    rgba(56, 189, 248, 0.72) 295deg,
+    rgba(16, 185, 129, 0.85) 330deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: fgBeamRotate 2.4s linear infinite;
+}
+
+/* ==========================================================================
+ * 7. Contrast Polish & Mobile Backdrop-Filter Throttling
+ * ========================================================================== */
+
+/* Light mode Cockpit Hero secondary glass buttons: readable against bright sky */
+:root[data-theme="light"] .lg-glass-btn:not(.is-primary) {
+  background: linear-gradient(180deg, rgba(16, 28, 42, 0.62) 0%, rgba(12, 22, 34, 0.72) 100%);
+  border-color: rgba(255, 255, 255, 0.34);
+  color: #f8fbff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.34);
+}
+
+:root[data-theme="light"] .lg-glass-btn:not(.is-primary):hover {
+  background: linear-gradient(180deg, rgba(18, 34, 52, 0.74) 0%, rgba(12, 24, 38, 0.84) 100%);
+  color: #ffffff;
+}
+
+/* Dark mode shell utility icon, breadcrumb & sidebar label contrast lift */
+:root[data-theme="dark"] .topbar .icon-button {
+  color: #d6dbe6;
+}
+
+:root[data-theme="dark"] .contextbar,
+:root[data-theme="dark"] .sidebar nav .nav-group,
+:root[data-theme="dark"] .lg-loop-item small {
+  color: #a8b0c0;
+}
+
+/* Disabled primary CTA readable contrast */
+.btn.primary:disabled {
+  opacity: 0.62;
+  filter: saturate(0.55);
+}
+
+/* Mobile GPU Performance: Throttle backdrop-filter blur on scrolling cards */
+@media (max-width: 760px), (hover: none) and (pointer: coarse) {
+  .panel,
+  .v2-card,
+  .dash-hero,
+  .dash-agent-bar,
+  .dash-kpi-card,
+  .lg-rail-card,
+  .mr-card,
+  .ml-chart-card,
+  .da-card,
+  .photo-card,
+  .btn,
+  .v2-tabs,
+  .panel-tabs,
+  .da-tabs,
+  .ml-scope-seg {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  :root[data-theme="light"] .panel,
+  :root[data-theme="light"] .v2-card,
+  :root[data-theme="light"] .dash-hero,
+  :root[data-theme="light"] .dash-kpi-card,
+  :root[data-theme="light"] .lg-rail-card {
+    background: rgba(255, 255, 255, 0.94);
+  }
+
+  :root[data-theme="dark"] .panel,
+  :root[data-theme="dark"] .v2-card,
+  :root[data-theme="dark"] .dash-hero,
+  :root[data-theme="dark"] .dash-kpi-card,
+  :root[data-theme="dark"] .lg-rail-card {
+    background: rgba(26, 30, 42, 0.94);
+  }
+
+  /* Keep lightweight blur on fixed topbar & floating modals only */
+  .topbar,
+  .fg-palette-modal,
+  dialog {
+    backdrop-filter: blur(10px) saturate(150%) !important;
+    -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
+  }
+
+  /* Ensure comfortable >= 40px touch targets on mobile */
+  .btn,
+  .lg-dock-btn,
+  .panel-tabs button,
+  .v2-tabs .btn,
+  .da-tab,
+  .ml-scope-btn {
+    min-height: 38px;
+  }
+}
+
+/* ==========================================================================
+ * 8. Full Reduced-Motion Compliance
+ * ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .fg-page-enter,
+  .fg-list-enter,
+  .fg-btn-error,
+  [data-hold-state="hint"],
+  .fg-num-up,
+  .fg-num-down,
+  .fg-beam-active::after,
+  .fg-check-path,
+  .fg-btn-spinner {
+    animation: none !important;
+  }
+
+  #fg-route-progress,
+  dialog,
+  dialog::backdrop,
+  .fg-palette-backdrop,
+  .fg-palette-modal,
+  .mr-drawer-backdrop,
+  .mr-drawer,
+  .cmd-overlay,
+  .agent-drawer,
+  .agent-backdrop,
+  .sidebar,
+  #fg-sidebar-scrim,
+  .fg-tab-lens {
+    transition-duration: 0.01ms !important;
+  }
+}

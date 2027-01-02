@@ -110,7 +110,8 @@ function mlCard(id, title, description, { wide = false, hero = false, controlsHt
       <h2>${title}</h2>
       <div class="ml-chart-controls">
         ${controlsHtml}
-        <button type="button" class="ml-mini-btn" data-ml-export="${id}" aria-label="导出${esc(title)}图片">PNG</button>
+        ${controlsHtml ? '<span class="ml-export-sep" aria-hidden="true"></span>' : ''}
+        <button type="button" class="ml-mini-btn ml-export-btn" data-ml-export="${id}" aria-label="导出${esc(title)}图片" title="导出图表 PNG">导出 PNG</button>
       </div>
     </div>
     <div class="ml-chart-description">${description}</div>
@@ -217,6 +218,8 @@ analyticsDashboard = async function () {
     ${mlCard('notify', '当前链路处理通知进度', '漏斗图 · 仅统计关联当前有效复核的通知进度')}
   </div>`;
 
+  const hasActiveFilters = Object.values(mlFilters).some(v => v !== '' && v != null);
+
   return `
     <div class="ml-topbar-row">
       <div class="ml-topbar-title">
@@ -229,20 +232,22 @@ analyticsDashboard = async function () {
           <button type="button" class="ml-scope-btn ${scope === 'demo' ? 'active' : ''}" data-ml-scope="demo">演示记录</button>
           <button type="button" class="ml-scope-btn ${scope === 'all' ? 'active' : ''}" data-ml-scope="all">分栏对照</button>
         </div>
+        <button type="button" class="btn ml-mobile-filter-toggle" id="ml-mobile-filter-btn" aria-expanded="${hasActiveFilters ? 'true' : 'false'}" aria-controls="ml-filter-form">${icon('search')}筛选${hasActiveFilters ? ' · 已启用' : ''}</button>
         <button type="button" class="btn" data-ml-timeline>复检时间轴</button>
         <button type="button" class="btn" data-ml-refresh>刷新</button>
         <a class="btn primary" id="ml-export-link" href="/api/ml/insights/export?${esc(exportQuery)}">${icon('download')}导出明细 (${pg.total})</a>
       </div>
     </div>
 
-    ${scope === 'demo' ? '<div class="ml-demo-banner"><strong>演示记录视图：</strong>当前指标、图表、照片与 CSV 导出均严格限定在演示数据范围内，与真实业务完全隔离。</div>' : ''}
+    ${scope === 'demo' ? '<div class="ml-demo-banner"><strong>演示记录视图：</strong>当前指标、图表与导出均限定在演示数据范围内，与真实业务隔离。</div>' : ''}
     ${scope === 'all' && d.scope_split ? `
-      <div class="ml-split-compare">
-        <div class="ml-split-card"><strong>真实业务汇总：</strong>保存 ${d.scope_split.real.total} · 已预测 ${d.scope_split.real.predicted} · 有效复核 ${d.scope_split.real.reviewed}（覆盖率 ${mlPercent(d.scope_split.real.review_coverage)}）· 当前已通知 ${d.scope_split.real.notifications}</div>
-        <div class="ml-split-card is-demo"><strong>演示记录汇总（隔离单列）：</strong>保存 ${d.scope_split.demo.total} · 已预测 ${d.scope_split.demo.predicted} · 有效复核 ${d.scope_split.demo.reviewed}（覆盖率 ${mlPercent(d.scope_split.demo.review_coverage)}）· 当前已通知 ${d.scope_split.demo.notifications}</div>
+      <div class="ml-split-ribbon">
+        <span><strong>真实业务：</strong>保存 ${d.scope_split.real.total} · 预测 ${d.scope_split.real.predicted} · 复核 ${d.scope_split.real.reviewed}（${mlPercent(d.scope_split.real.review_coverage)}）· 通知 ${d.scope_split.real.notifications}</span>
+        <span class="ml-split-sep" aria-hidden="true">|</span>
+        <span><strong>演示记录（隔离）：</strong>保存 ${d.scope_split.demo.total} · 预测 ${d.scope_split.demo.predicted} · 复核 ${d.scope_split.demo.reviewed}（${mlPercent(d.scope_split.demo.review_coverage)}）· 通知 ${d.scope_split.demo.notifications}</span>
       </div>` : ''}
 
-    <form id="ml-filter-form" class="panel ml-filter">
+    <form id="ml-filter-form" class="panel ml-filter ${hasActiveFilters ? '' : 'is-mobile-collapsed'}">
       <label>作物<select name="crop">${cropOptions(mlFilters.crop || '', '全部作物', true)}</select></label>
       <label>田块<select name="field_id"><option value="">全部田块</option>${fields.map(f => `<option value="${f.id}" ${String(mlFilters.field_id) === String(f.id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
       <label>病害<select name="label"><option value="">全部类别</option>${labels.map(l => `<option ${mlFilters.label === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
@@ -256,10 +261,10 @@ analyticsDashboard = async function () {
     </form>
 
     <div class="ml-kpis">
-      <div class="ml-kpi"><small>已保存照片</small><strong>${d.total}</strong><span>当前范围未删除成功上传</span></div>
-      <div class="ml-kpi"><small>已完成预测</small><strong>${d.predicted}</strong><span>每张照片仅取最新预测</span></div>
-      <div class="ml-kpi"><small>复核覆盖率</small><strong>${mlPercent(d.review_coverage)}</strong><span>有效复核 ${d.reviewed} / ${d.predicted}（未有效 ${d.unreviewed_predicted} · 告警待办 ${d.flagged_pending_review}）</span></div>
-      <div class="ml-kpi"><small>已通知照片</small><strong>${d.notifications}</strong><span>关联当前有效复核${d.historical_notifications ? ` · 另有旧预测历史通知 ${d.historical_notifications}` : ''}</span></div>
+      <div class="ml-kpi"><small>已保存照片</small><strong data-fg-num-key="ml-total" data-fg-num-flash="1">${d.total}</strong><span>当前范围未删除成功上传</span></div>
+      <div class="ml-kpi"><small>已完成预测</small><strong data-fg-num-key="ml-predicted" data-fg-num-flash="1">${d.predicted}</strong><span>每张照片仅取最新预测</span></div>
+      <div class="ml-kpi"><small>复核覆盖率</small><strong data-fg-num-key="ml-coverage" data-fg-num-flash="1">${mlPercent(d.review_coverage)}</strong><span>有效复核 ${d.reviewed} / ${d.predicted}${d.flagged_pending_review > 0 ? `<em class="ml-kpi-alert-pill">告警待办 ${d.flagged_pending_review}</em>` : ` · 未复核 ${d.unreviewed_predicted}`}</span></div>
+      <div class="ml-kpi"><small>已通知照片</small><strong data-fg-num-key="ml-notifications" data-fg-num-flash="1">${d.notifications}</strong><span>关联当前有效复核${d.historical_notifications ? ` · 旧历史 ${d.historical_notifications}` : ''}</span></div>
     </div>
 
     <div class="ml-filters-note">

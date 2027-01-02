@@ -71,17 +71,15 @@
       ['采集地点', arc.data_location || arc.data_location_status || '暂无记录'],
       ['样本规模', arc.dataset_total_count != null ? `${num(arc.dataset_total_count)} 张` : '待核实'],
     ];
+    const shortLinkLabel = arc.linked ? 'ONNX 权重已核验' : '资料待关联';
     return `
       <article class="v2-card mr-card ${accentClass}" data-mr-card="${e(m.model_id)}" tabindex="0" aria-label="${e(m.name)}，点击查看模型档案">
-        <div>
+        <div class="mr-card-top">
           <div class="mr-card-head">
             <div>
               <div class="mr-card-kicker">
-                <span>${e(taskLabel(m.task_type))}</span>
-                <span>·</span>
-                <span>${e(crops.map(cropName).join('、') || '通用作物')}</span>
-                <span>·</span>
-                <code>${e(displayVersion)}</code>
+                <span>${e(taskLabel(m.task_type))} · ${e(crops.map(cropName).join('、') || '通用作物')}</span>
+                <code class="mr-kicker-ver">${e(displayVersion)}</code>
               </div>
               <h3 class="mr-card-title">${e(m.name)}</h3>
             </div>
@@ -89,11 +87,9 @@
           </div>
 
           <div class="mr-chip-row top-space">
-            <span class="mr-chip">${e(targetLabel(m.target_type))}</span>
-            <span class="mr-chip">输入 ${e(sizeText)}</span>
-            <span class="mr-chip">${classCount} 类</span>
-            ${arc.is_weakly_supervised ? '<span class="mr-chip warn">弱监督原型</span>' : ''}
-            <span class="mr-chip ${arc.linked ? 'ok' : 'warn'}">${e(arc.link_label || '版本资料待关联')}</span>
+            <span class="mr-chip">${e(sizeText)} · ${classCount} 类</span>
+            ${arc.is_weakly_supervised ? '<span class="mr-chip warn">弱监督原型</span>' : `<span class="mr-chip">${e(targetLabel(m.target_type))}</span>`}
+            <span class="mr-chip ${arc.linked ? 'ok' : 'warn'}" title="${e(arc.link_label || '版本资料待关联')}">${e(shortLinkLabel)}</span>
           </div>
         </div>
 
@@ -106,10 +102,10 @@
         <div>
           <p class="mr-card-meta">运行时：<code>${e(m.runtime)}</code> · 标签：${e(labels.slice(0, 6).join('、'))}${labels.length > 6 ? ` 等 ${labels.length} 类` : ''}</p>
           <div class="mr-card-actions" data-mr-stop>
-            <button type="button" class="btn primary" data-mr="open-drawer" data-model="${e(m.model_id)}">查看档案</button>
+            <button type="button" class="btn" data-mr="open-drawer" data-model="${e(m.model_id)}">查看档案</button>
             <button type="button" class="btn" data-v2="toggle-model" data-model="${e(m.model_id)}" data-enabled="${!m.enabled}">${m.enabled ? '停用模型' : '启用模型'}</button>
             ${m.enabled ? `<button type="button" class="btn" data-v2="test-model" data-model="${e(m.model_id)}" data-name="${e(m.name)}">传图试跑</button>` : ''}
-            ${!m.is_builtin ? `<button type="button" class="btn danger" data-v2="delete-model" data-model="${e(m.model_id)}">卸载插件</button>` : ''}
+            ${!m.is_builtin ? `<button type="button" class="btn danger" data-v2="delete-model" data-model="${e(m.model_id)}" data-hold-confirm="800" data-hold-hint="高危操作：请长按 0.8 秒卸载模型插件">卸载插件<span class="fg-hold-badge">长按</span></button>` : ''}
           </div>
         </div>
       </article>`;
@@ -133,15 +129,14 @@
 
     const html = heading(
       '模型注册中心',
-      '查看已接入模型的数据来源、划分规模、训练日志与评测边界，并支持热插拔管理与版本对比。',
+      `查看已接入模型的数据来源、划分规模与评测边界，支持热插拔与版本对比 · <span class="mr-batch-chip">发布批次 <code>${e(mrPipeline.release_batch || 'v2')}</code></span>`,
       `<button type="button" class="btn" data-mr="open-compare">版本对比</button><button type="button" class="btn" data-v2="scan-registry">扫描插件目录</button><button type="button" class="btn primary" data-v2="open-register-model">+ 上传/注册插件</button>`
     ) + `
     <div class="mr-page">
-      <div class="mr-summary-bar" aria-label="模型注册统计">
+      <div class="mr-summary-bar is-three-col" aria-label="模型注册统计">
         <div class="mr-stat-pill"><small>已注册模型总数</small><strong>${mrModels.length}</strong></div>
         <div class="mr-stat-pill"><small>当前启用模型</small><strong>${enabledCount} / ${mrModels.length}</strong></div>
         <div class="mr-stat-pill"><small>任务类型分布</small><strong>分类 ${classifyCount} · 检测 ${detectCount}${segCount ? ` · 分割 ${segCount}` : ''}</strong></div>
-        <div class="mr-stat-pill"><small>发布批次</small><strong>${e(mrPipeline.release_batch || 'v2')}</strong></div>
       </div>
 
       <div class="mr-grid" id="mr-cards-grid">
@@ -185,13 +180,27 @@
   function closeDrawer() {
     disposeMrCharts();
     const bd = document.getElementById('mr-drawer-backdrop');
-    if (bd) bd.remove();
     document.body.classList.remove('mr-drawer-open');
-    window.scrollTo(0, mrSavedScrollY);
-    if (mrLastFocus && typeof mrLastFocus.focus === 'function') {
-      try { mrLastFocus.focus(); } catch (_) { /* noop */ }
+    const restoreFocus = () => {
+      window.scrollTo(0, mrSavedScrollY);
+      if (mrLastFocus && typeof mrLastFocus.focus === 'function') {
+        try { mrLastFocus.focus(); } catch (_) { /* noop */ }
+      }
+      mrLastFocus = null;
+    };
+    if (bd) {
+      if (window.fgMotion && !window.fgMotion.prefersReducedMotion()) {
+        bd.classList.remove('is-open');
+        bd.classList.add('is-closing');
+        setTimeout(() => {
+          if (bd.isConnected) bd.remove();
+          restoreFocus();
+        }, 185);
+        return;
+      }
+      bd.remove();
     }
-    mrLastFocus = null;
+    restoreFocus();
   }
 
   async function openModelDrawer(modelId, version = '', triggerEl = null) {
@@ -209,12 +218,15 @@
   function renderDrawerDom() {
     disposeMrCharts();
     let bd = document.getElementById('mr-drawer-backdrop');
+    const isFresh = !bd;
     if (!bd) {
       bd = document.createElement('div');
       bd.id = 'mr-drawer-backdrop';
       bd.className = 'mr-drawer-backdrop';
       document.body.appendChild(bd);
     }
+    bd.classList.remove('is-closing');
+    document.body.classList.add('mr-drawer-open');
     const d = mrDrawerDetail;
     const ov = d.overview || {};
     const versions = d.available_versions || [];
@@ -250,6 +262,11 @@
 
     const drawer = bd.querySelector('.mr-drawer');
     if (drawer) drawer.focus();
+    requestAnimationFrame(() => {
+      if (isFresh) bd.classList.add('is-open');
+      else bd.classList.add('is-open');
+      window.fgMotion?.syncAllTabLenses(bd);
+    });
     mountDrawerCharts();
   }
 
@@ -634,7 +651,12 @@
         b.classList.toggle('active', active);
         b.setAttribute('aria-selected', String(active));
       });
-      if (body) body.innerHTML = renderDrawerTabContent(mrDrawerDetail, mrActiveTab);
+      if (body) {
+        body.innerHTML = renderDrawerTabContent(mrDrawerDetail, mrActiveTab);
+        window.fgMotion?.triggerPageEnter(body);
+      }
+      const bd = document.getElementById('mr-drawer-backdrop');
+      if (bd) window.fgMotion?.syncAllTabLenses(bd);
       mountDrawerCharts();
       return;
     }

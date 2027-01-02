@@ -25,7 +25,10 @@
     const btn = document.getElementById('theme-toggle');
     if (btn) {
       const isLight = mode === 'light';
-      btn.innerHTML = isLight ? MOON_SVG : SUN_SVG;
+      const label = isLight ? '切换深色主题' : '切换浅色主题';
+      btn.innerHTML = btn.classList.contains('fg-menu-item')
+        ? `${isLight ? MOON_SVG : SUN_SVG}<span>${label}</span>`
+        : (isLight ? MOON_SVG : SUN_SVG);
       btn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
       btn.title = isLight ? '切换为深色液态玻璃主题' : '切换为浅色液态玻璃主题';
       btn.setAttribute('aria-label', btn.title);

@@ -143,6 +143,7 @@
         </div>
         <div class="agent-session-bar">
           <select id="agent-session-select" class="agent-session-select" aria-label="选择历史会话"></select>
+          <button type="button" class="agent-mini-btn" id="agent-quick-toggle-btn" aria-expanded="true" title="展开或收起快捷提问指令">✦ 快捷</button>
           <button type="button" class="agent-mini-btn is-accent" id="agent-new-session-btn">+ 新对话</button>
           <button type="button" class="agent-mini-btn" id="agent-del-session-btn" title="删除当前会话">删除</button>
         </div>
@@ -346,10 +347,28 @@
       </details>`;
   }
 
+  let lastRenderedMsgCount = 0;
+  let userQuickPinned = null;
+
+  function syncQuickBarVisibility() {
+    const qbar = document.getElementById('agent-quick-bar');
+    const qbtn = document.getElementById('agent-quick-toggle-btn');
+    if (!qbar) return;
+    const hasMsgs = state.messages.length > 0;
+    const shouldShow = userQuickPinned !== null ? userQuickPinned : !hasMsgs;
+    qbar.classList.toggle('is-collapsed', !shouldShow);
+    if (qbtn) qbtn.setAttribute('aria-expanded', String(shouldShow));
+  }
+
   function renderMessages() {
     const box = document.getElementById('agent-messages');
+    const composer = document.getElementById('agent-composer');
+    const anyStreaming = state.messages.some(m => m.streaming);
+    if (composer) composer.classList.toggle('fg-beam-active', anyStreaming);
+    syncQuickBarVisibility();
     if (!box) return;
     if (!state.messages.length) {
+      lastRenderedMsgCount = 0;
       const toolCount = state.status ? state.status.tools.length : 16;
       box.innerHTML = `
         <div class="agent-empty">
@@ -393,6 +412,12 @@
           ${actionsHtml}
         </div>`;
     }).join('');
+    if (state.messages.length > lastRenderedMsgCount) {
+      const lastMsg = box.querySelector('.agent-msg:last-child');
+      if (lastMsg) lastMsg.classList.add('fg-list-enter');
+    }
+    lastRenderedMsgCount = state.messages.length;
+    window.fgMotion?.bindSmoothDetails(box);
     box.scrollTop = box.scrollHeight;
   }
 
@@ -964,9 +989,16 @@
       const hidden = panel.classList.toggle('is-hidden');
       if (!hidden) loadLlmSettings();
     });
+    drawer.querySelector('#agent-quick-toggle-btn')?.addEventListener('click', () => {
+      const qbar = drawer.querySelector('#agent-quick-bar');
+      const currentlyCollapsed = qbar ? qbar.classList.contains('is-collapsed') : false;
+      userQuickPinned = currentlyCollapsed;
+      syncQuickBarVisibility();
+    });
     drawer.querySelector('#agent-new-session-btn').addEventListener('click', () => {
       state.currentSessionId = null;
       state.messages = [];
+      userQuickPinned = null;
       clearPendingFiles();
       renderSessionSelect();
       renderMessages();
@@ -1126,17 +1158,24 @@
     drawer.addEventListener('dragenter', (ev) => {
       ev.preventDefault();
       dragDepth += 1;
-      drawer.classList.add('is-dragover');
+      drawer.classList.add('is-dragover', 'fg-drop-active');
     });
     drawer.addEventListener('dragover', (ev) => ev.preventDefault());
     drawer.addEventListener('dragleave', () => {
       dragDepth = Math.max(0, dragDepth - 1);
-      if (dragDepth === 0) drawer.classList.remove('is-dragover');
+      if (dragDepth === 0) drawer.classList.remove('is-dragover', 'fg-drop-active');
     });
     drawer.addEventListener('drop', (ev) => {
       ev.preventDefault();
       dragDepth = 0;
-      drawer.classList.remove('is-dragover');
+      drawer.classList.remove('is-dragover', 'fg-drop-active');
+      const composerEl = drawer.querySelector('#agent-composer');
+      if (composerEl && !window.fgMotion?.prefersReducedMotion?.()) {
+        composerEl.classList.remove('fg-drop-settled');
+        void composerEl.offsetWidth;
+        composerEl.classList.add('fg-drop-settled');
+        setTimeout(() => composerEl.classList.remove('fg-drop-settled'), 320);
+      }
       const dropped = ev.dataTransfer && ev.dataTransfer.files ? Array.from(ev.dataTransfer.files).filter(f => /^image\//i.test(f.type || '')) : [];
       if (dropped.length) {
         addPendingFiles(dropped);

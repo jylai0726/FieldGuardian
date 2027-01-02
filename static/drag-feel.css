@@ -1,0 +1,365 @@
+/* ==========================================================================
+ * FieldGuardian Phase 2 Drag & Gesture Feel System (drag-feel.css)
+ * Inspired by: @dnd-kit/dom (Pointer + Keyboard Sortable, FLIP displacement,
+ * spring drop settle) + magnetic dropzone + velocity swipe-to-dismiss drawers.
+ *
+ * Guarantees:
+ *   - 100% strict CSP safe (style-src 'self', zero inline HTML styles)
+ *   - GPU-composited transforms only (transform, opacity)
+ *   - Touch-safe (touch-action: none strictly isolated to drag handles)
+ * ========================================================================== */
+
+/* ==========================================================================
+ * 1. Sortable Queue Handle & Picked-Up Card Physics (#upload-queue)
+ * ========================================================================== */
+.fg-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted, #63636c);
+  cursor: grab;
+  flex-shrink: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 140ms var(--fg-ease-out, ease-out);
+}
+
+.fg-drag-handle svg {
+  width: 15px;
+  height: 15px;
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fg-drag-handle:hover {
+    background: rgba(0, 122, 255, 0.09);
+    color: var(--lg-blue, #007aff);
+    border-color: rgba(0, 122, 255, 0.18);
+  }
+}
+
+.fg-drag-handle:focus-visible {
+  outline: 2px solid var(--lg-blue, #007aff);
+  outline-offset: 2px;
+  background: rgba(0, 122, 255, 0.10);
+  color: var(--lg-blue, #007aff);
+}
+
+.fg-drag-handle:active,
+.fg-sortable-item.is-dragging .fg-drag-handle {
+  cursor: grabbing;
+  color: var(--lg-blue, #007aff);
+}
+
+.fg-sortable-list {
+  position: relative;
+}
+
+.fg-sortable-item {
+  position: relative;
+  border-radius: 12px;
+  transition: background-color 160ms ease, box-shadow 180ms ease, border-color 160ms ease;
+}
+
+.fg-sortable-item.is-dragging {
+  z-index: 30;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(0, 122, 255, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 18px 36px -12px rgba(15, 23, 42, 0.28),
+    0 0 0 1.5px rgba(0, 122, 255, 0.32) !important;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+:root[data-theme="dark"] .fg-sortable-item.is-dragging {
+  background: rgba(34, 40, 56, 0.96) !important;
+  border-color: rgba(90, 168, 255, 0.52) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.16),
+    0 20px 42px -10px rgba(0, 0, 0, 0.62),
+    0 0 0 1.5px rgba(90, 168, 255, 0.42) !important;
+}
+
+.fg-queue-order {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  background: rgba(0, 122, 255, 0.10);
+  color: var(--lg-blue-deep, #005fd1);
+  flex-shrink: 0;
+}
+
+:root[data-theme="dark"] .fg-queue-order {
+  background: rgba(90, 168, 255, 0.18);
+  color: #8cc4ff;
+}
+
+.fg-sort-hint {
+  font-size: 11px;
+  color: var(--muted, #63636c);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ==========================================================================
+ * 2. Magnetic File Dropzone (#dropzone & AI Copilot Drawer)
+ * ========================================================================== */
+.dropzone {
+  transition:
+    transform 220ms var(--fg-spring-soft, cubic-bezier(0.22, 1.14, 0.36, 1)),
+    border-color 170ms ease,
+    background-color 170ms ease,
+    box-shadow 200ms ease;
+}
+
+.dropzone > svg {
+  transition: transform 220ms var(--fg-spring-soft, cubic-bezier(0.22, 1.14, 0.36, 1)), color 170ms ease;
+}
+
+.dropzone.fg-drop-active,
+.dropzone.dragging {
+  transform: scale(1.012);
+  border-color: var(--lg-blue, #007aff) !important;
+  border-style: dashed;
+  box-shadow:
+    inset 0 0 0 1.5px rgba(0, 122, 255, 0.22),
+    0 16px 34px -16px rgba(0, 122, 255, 0.36);
+}
+
+.dropzone.fg-drop-active > svg,
+.dropzone.dragging > svg {
+  transform: translate3d(0, -4px, 0) scale(1.08);
+  color: var(--lg-blue, #007aff);
+}
+
+@keyframes fgDropSettle {
+  0% { transform: scale(0.988); }
+  52% { transform: scale(1.006); }
+  100% { transform: scale(1); }
+}
+
+.fg-drop-settled {
+  animation: fgDropSettle 280ms var(--fg-ease-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* Smooth magnetic overlay for AI Copilot drawer dragover */
+.agent-drawer::after {
+  content: "释放农田叶片图片 · 立即触发本地 ONNX 多模态问诊";
+  position: absolute;
+  inset: 12px;
+  z-index: 30;
+  border-radius: 16px;
+  border: 2px dashed var(--lg-blue, #007aff);
+  background: rgba(10, 14, 24, 0.86);
+  color: #7cc0ff;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 20px;
+  font-size: 14.5px;
+  font-weight: 620;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.975);
+  transition: opacity 160ms var(--fg-ease-out, ease-out), transform 200ms var(--fg-spring-soft, ease-out);
+}
+
+:root[data-theme="light"] .agent-drawer::after {
+  background: rgba(246, 250, 255, 0.94);
+  color: #005fd1;
+}
+
+.agent-drawer.is-dragover::after,
+.agent-drawer.fg-drop-active::after {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* ==========================================================================
+ * 3. Disease Compare Drag-to-Swap & Quick-Pick Drag Chips (#calendar)
+ * ========================================================================== */
+.da-drag-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface, rgba(255, 255, 255, 0.78));
+  border: 1px solid var(--border, rgba(15, 23, 42, 0.09));
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.da-drag-tray-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted, #63636c);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.da-drag-chips {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: nowrap;
+}
+
+.da-drag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.11);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--text, #1d1d1f);
+  font-size: 12px;
+  font-weight: 560;
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 180ms var(--fg-spring-soft, ease-out), border-color 150ms ease, background-color 150ms ease, box-shadow 170ms ease;
+}
+
+:root[data-theme="dark"] .da-drag-chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e5e9f2;
+}
+
+.da-drag-chip.is-active {
+  border-color: rgba(0, 122, 255, 0.44);
+  background: rgba(0, 122, 255, 0.10);
+  color: var(--lg-blue-deep, #005fd1);
+}
+
+:root[data-theme="dark"] .da-drag-chip.is-active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.48);
+  color: #7dd3fc;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .da-drag-chip:hover {
+    transform: translateY(-1px);
+    border-color: rgba(0, 122, 255, 0.42);
+    box-shadow: 0 6px 14px -8px rgba(0, 122, 255, 0.34);
+  }
+}
+
+.da-drag-chip.is-picked {
+  opacity: 0.42;
+  cursor: grabbing;
+}
+
+/* Floating Drag Ghost Pill */
+.fg-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1600;
+  pointer-events: none;
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 620;
+  color: #ffffff;
+  background: linear-gradient(155deg, rgba(48, 146, 255, 0.96) 0%, rgba(10, 110, 245, 0.98) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow: 0 18px 38px -10px rgba(10, 110, 245, 0.56);
+  will-change: transform;
+  white-space: nowrap;
+}
+
+/* Compare Slot Card Drag & Target Highlight */
+.da-compare-slot {
+  position: relative;
+  transition: transform 220ms var(--fg-spring-soft, ease-out), border-color 180ms ease, box-shadow 200ms ease;
+}
+
+.da-compare-slot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.da-compare-slot-tag {
+  font-size: 11px;
+  font-weight: 650;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(0, 122, 255, 0.10);
+  color: var(--lg-blue-deep, #005fd1);
+}
+
+:root[data-theme="dark"] .da-compare-slot-tag {
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+}
+
+.da-compare-slot.fg-slot-dragging {
+  opacity: 0.72;
+  transform: scale(0.985);
+}
+
+.da-compare-slot.fg-slot-target {
+  border-color: var(--lg-blue, #007aff) !important;
+  box-shadow:
+    0 0 0 2px rgba(0, 122, 255, 0.28),
+    0 18px 36px -14px rgba(0, 122, 255, 0.34) !important;
+  transform: scale(1.012);
+}
+
+/* ==========================================================================
+ * 4. Velocity Swipe-to-Dismiss Drawers (Mobile & Touch)
+ * ========================================================================== */
+.fg-swiping {
+  transition: none !important;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Accessible live region for keyboard drag announcements */
+#fg-drag-live {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fg-drop-settled {
+    animation: none !important;
+  }
+  .dropzone,
+  .dropzone > svg,
+  .agent-drawer::after,
+  .da-compare-slot,
+  .da-drag-chip {
+    transition-duration: 0.01ms !important;
+  }
+}
