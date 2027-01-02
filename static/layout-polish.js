@@ -73,5 +73,60 @@
     }
   });
 
-  document.addEventListener('DOMContentLoaded', initUserMenu);
+  const SIDEBAR_KEY = 'fg_sidebar_collapsed';
+
+  function initCollapsibleSidebar() {
+    const btn = document.getElementById('sidebar-collapse-btn');
+    const navEl = document.getElementById('navigation');
+    if (!btn) return;
+
+    const applyCollapsed = (collapsed, persist = false) => {
+      const next = Boolean(collapsed);
+      document.body.classList.toggle('fg-sidebar-collapsed', next);
+      btn.setAttribute('aria-pressed', String(next));
+      btn.title = next ? '展开侧边栏 ([)' : '收起侧边栏 ([)';
+      if (persist) {
+        try { localStorage.setItem(SIDEBAR_KEY, next ? '1' : '0'); } catch (_) {}
+      }
+      // Attach tooltips to icon-only nav links when collapsed
+      if (navEl) {
+        navEl.querySelectorAll('a').forEach((a) => {
+          const text = a.querySelector('span')?.textContent?.trim() || '';
+          if (next && text) a.title = text;
+          else a.removeAttribute('title');
+        });
+      }
+      // Snap sliding lens cleanly without stale expanded->collapsed overshoot, then resize charts
+      requestAnimationFrame(() => {
+        window.fgMotion?.syncAllTabLenses(navEl || document, { instant: true });
+      });
+      setTimeout(() => {
+        window.fgMotion?.syncAllTabLenses(document, { instant: true });
+        window.dispatchEvent(new Event('resize'));
+      }, 260);
+    };
+
+    try {
+      if (localStorage.getItem(SIDEBAR_KEY) === '1' && window.innerWidth > 760) {
+        applyCollapsed(true, false);
+      }
+    } catch (_) {}
+
+    btn.addEventListener('click', () => {
+      applyCollapsed(!document.body.classList.contains('fg-sidebar-collapsed'), true);
+    });
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== '[' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const tag = (ev.target?.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || ev.target?.isContentEditable) return;
+      if (window.innerWidth <= 760) return;
+      applyCollapsed(!document.body.classList.contains('fg-sidebar-collapsed'), true);
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    initUserMenu();
+    initCollapsibleSidebar();
+  });
 })();

@@ -87,28 +87,32 @@
   function renderHeroReadout(z) {
     if (!z) {
       return `
-        <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot"></span>ZHENGZHOU · 实时适飞监测</div>
+        <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot"></span>实时适飞监测</div>
         <h1 class="lg-hero-title">环境感知与适飞总览</h1>
         <p class="lg-hero-sub">请先新增监测区域或点击上方同步实时天气。</p>`;
     }
     const a = z.latest_assessment || {};
     const r = z.latest_reading || {};
     const fc = a.feature_contributions?.weather_summary || r.weather_api_json || {};
-    const scoreTxt = a.ml_score != null ? `${Number(a.ml_score).toFixed(1)} 分` : '待评估';
-    const gradeTxt = a.grade ? `适飞 ${a.grade} 级 · ${scoreTxt}` : '待完成适飞评估';
+    const scoreTxt = a.ml_score != null ? Number(a.ml_score).toFixed(1) : '';
     const wx = fc.weather || '实时监测';
     const temp = r.air_temp_c != null ? `${Number(r.air_temp_c).toFixed(1)}℃` : '-';
     const hum = r.air_humidity_pct != null ? `${Number(r.air_humidity_pct).toFixed(0)}%` : '-';
     const wind = r.wind_speed_ms != null ? `${Number(r.wind_speed_ms).toFixed(1)} m/s` : '-';
+    const dotTone = a.grade === 'D' ? ' is-stop' : a.grade === 'C' ? ' is-warn' : '';
     return `
-      <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot"></span>${e(z.region || '监测区')} · ${e(z.name)} · 实时适飞评估</div>
-      <h1 class="lg-hero-title">${e(gradeTxt)}</h1>
+      <div class="lg-hero-kicker"><span class="lg-hero-kicker-dot${dotTone}"></span>${e(z.region || '监测区')} · ${e(z.name)}</div>
+      <div class="lg-hero-title">${a.grade ? `适飞 ${e(a.grade)} 级 · <span data-fg-num-key="cockpit-hero-score" data-fg-roll-enter="1">${e(scoreTxt)}</span> 分` : '待完成适飞评估'}</div>
       <p class="lg-hero-sub">${e(wx)} · 温度 ${e(temp)} · 湿度 ${e(hum)} · 风速 ${e(wind)} · ${e(z.soil_type || '潮土')} pH ${e(z.soil_ph ?? 7.1)}</p>
       <div class="lg-hero-cta-row">
         <button class="lg-glass-btn is-primary" type="button" data-v2="auto-dispatch" data-zone="${e(z.id)}">自动检索并派发 →</button>
         <button class="lg-glass-btn" type="button" data-v2="manual-dispatch" data-zone="${e(z.id)}" data-grade="${e(a.grade || 'C')}">人工确认派发</button>
-        <button class="lg-glass-btn" type="button" data-v2="sync-zone" data-zone="${e(z.id)}">刷新该区气象</button>
+        <button class="lg-glass-btn" type="button" data-v2="sync-zone" data-zone="${e(z.id)}">刷新气象</button>
       </div>`;
+  }
+
+  function renderHeroZoneSeg(zones, active) {
+    return (zones || []).map(z => `<button type="button" class="lg-zone-chip ${active && z.id === active.id ? 'is-active' : ''}" data-lg-pick-zone="${e(z.id)}">${e(z.name)}</button>`).join('');
   }
 
   function renderHeroRailZone(zones, active) {
@@ -120,25 +124,23 @@
     const lvl = s ? Math.max(0, Math.min(4, Number(s.effective_level ?? s.severity_level ?? 0))) : 0;
     const cls = gradeColor(a.grade);
     const diseaseTxt = s ? `${s.primary_target} (${sevNames[lvl] || `${lvl}级`})` : '正常巡测 · 无告警';
-    const tabsHtml = (zones || []).map(z => `<button type="button" class="lg-zone-chip ${z.id === active.id ? 'is-active' : ''}" data-lg-pick-zone="${e(z.id)}">${e(z.name)}</button>`).join('');
     const fmt1 = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(1) : '-';
     const fmt0 = v => (v != null && Number.isFinite(Number(v))) ? Number(v).toFixed(0) : '-';
     return `
-      <div class="lg-rail-head">
+      <div class="fg-rail-head">
         <div>
-          <div class="v2-kicker">地块实时遥测</div>
+          <div class="fg-rail-kicker">地块实时遥测</div>
           <h3>${e(active.name)}</h3>
         </div>
-        <span class="v2-grade-pill ${cls}">${e(a.grade || '-')} 级 · ${a.ml_score != null ? Number(a.ml_score).toFixed(1) : '-'}分</span>
+        <span class="v2-grade-pill ${cls}">${e(a.grade || '-')} 级 · ${a.ml_score != null ? Number(a.ml_score).toFixed(1) : '-'} 分</span>
       </div>
-      <div class="lg-zone-tabs">${tabsHtml}</div>
-      <div class="lg-rail-metrics">
-        <div class="lg-rail-tile"><small>当前病害态势</small><strong>${e(diseaseTxt)}</strong></div>
-        <div class="lg-rail-tile"><small>作物 / 面积 / 土壤</small><strong>${e(cropName(active.crop))} ${e(active.area_mu)}亩 · pH ${e(active.soil_ph ?? '-')}</strong></div>
-        <div class="lg-rail-tile"><small>实时温湿度</small><strong>${fmt1(r.air_temp_c)}℃ / ${fmt0(r.air_humidity_pct)}%</strong></div>
-        <div class="lg-rail-tile"><small>风速 / 阵风 / 降雨</small><strong>${fmt1(r.wind_speed_ms)} / ${fmt1(r.wind_gust_ms)} m/s · ${fmt1(r.rainfall_mm ?? 0)}mm</strong></div>
+      <div class="fg-telemetry-grid">
+        <div class="fg-telemetry-cell"><small>当前病害态势</small><strong>${e(diseaseTxt)}</strong></div>
+        <div class="fg-telemetry-cell"><small>作物 / 面积 / 土壤</small><strong>${e(cropName(active.crop))} ${e(active.area_mu)}亩 · pH ${e(active.soil_ph ?? '-')}</strong></div>
+        <div class="fg-telemetry-cell"><small>实时温湿度</small><strong>${fmt1(r.air_temp_c)}℃ / ${fmt0(r.air_humidity_pct)}%</strong></div>
+        <div class="fg-telemetry-cell"><small>风速 / 阵风 / 降雨</small><strong>${fmt1(r.wind_speed_ms)} / ${fmt1(r.wind_gust_ms)} m/s · ${fmt1(r.rainfall_mm ?? 0)}mm</strong></div>
       </div>
-      <div class="lg-rail-actions">
+      <div class="fg-rail-actions">
         <button type="button" class="btn primary" data-lg-ask-zone="${e(active.name)}">✦ 问 AI 副驾驶诊治</button>
         <button type="button" class="btn" data-v2="assess-spray" data-zone="${e(active.id)}">适喷校验</button>
       </div>`;
@@ -232,6 +234,21 @@
 
     return `
     <div class="v2-page">
+      <header class="fg-cockpit-header">
+        <div class="fg-cockpit-header-left">
+          <h1>环境感知与适飞总览</h1>
+          <div id="fg-cockpit-zone-seg" class="fg-cockpit-zone-seg" role="tablist" aria-label="切换监测地块">
+            ${renderHeroZoneSeg(window.v2Zones, activeZone)}
+          </div>
+        </div>
+        <div class="fg-cockpit-controls">
+          <span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s` : '停'}</span></span>
+          <button id="lg-motion-toggle" class="btn ${heroMotionPaused ? '' : 'is-active'}" type="button" aria-pressed="${heroMotionPaused ? 'false' : 'true'}" title="切换动态航拍微动效">${heroMotionPaused ? '动效已停' : '动态航拍'}</button>
+          <button class="btn" type="button" data-v2="sync-all">同步天气</button>
+          <button class="btn primary" type="button" data-v2="open-new-zone">+ 新增地区</button>
+        </div>
+      </header>
+
       <section id="lg-cockpit-hero" class="lg-cockpit-hero">
         <div id="lg-aerial-stage" class="lg-aerial-stage${motionCls}">
           <div class="lg-aerial-media">
@@ -241,69 +258,55 @@
           <div class="lg-aerial-sunveil" aria-hidden="true"></div>
           <div id="lg-aerial-svg-wrap" class="lg-aerial-svg-wrap">${renderAerialParcelSvg(window.v2Zones, activeZone?.id)}</div>
 
-          <div class="lg-hero-top-row">
+          <div class="lg-hero-bottom-hud">
             <div id="lg-hero-readout" class="lg-hero-readout">
               ${renderHeroReadout(activeZone)}
             </div>
-
-            <div class="lg-glass-topbar">
-              <div class="lg-glass-sync-group">
-                <span class="auto-sync-bar"><span id="auto-sync-dot" class="live-dot ${syncSec ? '' : 'paused'}"></span><select id="auto-sync-mode" aria-label="自动同步频率"><option value="3" ${syncSec===3?'selected':''}>每 3 秒自动同步</option><option value="0" ${syncSec===0?'selected':''}>暂停自动同步</option></select><span id="auto-sync-countdown" class="v2-muted">${syncSec ? `${syncSec}s` : '停'}</span></span>
-              </div>
-              <div class="lg-glass-topbar-actions">
-                <button id="lg-motion-toggle" class="lg-glass-btn ${heroMotionPaused ? '' : 'is-active'}" type="button" aria-pressed="${heroMotionPaused ? 'false' : 'true'}" title="切换动态航拍微动效">${heroMotionPaused ? '动效已停' : '动态航拍'}</button>
-                <button class="lg-glass-btn" type="button" data-v2="sync-all">同步天气</button>
-                <button class="lg-glass-btn" type="button" data-v2="open-new-zone">+ 地区</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="lg-hero-bottom">
-            <div class="lg-lens-pair">
-              <div class="lg-lens-card">
-                <small>当前适飞区域 (A/B 级)</small>
-                <strong data-kpi-flyable>${c.zones_flyable || 0} / ${c.zones_total || 0}</strong>
+            <div class="lg-hud-stats">
+              <div class="lg-hud-stat">
+                <small>适飞区域 (A/B 级)</small>
+                <strong data-kpi-flyable data-fg-num-key="cockpit-flyable" data-fg-roll-enter="1">${c.zones_flyable || 0} / ${c.zones_total || 0}</strong>
                 <span>ML 准确率 ${e(mlAcc)}</span>
               </div>
-              <div class="lg-lens-card">
-                <small>活跃模型 / 已派发</small>
-                <strong>${c.active_models || 0}<em>模型</em> / ${c.dispatched_tasks || 0}<em>派发</em></strong>
-                <span>待审核 ${c.pending_routes || 0} · 闭环 ${c.efficacy_closed || 0}</span>
+              <div class="lg-hud-stat">
+                <small>活跃模型 / 派发</small>
+                <strong>${c.active_models || 0} / ${c.dispatched_tasks || 0}</strong>
+                <span>待审 ${c.pending_routes || 0} · 闭环 ${c.efficacy_closed || 0}</span>
               </div>
             </div>
           </div>
         </div>
 
         <aside class="lg-cockpit-rail" aria-label="地块遥测与快速协同面板">
-          <div id="lg-rail-zone-card" class="lg-rail-card">
+          <div id="lg-rail-zone-card" class="fg-rail-section">
             ${renderHeroRailZone(window.v2Zones, activeZone)}
           </div>
 
-          <div class="lg-rail-card">
-            <div class="lg-rail-head">
+          <div class="fg-rail-section">
+            <div class="fg-rail-head">
               <div>
-                <div class="v2-kicker">闭环调度队列</div>
+                <div class="fg-rail-kicker">闭环调度队列</div>
                 <h3>全闭环运行态势</h3>
               </div>
               <a href="#closedloop" class="btn link-btn">进入闭环 →</a>
             </div>
-            <div class="lg-loop-list">
-              <a class="lg-loop-item ${(c.pending_routes || 0) > 0 ? 'is-pending' : ''}" href="#routes"><small>待审核模型路由</small><strong>${c.pending_routes || 0}</strong></a>
-              <a class="lg-loop-item ${(c.pending_prescriptions || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>待签发智能处方</small><strong>${c.pending_prescriptions || 0}</strong></a>
-              <a class="lg-loop-item ${(c.active_sprays || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>进行中无人喷洒</small><strong>${c.active_sprays || 0}</strong></a>
-              <a class="lg-loop-item ${(c.pending_followups || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><small>待 24h 药效复检</small><strong>${c.pending_followups || 0}</strong></a>
+            <div class="fg-loop-strip">
+              <a class="fg-loop-tile ${(c.pending_routes || 0) > 0 ? 'is-pending' : ''}" href="#routes"><strong data-fg-num-key="ck-routes" data-fg-roll-enter="1">${c.pending_routes || 0}</strong><small>待审路由</small></a>
+              <a class="fg-loop-tile ${(c.pending_prescriptions || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><strong data-fg-num-key="ck-rx" data-fg-roll-enter="1">${c.pending_prescriptions || 0}</strong><small>待签处方</small></a>
+              <a class="fg-loop-tile ${(c.active_sprays || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><strong data-fg-num-key="ck-spray" data-fg-roll-enter="1">${c.active_sprays || 0}</strong><small>喷洒中</small></a>
+              <a class="fg-loop-tile ${(c.pending_followups || 0) > 0 ? 'is-pending' : ''}" href="#closedloop"><strong data-fg-num-key="ck-follow" data-fg-roll-enter="1">${c.pending_followups || 0}</strong><small>待复检</small></a>
             </div>
           </div>
 
-          <div class="lg-rail-card is-mist lg-copilot-strip">
+          <div class="fg-rail-section">
             <div class="lg-copilot-strip-head">
               <strong>✦ 场景速问 AI 副驾驶</strong>
-              <span class="small muted">点选直达对话抽屉</span>
+              <span class="small muted">点选直达抽屉</span>
             </div>
             <p id="lg-copilot-note" class="lg-copilot-note">${e(renderHeroCopilotNote(activeZone))}</p>
             <div class="lg-copilot-chip-row">
-              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="结合未来 48 小时气象窗口，评估${e(activeZone?.name || '各监测区')}最佳适飞时段与作业建议。">✦ 48h 适飞窗口</button>
-              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="排查${e(activeZone?.name || '当前地块')}近期高危病害与土壤微肥风险，给出防控建议。">✦ 病害与微肥研判</button>
+              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="结合未来 48 小时气象窗口，评估${e(activeZone?.name || '各监测区')}最佳适飞时段与作业建议。">48h 适飞窗口</button>
+              <button type="button" class="lg-copilot-chip" data-cockpit-ai-prompt="排查${e(activeZone?.name || '当前地块')}近期高危病害与土壤微肥风险，给出防控建议。">病害与微肥研判</button>
             </div>
           </div>
         </aside>
@@ -580,15 +583,19 @@
   function refreshHeroFocus() {
     if (!$('#lg-cockpit-hero')) return;
     const active = resolveHeroZone(window.v2Zones);
+    const segWrap = $('#fg-cockpit-zone-seg');
     const svgWrap = $('#lg-aerial-svg-wrap');
     const readout = $('#lg-hero-readout');
     const railCard = $('#lg-rail-zone-card');
     const noteEl = $('#lg-copilot-note');
+    if (segWrap) segWrap.innerHTML = renderHeroZoneSeg(window.v2Zones, active);
     if (svgWrap) svgWrap.innerHTML = renderAerialParcelSvg(window.v2Zones, active?.id);
     if (readout) readout.innerHTML = renderHeroReadout(active);
     if (railCard) railCard.innerHTML = renderHeroRailZone(window.v2Zones, active);
     if (noteEl) noteEl.textContent = renderHeroCopilotNote(active);
     bindHeroZoneInteractions();
+    window.fgMotion?.syncAllTabLenses(segWrap || document);
+    window.fgMotion?.scanAndRollNumbers(readout || document);
   }
 
   window.mountCockpitPage = () => {
@@ -654,15 +661,32 @@
   /* ================= 2. Consolidated Smart Routing & Photo Review Hub ================= */
   window.routesHubPage = async () => {
     const tab = window.routesHubTab || 'routing';
-    const tabsBar = `<div class="v2-tabs">
-      <button class="btn ${tab==='routing'?'active':''}" data-v2="routes-tab" data-tab="routing">Agent 模型路由审核</button>
-      <button class="btn ${tab==='photos'?'active':''}" data-v2="routes-tab" data-tab="photos">照片库与病斑复核</button>
-      <button class="btn ${tab==='review'?'active':''}" data-v2="routes-tab" data-tab="review">待人工复核队列</button>
-    </div>`;
+    const subCopy = {
+      routing: '综合监测区作物、季节、实时微气候与历史病史完成 5 步选模推理，支持人工确认或改选任意已注册模型。',
+      photos: '集中浏览田间原图、来源渠道、模型分析状态与病斑叠加框，支持批量分析与长按高危删除。',
+      review: '聚焦待人工确认与纠偏的重点田间影像，人工记录独立留存，不覆盖模型原始输出。',
+    }[tab] || '';
+
+    const hubHeader = `
+      <header class="fg-routes-header">
+        <div>
+          <h1>智能路由与复核中心</h1>
+          <p>${e(subCopy)}</p>
+        </div>
+        <div class="heading-actions">
+          ${tab !== 'routing' ? scopeSelect() : ''}
+          <a href="#upload" class="btn primary">+ 上传新航拍批次</a>
+        </div>
+      </header>
+      <nav class="fg-routes-subnav" aria-label="路由与复核子视图">
+        <button type="button" class="btn ${tab==='routing'?'active':''}" data-v2="routes-tab" data-tab="routing">Agent 模型路由审核</button>
+        <button type="button" class="btn ${tab==='photos'?'active':''}" data-v2="routes-tab" data-tab="photos">照片库与病斑复核</button>
+        <button type="button" class="btn ${tab==='review'?'active':''}" data-v2="routes-tab" data-tab="review">待人工复核队列</button>
+      </nav>`;
 
     if (tab === 'photos' || tab === 'review') {
-      const inner = await photosPage(tab === 'review');
-      return tabsBar + inner;
+      const inner = await photosPage(tab === 'review', true);
+      return `<div class="v2-page">${hubHeader}${inner}</div>`;
     }
 
     const [routes, models, tasks] = await Promise.all([
@@ -673,20 +697,14 @@
     const activeModels = models.filter(m => m.enabled);
     const routableTasks = tasks.filter(t => t.saved > 0).slice(0, 12);
 
-    return tabsBar + heading(
-      '智能模型路由与审核中心',
-      '本地模拟 Agent 综合「监测区域作物 + 当前月份季节 + 实时传感温湿气候 + 历史病史 + 视觉初判」生成 5 步推理依据，支持人工一键确认或改选任意已注册模型。',
-      `<a href="#upload" class="btn primary">+ 上传新航拍批次</a>`
-    ) + `
+    return `
     <div class="v2-page">
-      ${routableTasks.length ? `<section class="v2-card">
-        <div class="v2-card-head"><h3>对已有航拍批次发起 / 重算 Agent 路由</h3><span class="v2-muted">选择任务后按最新气候与注册表重新评估</span></div>
-        <form id="trigger-route-form" class="v2-form v2-form-route">
-          <label>选择含照片的任务<select name="task_id">${routableTasks.map(t => `<option value="${t.id}">#${t.id} ${e(t.name)} (${t.saved}张 · ${e(t.field_name || '未绑区域')})</option>`).join('')}</select></label>
-          <label>审核策略<select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">本地规则 Agent（高置信自动放行）</option><option value="llm_agent">LLM 智能体路由（OpenAI/Ollama，离线自动降级）</option></select></label>
-          <button class="btn primary" type="submit">执行 Agent 选模推理</button>
-        </form>
-      </section>` : ''}
+      ${hubHeader}
+      ${routableTasks.length ? `<form id="trigger-route-form" class="fg-route-trigger-bar">
+        <label><span>航拍批次</span><select name="task_id">${routableTasks.map(t => `<option value="${t.id}">#${t.id} ${e(t.name)} (${t.saved}张 · ${e(t.field_name || '未绑区域')})</option>`).join('')}</select></label>
+        <label><span>审核策略</span><select name="strategy"><option value="human_always">强制人工审核确认</option><option value="local_agent">本地规则 Agent（高置信自动放行）</option><option value="llm_agent">LLM 智能体路由（离线自动降级）</option></select></label>
+        <button class="btn primary" type="submit">执行选模推理</button>
+      </form>` : ''}
 
       ${routes.length ? routes.map(r => {
         const trace = Array.isArray(r.agent_trace) ? r.agent_trace : [];
@@ -695,43 +713,46 @@
         const badgeCls = isPending ? 'warn' : r.approval_status === 'rejected' ? 'stop' : 'excellent';
         const statusText = {pending:'待人工确认',approved:'人工已同意',overridden:'人工已改选',auto_approved:'高置信自动放行',rejected:'已驳回'}[r.approval_status] || r.approval_status;
 
-        return `<section class="v2-card">
-          <div class="v2-card-head">
+        return `<section class="v2-card fg-route-card">
+          <div class="fg-route-card-head">
             <div>
-              <div class="v2-kicker">ROUTE #${r.id} · ${r.photo_id ? '单图路由' : `批次路由 (${r.photo_count || 0} 张)`}</div>
-              <h3>${e(r.task_name)} ${r.zone_name ? `· ${e(r.zone_name)}` : ''}</h3>
-              <p class="v2-muted">推荐模型：<strong>${e(r.recommended_model_id)}</strong> · 当前选定：<strong>${e(r.selected_model_id || '-')}</strong> · ${e(when(r.created_at))}</p>
+              <div class="fg-route-meta">路由 #${r.id} · ${r.photo_id ? '单图路由' : `批次路由 (${r.photo_count || 0} 张)`} · ${e(when(r.created_at))}</div>
+              <h3>${e(r.task_name)}${r.zone_name ? ` · ${e(r.zone_name)}` : ''}</h3>
+              <div class="fg-route-meta">推荐模型 <strong>${e(r.recommended_model_id)}</strong> · 当前选定 <strong>${e(r.selected_model_id || '-')}</strong></div>
             </div>
             <span class="v2-grade-pill ${badgeCls}">${statusText}</span>
           </div>
 
-          <div class="v2-grid">
-            <div>
-              <div class="v2-kicker v2-kicker-gap">本地模拟 AGENT 5 步工具调用轨迹</div>
-              <div class="agent-trace">
-                ${trace.map(st => `<div class="agent-step"><div class="agent-step-num">${e(st.step)}</div><div><strong>${e(st.title || st.tool)}</strong><span>${e(st.result)}</span></div></div>`).join('')}
+          <div class="fg-route-split">
+            <div class="fg-route-pane">
+              <div class="fg-route-pane-title">Agent 5 步推理轨迹</div>
+              <div class="fg-route-timeline">
+                ${trace.map(st => `<div class="fg-trace-step"><div class="fg-trace-num">${e(st.step)}</div><div class="fg-trace-body"><strong>${e(st.title || st.tool)}</strong><span>${e(st.result)}</span></div></div>`).join('')}
               </div>
             </div>
-            <div>
-              <div class="v2-kicker v2-kicker-gap">候选模型综合评分对比</div>
-              ${cands.map(c => {
-                const scorePct = Math.min(100, Math.max(0, Math.round(Number(c.score || 0) * 100)));
-                return `<div class="v2-cand-card">
-                <div class="v2-row-score"><strong>${e(c.name || c.model_id)}</strong><strong>${(Number(c.score||0)*100).toFixed(1)}分</strong></div>
-                <progress class="v2-meter ${c.model_id===r.recommended_model_id?'good':''}" value="${scorePct}" max="100"></progress>
-                <div class="v2-muted v2-sub-note">${e(c.reason || '')}</div>
-              </div>`;
-              }).join('')}
+            <div class="fg-route-pane">
+              <div class="fg-route-pane-title">候选模型综合评分对比</div>
+              <div class="fg-cand-list">
+                ${cands.map(c => {
+                  const scorePct = Math.min(100, Math.max(0, Math.round(Number(c.score || 0) * 100)));
+                  const isBest = c.model_id === r.recommended_model_id;
+                  return `<div class="fg-cand-item ${isBest ? 'is-best' : ''}">
+                    <div class="fg-cand-top"><strong>${e(c.name || c.model_id)}</strong><strong>${(Number(c.score||0)*100).toFixed(1)} 分</strong></div>
+                    <progress class="v2-meter ${isBest ? 'good' : ''}" value="${scorePct}" max="100"></progress>
+                    <div class="v2-muted v2-sub-note">${e(c.reason || '')}</div>
+                  </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
 
-              <div class="v2-actions v2-actions-center">
-                <select class="route-model-select v2-route-select" data-route-select="${r.id}">
-                  ${activeModels.map(m => `<option value="${e(m.model_id)}" ${m.model_id===(r.selected_model_id||r.recommended_model_id)?'selected':''}>${e(m.name)} (${e(m.model_id)})</option>`).join('')}
-                </select>
-                <button class="btn primary" data-v2="approve-route" data-route="${r.id}">${isPending ? '确认并执行推理' : '改选并重新推理'}</button>
-                ${isPending ? `<button class="btn danger" data-v2="reject-route" data-route="${r.id}">驳回</button>` : ''}
-                <button class="btn" data-action="task" data-id="${r.task_id}">查看批次照片</button>
-              </div>
-            </div>
+          <div class="fg-route-footer">
+            <select class="route-model-select" data-route-select="${r.id}" aria-label="选择执行推理模型">
+              ${activeModels.map(m => `<option value="${e(m.model_id)}" ${m.model_id===(r.selected_model_id||r.recommended_model_id)?'selected':''}>${e(m.name)} (${e(m.model_id)})</option>`).join('')}
+            </select>
+            <button class="btn primary" data-v2="approve-route" data-route="${r.id}">${isPending ? '确认并执行推理' : '改选并重新推理'}</button>
+            ${isPending ? `<button class="btn danger" data-v2="reject-route" data-route="${r.id}">驳回</button>` : ''}
+            <button class="btn" data-action="task" data-id="${r.task_id}">查看批次照片</button>
           </div>
         </section>`;
       }).join('') : `<section class="v2-card"><p class="v2-muted">暂无路由记录。前往「航拍采集与回传」选择监测区域上传图片，系统将自动触发本地 Agent 5 步选模。</p></section>`}
@@ -739,6 +760,7 @@
   };
 
   window.mountRoutesHubPage = () => {
+    window.fgMotion?.staggerEnter(document.querySelectorAll('.fg-trace-step'), 5, 36);
     $('#trigger-route-form')?.addEventListener('submit', async ev => {
       ev.preventDefault();
       const d = formObject(ev.target);

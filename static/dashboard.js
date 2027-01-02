@@ -56,11 +56,13 @@
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
     return {
       dark,
-      text: dark ? '#d8dce8' : '#3a3a42',
-      muted: dark ? '#94a3b8' : '#63636c',
-      grid: dark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.08)',
-      tooltipBg: dark ? 'rgba(20,24,36,0.94)' : 'rgba(255,255,255,0.96)',
-      tooltipBorder: dark ? 'rgba(90,168,255,0.34)' : 'rgba(15,23,42,0.12)',
+      accentTop: dark ? '#2dd496' : '#149a72',
+      accentBottom: dark ? '#169868' : '#0e7c5b',
+      text: dark ? '#eef5f2' : '#111815',
+      muted: dark ? '#9bb0a7' : '#66756f',
+      grid: dark ? 'rgba(255,255,255,0.075)' : 'rgba(17,24,21,0.065)',
+      tooltipBg: dark ? 'rgba(20,25,23,0.96)' : 'rgba(255,255,255,0.98)',
+      tooltipBorder: dark ? 'rgba(255,255,255,0.16)' : 'rgba(17,24,21,0.12)',
     };
   }
 
@@ -187,166 +189,160 @@
       : '离线确定性规划引擎就绪 · 20 领域工具';
 
     return `<div class="dash-page">
-      <section class="dash-hero">
-        <div class="dash-hero-left">
-          <div class="dash-hero-kicker">
-            <span class="dash-live-chip"><span class="dash-live-dot"></span>全域数据大屏 · 实时联机</span>
-            <span class="dash-role-chip role-${e(role)}">${e(user.role_label || role)} · ${e(user.display_name || user.username)}</span>
-            <span>${e(cockpit.flight_model?.model_version || 'flight-hgb-mlp-v3.0')} · ONNX CPU 加速</span>
+      <header class="dash-header">
+        <div class="dash-header-copy">
+          <div class="dash-header-meta">
+            <span class="dash-live-pill"><span class="dash-live-dot"></span>实时联机</span>
+            <span class="role-badge role-${e(role)}">${e(user.role_label || role)} · ${e(user.display_name || user.username)}</span>
+            <span>${e(cockpit.flight_model?.model_version || 'flight-hgb-mlp-v3.0')} · ONNX CPU</span>
           </div>
           <h1>${e(profile.greeting)}</h1>
-          <p class="dash-hero-sub">${e(profile.sub)}</p>
+          <p class="dash-header-sub">${e(profile.sub)}</p>
         </div>
-        <div class="dash-hero-actions">
+        <div class="dash-header-actions">
           ${scopeSelect()}
-          <button type="button" class="btn" id="dash-refresh-btn">${icon('retry')}刷新态势</button>
-          <button type="button" class="btn" id="dash-open-fullscreen">16:9 全屏大屏</button>
+          <button type="button" class="btn" id="dash-refresh-btn">${icon('retry')}刷新</button>
+          <button type="button" class="btn" id="dash-open-fullscreen">16:9 大屏</button>
           <button type="button" class="btn primary" data-dash-nav="${e(profile.primaryCta.nav)}">${e(profile.primaryCta.label)} ${icon('arrow')}</button>
         </div>
-      </section>
+      </header>
 
-      <section class="dash-agent-bar" aria-label="AI 农艺智能体快捷入口">
-        <div class="dash-agent-head">
-          <div class="dash-agent-title">
-            <span class="dash-agent-orb" aria-hidden="true">✦</span>
-            <div>
-              <strong>AI 农艺智能体副驾驶 · 随时直达</strong>
-              <span>直接输入问题或点击下方岗位快捷指令，即时流式调用多模态会诊、适飞研判与联防排班</span>
-            </div>
-          </div>
-          <div class="dash-agent-meta">
-            <span class="badge">${e(engineTag)}</span>
-            <button type="button" class="btn" id="dash-open-agent-drawer">打开完整对话抽屉 (Ctrl+J)</button>
-          </div>
-        </div>
-        <form id="dash-agent-form" class="dash-agent-form">
-          <div class="dash-agent-input-wrap">
-            <span aria-hidden="true">✦</span>
-            <input id="dash-agent-input" type="text" placeholder="例如：评估现在各监测区适不适合起飞，或梳理今日高危病害并拟定处方…" autocomplete="off">
-          </div>
-          <button type="submit" class="btn primary">立即问 AI</button>
-        </form>
-        <div class="dash-agent-chips">
-          ${profile.prompts.slice(0, 3).map((p) => `<button type="button" class="dash-prompt-chip" data-dash-prompt="${e(p.prompt)}">✦ ${e(p.label)}</button>`).join('')}
-        </div>
-      </section>
-
-      <section class="dash-kpi-grid" aria-label="核心运营指标">
-        <button type="button" class="dash-kpi-card" data-dash-nav="${role === 'operator' ? 'upload' : 'analytics'}">
-          <div class="dash-kpi-top"><span>累计监测影像</span>${icon('image')}</div>
-          <div class="dash-kpi-val"><span data-fg-num-key="dash-saved" data-fg-num-flash="1">${summary.saved || 0}</span><small>张</small></div>
-          <div class="dash-kpi-foot">已完成分析 ${summary.completed || 0} 张 · 覆盖 ${totalMu || 0} 亩示范田</div>
+      <section class="dash-metric-strip" aria-label="核心运营指标">
+        <button type="button" class="dash-metric-cell" data-dash-nav="${role === 'operator' ? 'upload' : 'analytics'}">
+          <div class="dash-metric-label"><span>累计监测影像</span>${icon('image')}</div>
+          <div class="dash-metric-value"><span data-fg-num-key="dash-saved" data-fg-num-flash="1" data-fg-roll-enter="1">${summary.saved || 0}</span><small>张</small></div>
+          <div class="dash-metric-foot">已完成分析 ${summary.completed || 0} 张 · 覆盖 ${totalMu || 0} 亩示范田</div>
         </button>
-        <button type="button" class="dash-kpi-card ${critAlerts > 0 ? 'is-warn' : 'is-good'}" data-dash-nav="${role === 'operator' ? 'closedloop' : 'routes'}">
-          <div class="dash-kpi-top"><span>高危预警与待复核</span>${icon('bell')}</div>
-          <div class="dash-kpi-val"><span data-fg-num-key="dash-alerts" data-fg-num-flash="1" data-fg-num-invert="1">${critAlerts + warnAlerts}</span><small>条预警</small></div>
-          <div class="dash-kpi-foot">严重 ${critAlerts} 条 · 待人工复核 ${summary.pending_review || 0} 张</div>
+        <button type="button" class="dash-metric-cell ${critAlerts > 0 ? 'is-warn' : 'is-good'}" data-dash-nav="${role === 'operator' ? 'closedloop' : 'routes'}">
+          <div class="dash-metric-label"><span>高危预警与待复核</span>${icon('bell')}</div>
+          <div class="dash-metric-value"><span data-fg-num-key="dash-alerts" data-fg-num-flash="1" data-fg-num-invert="1" data-fg-roll-enter="1">${critAlerts + warnAlerts}</span><small>条预警</small></div>
+          <div class="dash-metric-foot">严重 ${critAlerts} 条 · 待人工复核 ${summary.pending_review || 0} 张</div>
         </button>
-        <button type="button" class="dash-kpi-card ${flyableCount > 0 ? 'is-good' : 'is-warn'}" data-dash-nav="cockpit">
-          <div class="dash-kpi-top"><span>全域适飞态势</span>${icon('weather')}</div>
-          <div class="dash-kpi-val"><span data-fg-num-key="dash-flyable" data-fg-num-flash="1">${flyableCount}/${zonesList.length}</span><small>区适飞</small></div>
-          <div class="dash-kpi-foot">实时融合 Open-Meteo 气象与物理安全护栏</div>
+        <button type="button" class="dash-metric-cell ${flyableCount > 0 ? 'is-good' : 'is-warn'}" data-dash-nav="cockpit">
+          <div class="dash-metric-label"><span>全域适飞态势</span>${icon('weather')}</div>
+          <div class="dash-metric-value"><span data-fg-num-key="dash-flyable" data-fg-num-flash="1" data-fg-roll-enter="1">${flyableCount}/${zonesList.length}</span><small>区适飞</small></div>
+          <div class="dash-metric-foot">融合 Open-Meteo 气象与物理安全护栏</div>
         </button>
-        <button type="button" class="dash-kpi-card ${roleKpi.cls}" data-dash-nav="${e(roleKpi.nav)}">
-          <div class="dash-kpi-top"><span>${e(roleKpi.label)}</span>${icon('review')}</div>
-          <div class="dash-kpi-val"><span data-fg-num-key="dash-role-kpi" data-fg-num-flash="1">${e(roleKpi.val)}</span><small>${e(roleKpi.unit)}</small></div>
-          <div class="dash-kpi-foot">${e(roleKpi.foot)}</div>
+        <button type="button" class="dash-metric-cell ${roleKpi.cls}" data-dash-nav="${e(roleKpi.nav)}">
+          <div class="dash-metric-label"><span>${e(roleKpi.label)}</span>${icon('review')}</div>
+          <div class="dash-metric-value"><span data-fg-num-key="dash-role-kpi" data-fg-num-flash="1" data-fg-roll-enter="1">${e(roleKpi.val)}</span><small>${e(roleKpi.unit)}</small></div>
+          <div class="dash-metric-foot">${e(roleKpi.foot)}</div>
         </button>
       </section>
 
-      <div class="dash-bento">
-        <div class="dash-col">
-          <div class="dash-charts-grid">
+      <div class="dash-workspace">
+        <div class="dash-main-col">
+          <div class="dash-charts-pair">
             <section class="v2-card">
-              <div class="v2-card-head">
-                <div><div class="v2-kicker">INGESTION &amp; ANALYSIS TREND</div><h3>近期影像入库与识别趋势</h3></div>
-                <span class="v2-muted">最近 14 个有记录日</span>
+              <div class="dash-card-head">
+                <h3>近期影像入库与识别趋势</h3>
+                <span class="dash-card-meta">最近 14 个有记录日</span>
               </div>
               <div id="dash-chart-disease" class="dash-chart-box" aria-label="近期影像入库趋势图"></div>
             </section>
             <section class="v2-card">
-              <div class="v2-card-head">
-                <div><div class="v2-kicker">FLIGHT SUITABILITY SCORE</div><h3>监测区适飞综合评分对比</h3></div>
-                <span class="v2-muted">HGB+MLP v3.0</span>
+              <div class="dash-card-head">
+                <h3>监测区适飞综合评分对比</h3>
+                <span class="dash-card-meta">HGB+MLP v3.0</span>
               </div>
               <div id="dash-chart-zones" class="dash-chart-box" aria-label="监测区适飞评分图"></div>
             </section>
           </div>
 
           <section class="v2-card">
-            <div class="v2-card-head">
-              <div><div class="v2-kicker">LIVE ZONE TELEMETRY</div><h3>监测区实时微气候与适飞等级</h3></div>
-              <button type="button" class="btn" data-dash-nav="cockpit">进入微气候控制台 ${icon('arrow')}</button>
+            <div class="dash-card-head">
+              <h3>监测区实时微气候与适飞等级</h3>
+              <button type="button" class="btn link-btn" data-dash-nav="cockpit">进入适飞控制台 →</button>
             </div>
-            <div class="dash-zones-grid">
+            <div class="dash-zone-list">
               ${zonesList.length ? zonesList.map((z) => {
                 const r = z.latest_reading || {};
                 const a = z.latest_assessment || {};
                 const grade = a.grade || 'C';
-                return `<button type="button" class="dash-zone-tile" data-dash-nav="cockpit">
-                  <div class="dash-zone-head">
+                const score = Math.max(0, Math.min(100, Number(a.ml_score || 0)));
+                const barCls = grade === 'C' ? 'is-warn' : grade === 'D' ? 'is-stop' : '';
+                return `<button type="button" class="dash-zone-row" data-dash-nav="cockpit">
+                  <div class="dash-zone-name">
                     <strong>${e(z.name)}</strong>
-                    <span class="v2-grade-pill ${gradeTone(grade)}">${e(grade)}级 · ${Number(a.ml_score || 0).toFixed(0)}分</span>
+                    <small>${e(cropName(z.crop))} · ${e(z.area_mu || 0)} 亩 · ${e(a.suitability_label || '待评估')}</small>
                   </div>
-                  <div class="v2-muted">${e(cropName(z.crop))} · ${e(z.area_mu || 0)} 亩 · ${e(a.suitability_label || '待评估')}</div>
-                  <div class="dash-zone-metrics">
-                    <div>气温<b>${r.air_temp_c != null ? Number(r.air_temp_c).toFixed(1) + '℃' : '--'}</b></div>
-                    <div>风速<b>${r.wind_speed_ms != null ? Number(r.wind_speed_ms).toFixed(1) + 'm/s' : '--'}</b></div>
-                    <div>湿度<b>${r.humidity_pct != null ? Number(r.humidity_pct).toFixed(0) + '%' : '--'}</b></div>
+                  <div class="dash-zone-wx">
+                    <div><span>气温</span>${r.air_temp_c != null ? Number(r.air_temp_c).toFixed(1) + '℃' : '--'}</div>
+                    <div><span>风速</span>${r.wind_speed_ms != null ? Number(r.wind_speed_ms).toFixed(1) + 'm/s' : '--'}</div>
+                    <div><span>湿度</span>${r.air_humidity_pct != null ? Number(r.air_humidity_pct).toFixed(0) + '%' : (r.humidity_pct != null ? Number(r.humidity_pct).toFixed(0) + '%' : '--')}</div>
                   </div>
+                  <div class="dash-zone-bar-wrap">
+                    <progress class="dash-zone-bar ${barCls}" value="${score.toFixed(0)}" max="100"></progress>
+                  </div>
+                  <span class="v2-grade-pill ${gradeTone(grade)}">${e(grade)} 级 · ${score.toFixed(0)} 分</span>
                 </button>`;
               }).join('') : '<p class="v2-muted">暂无监测区域数据。</p>'}
             </div>
           </section>
         </div>
 
-        <div class="dash-col">
-          <section class="v2-card">
-            <div class="v2-card-head">
-              <div><div class="v2-kicker">ROLE WORKBENCH</div><h3>我的岗位任务与快捷入口</h3></div>
-              <span class="dash-role-chip role-${e(role)}">${e(user.role_label || role)}</span>
+        <aside class="dash-rail-col" aria-label="AI 副驾驶与岗位任务">
+          <section class="v2-card dash-ai-rail" aria-label="AI 农艺智能体快捷入口">
+            <div class="dash-ai-rail-head">
+              <div class="dash-ai-rail-title">
+                <span class="dash-ai-dot" aria-hidden="true">✦</span>
+                <strong>AI 农艺副驾驶</strong>
+              </div>
+              <button type="button" class="btn link-btn" id="dash-open-agent-drawer">完整抽屉 ↗</button>
             </div>
-            <div class="dash-task-list">
-              ${roleTasks.map((t) => `<button type="button" class="dash-task-item" data-dash-nav="${e(t.nav)}">
-                <div class="dash-task-copy">
+            <div class="dash-card-meta">${e(engineTag)}</div>
+            <form id="dash-agent-form" class="dash-ai-form">
+              <input id="dash-agent-input" type="text" placeholder="输入农情问题，例如：现在能起飞吗？" autocomplete="off">
+              <button type="submit" class="btn primary">问 AI</button>
+            </form>
+            <div class="dash-ai-chips">
+              ${profile.prompts.slice(0, 3).map((p) => `<button type="button" class="dash-prompt-chip" data-dash-prompt="${e(p.prompt)}">${e(p.label)}</button>`).join('')}
+            </div>
+          </section>
+
+          <section class="v2-card">
+            <div class="dash-card-head">
+              <h3>我的岗位任务与快捷入口</h3>
+              <span class="dash-card-meta">${e(user.role_label || role)}</span>
+            </div>
+            <div class="dash-list-rows">
+              ${roleTasks.map((t) => `<button type="button" class="dash-list-row" data-dash-nav="${e(t.nav)}">
+                <div>
                   <strong>${e(t.title)}</strong>
                   <small>${e(t.sub)}</small>
                 </div>
-                <span class="dash-task-cta">${e(t.cta)}</span>
+                <span class="dash-list-arrow">${e(t.cta)} →</span>
               </button>`).join('')}
             </div>
           </section>
 
           <section class="v2-card">
-            <div class="v2-card-head">
-              <div><div class="v2-kicker">PROACTIVE ALERTS &amp; RECENT CAPTURES</div><h3>实时预警与最新识别动态</h3></div>
-              <button type="button" class="btn" id="dash-ask-alerts">让 AI 解读</button>
+            <div class="dash-card-head">
+              <h3>实时预警与最新影像</h3>
+              <button type="button" class="btn link-btn" id="dash-ask-alerts">让 AI 解读</button>
             </div>
             <div class="dash-feed-list">
-              ${alerts.length ? alerts.slice(0, 4).map((al) => `<div class="dash-feed-row ${al.severity === 'critical' ? 'is-crit' : ''}">
+              ${alerts.length ? alerts.slice(0, 3).map((al) => `<div class="dash-feed-row ${al.severity === 'critical' ? 'is-crit' : ''}">
                 <div>
                   <strong>${e(al.title || al.category || '巡检预警')}</strong>
                   <small>${e(al.summary || al.message || '')}</small>
                 </div>
                 ${al.suggested_prompt ? `<button type="button" class="btn" data-dash-prompt="${e(al.suggested_prompt)}">问 AI</button>` : ''}
-              </div>`).join('') : '<div class="dash-feed-row"><div><strong>全域运行平稳</strong><small>当前暂无未处理高危巡检预警，AI 副驾驶保持后台主动监测。</small></div></div>'}
+              </div>`).join('') : '<div class="dash-feed-row"><div><strong>全域运行平稳</strong><small>当前暂无未处理高危巡检预警，AI 保持后台监测。</small></div></div>'}
             </div>
-            ${photos.length ? `<div class="v2-mt-md">
-              <div class="v2-kicker">LATEST ANALYZED IMAGERY</div>
-              <div class="dash-recent-strip">
-                ${photos.slice(0, 3).map((p) => `<button type="button" class="dash-photo-thumb" data-dash-nav="${role === 'operator' ? 'upload' : 'routes'}" title="${e(p.filename || '')}">
-                  <img src="/api/photos/${encodeURIComponent(p.id)}/image" alt="${e(p.filename || '田间影像')}" loading="lazy">
-                  <div class="dash-photo-meta">${e(p.final_label || p.predicted_label || p.filename || '待识别')}</div>
-                </button>`).join('')}
-              </div>
+            ${photos.length ? `<div class="dash-recent-strip">
+              ${photos.slice(0, 3).map((p) => `<button type="button" class="dash-photo-thumb" data-dash-nav="${role === 'operator' ? 'upload' : 'routes'}" title="${e(p.filename || '')}">
+                <img src="/api/photos/${encodeURIComponent(p.id)}/image" alt="${e(p.filename || '田间影像')}" loading="lazy">
+                <div class="dash-photo-meta">${e(p.final_label || p.predicted_label || p.filename || '待识别')}</div>
+              </button>`).join('')}
             </div>` : ''}
           </section>
-        </div>
+        </aside>
       </div>
     </div>`;
   };
 
-  function renderDashboardCharts() {
+  function renderDashboardCharts(instant = false) {
     if (!window.echarts || !lastDashboardData) return;
     const pal = getThemeChartPalette();
     const { summary, cockpit } = lastDashboardData;
@@ -359,9 +355,11 @@
       const labels = trend.length ? trend.map((x) => String(x.day || '').slice(5)) : ['暂无记录'];
       const values = trend.length ? trend.map((x) => Number(x.count || 0)) : [0];
       chartDisease.setOption({
+        animation: !instant,
+        animationDuration: 360,
         backgroundColor: 'transparent',
         tooltip: { trigger: 'axis', backgroundColor: pal.tooltipBg, borderColor: pal.tooltipBorder, textStyle: { color: pal.text } },
-        grid: { top: 24, right: 16, bottom: 28, left: 36 },
+        grid: { top: 24, right: 16, bottom: 32, left: 36 },
         xAxis: { type: 'category', data: labels, axisLabel: { color: pal.muted, fontSize: 11 }, axisLine: { lineStyle: { color: pal.grid } } },
         yAxis: { type: 'value', minInterval: 1, axisLabel: { color: pal.muted, fontSize: 11 }, splitLine: { lineStyle: { color: pal.grid } } },
         series: [{
@@ -370,10 +368,10 @@
           barMaxWidth: 24,
           data: values,
           itemStyle: {
-            borderRadius: [8, 8, 2, 2],
+            borderRadius: [6, 6, 2, 2],
             color: new window.echarts.graphic.LinearGradient(0, 0, 0, 1, [
-              { offset: 0, color: '#3b99ff' },
-              { offset: 1, color: '#0a74ff' },
+              { offset: 0, color: pal.accentTop },
+              { offset: 1, color: pal.accentBottom },
             ]),
           },
         }],
@@ -389,23 +387,39 @@
       const zScores = zList.length ? zList.map((z) => Number((z.latest_assessment || {}).ml_score || 0)) : [0];
       const zColors = zList.map((z) => {
         const g = (z.latest_assessment || {}).grade;
-        if (g === 'A') return '#10b981';
-        if (g === 'B') return '#0ea5e9';
-        if (g === 'C') return '#f59e0b';
-        return '#ef4444';
+        if (g === 'A') return pal.dark ? '#22b881' : '#0e7c5b';
+        if (g === 'B') return pal.dark ? '#38bdf8' : '#0284c7';
+        if (g === 'C') return '#d97706';
+        return '#c81e3a';
       });
       chartZones.setOption({
+        animation: !instant,
+        animationDuration: 360,
         backgroundColor: 'transparent',
         tooltip: { trigger: 'axis', backgroundColor: pal.tooltipBg, borderColor: pal.tooltipBorder, textStyle: { color: pal.text } },
-        grid: { top: 24, right: 16, bottom: 28, left: 38 },
-        xAxis: { type: 'category', data: zNames, axisLabel: { color: pal.muted, fontSize: 11, interval: 0 }, axisLine: { lineStyle: { color: pal.grid } } },
+        grid: { top: 24, right: 14, bottom: 40, left: 38 },
+        xAxis: {
+          type: 'category',
+          data: zNames,
+          axisLabel: {
+            color: pal.muted,
+            fontSize: 11,
+            interval: 0,
+            lineHeight: 14,
+            formatter: (v) => {
+              const s = String(v || '');
+              return s.length > 5 ? `${s.slice(0, 4)}\n${s.slice(4)}` : s;
+            },
+          },
+          axisLine: { lineStyle: { color: pal.grid } },
+        },
         yAxis: { type: 'value', max: 100, axisLabel: { color: pal.muted, fontSize: 11 }, splitLine: { lineStyle: { color: pal.grid } } },
         series: [{
           name: '适飞综合评分',
           type: 'bar',
-          barMaxWidth: 34,
-          data: zScores.map((v, i) => ({ value: Number(v.toFixed(1)), itemStyle: { color: zColors[i] || '#007aff', borderRadius: [8, 8, 2, 2] } })),
-          label: { show: true, position: 'top', color: pal.text, fontSize: 11, formatter: '{c}分' },
+          barMaxWidth: 32,
+          data: zScores.map((v, i) => ({ value: Number(v.toFixed(1)), itemStyle: { color: zColors[i] || pal.accentBottom, borderRadius: [6, 6, 2, 2] } })),
+          label: { show: true, position: 'top', color: pal.text, fontSize: 11.5, fontWeight: 600, formatter: '{c}分' },
         }],
       });
     }
@@ -476,7 +490,7 @@
   };
 
   window.addEventListener('fg:theme-change', () => {
-    if (document.getElementById('dash-chart-disease')) renderDashboardCharts();
+    if (document.getElementById('dash-chart-disease')) renderDashboardCharts(true);
   });
 
   window.addEventListener('resize', () => {

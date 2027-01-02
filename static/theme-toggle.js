@@ -30,7 +30,7 @@
         ? `${isLight ? MOON_SVG : SUN_SVG}<span>${label}</span>`
         : (isLight ? MOON_SVG : SUN_SVG);
       btn.setAttribute('aria-pressed', isLight ? 'false' : 'true');
-      btn.title = isLight ? '切换为深色液态玻璃主题' : '切换为浅色液态玻璃主题';
+      btn.title = isLight ? '切换为深色极简主题' : '切换为浅色极简主题';
       btn.setAttribute('aria-label', btn.title);
     }
     window.dispatchEvent(new CustomEvent('fg:theme-change', { detail: { theme: mode } }));
@@ -53,7 +53,7 @@
         const next = root.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
         applyTheme(next);
         if (typeof window.toast === 'function') {
-          window.toast(next === 'light' ? '已切换至浅色液态玻璃主题' : '已切换至深色液态玻璃主题');
+          window.toast(next === 'light' ? '已切换至浅色极简主题' : '已切换至深色极简主题');
         }
       });
     }

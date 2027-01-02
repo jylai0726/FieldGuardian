@@ -149,6 +149,8 @@
   const TAB_CONTAINERS = [
     { sel: '.panel-tabs', key: 'upload-tabs', active: 'button.active' },
     { sel: '.v2-tabs', key: 'v2-tabs', active: 'button.active, .btn.active' },
+    { sel: '.fg-routes-subnav', key: 'routes-subnav', active: 'button.active, .btn.active' },
+    { sel: '.fg-cockpit-zone-seg', key: 'cockpit-zones', active: '.lg-zone-chip.is-active' },
     { sel: '.da-tabs', key: 'da-tabs', active: 'button.active' },
     { sel: '.ml-scope-seg', key: 'ml-scope', active: 'button.active' },
     { sel: '.ml-tabs', key: 'ml-tabs', active: 'button.active, .btn.active' },
@@ -169,7 +171,7 @@
     };
   }
 
-  function syncSingleTabLens(container, cacheKey, activeSelector) {
+  function syncSingleTabLens(container, cacheKey, activeSelector, opts = {}) {
     if (!container || !container.isConnected) return;
     const active = container.querySelector(activeSelector);
     if (!active) return;
@@ -187,13 +189,14 @@
     if (toRect.width <= 0 || toRect.height <= 0) return;
 
     const prevRect = lensRectCache.get(cacheKey);
+    lens.getAnimations().forEach((a) => a.cancel());
     lens.style.width = `${toRect.width.toFixed(1)}px`;
     lens.style.height = `${toRect.height.toFixed(1)}px`;
     lens.style.transform = `translate3d(${toRect.left.toFixed(1)}px, ${toRect.top.toFixed(1)}px, 0)`;
     lens.classList.add('is-ready');
     container.classList.add('fg-lens-ready');
 
-    if (prevRect && !prefersReducedMotion() && typeof lens.animate === 'function') {
+    if (!opts.instant && prevRect && !prefersReducedMotion() && typeof lens.animate === 'function') {
       const dx = prevRect.left - toRect.left;
       const dy = prevRect.top - toRect.top;
       const sx = toRect.width > 0 ? prevRect.width / toRect.width : 1;
@@ -209,7 +212,6 @@
           const csy = (1 + (sy - 1) * inv).toFixed(4);
           return { transform: `translate3d(${x}px, ${y}px, 0) scale(${csx}, ${csy})` };
         });
-        lens.getAnimations().forEach((a) => a.cancel());
         lens.animate(frames, { duration, easing: 'linear', fill: 'none' });
       }
     }
@@ -217,14 +219,14 @@
     lensRectCache.set(cacheKey, toRect);
   }
 
-  function syncAllTabLenses(root = document) {
+  function syncAllTabLenses(root = document, opts = {}) {
     for (const cfg of TAB_CONTAINERS) {
       const nodes = root === document
         ? document.querySelectorAll(cfg.sel)
         : (root.matches?.(cfg.sel) ? [root] : root.querySelectorAll(cfg.sel));
       nodes.forEach((el, idx) => {
         const key = idx === 0 ? cfg.key : `${cfg.key}-${idx}`;
-        syncSingleTabLens(el, key, cfg.active);
+        syncSingleTabLens(el, key, cfg.active, opts);
       });
     }
   }
@@ -385,10 +387,22 @@
     rollNumber(el, toText, { ...opts, from: fromText });
   }
 
-  function animateSvgRing(circleEl, targetOffset, duration = 420) {
+  function buildZeroStartText(targetStr) {
+    const slashIdx = targetStr.indexOf('/');
+    if (slashIdx > 0) {
+      const left = targetStr.slice(0, slashIdx).replace(/\d/g, '0');
+      return left + targetStr.slice(slashIdx);
+    }
+    return targetStr.replace(/\d/g, '0');
+  }
+
+  function animateSvgRing(circleEl, targetOffset, duration = 520, opts = {}) {
     if (!circleEl || !circleEl.isConnected) return;
     const key = circleEl.dataset.fgRingKey || '';
-    const prev = key && numberCache.has(`ring:${key}`) ? Number(numberCache.get(`ring:${key}`)) : NaN;
+    const hasPrev = key && numberCache.has(`ring:${key}`);
+    const prev = hasPrev
+      ? Number(numberCache.get(`ring:${key}`))
+      : (opts.enterFrom != null ? Number(opts.enterFrom) : NaN);
     if (key) numberCache.set(`ring:${key}`, String(targetOffset));
 
     if (prefersReducedMotion() || !Number.isFinite(prev) || Math.abs(prev - targetOffset) < 0.5) {
@@ -414,13 +428,26 @@
       const val = el.dataset.fgNumTarget ?? el.textContent.trim();
       const flash = el.dataset.fgNumFlash === '1';
       const invertFlash = el.dataset.fgNumInvert === '1';
+      const rollEnter = el.dataset.fgRollEnter === '1';
       if (key) {
+        const hadPrev = numberCache.has(key);
+        const numericVal = parseNumericValue(val);
+        if (!hadPrev && rollEnter && Number.isFinite(numericVal) && numericVal > 0) {
+          const fromZero = buildZeroStartText(val);
+          if (fromZero !== val) {
+            rollNumber(el, val, { key, from: fromZero, duration: 500, flash: false });
+            return;
+          }
+        }
         rollNumber(el, val, { key, flash, invertFlash });
       }
     });
     root.querySelectorAll('[data-fg-ring-key][data-fg-ring-target]').forEach((ringEl) => {
       const target = Number(ringEl.dataset.fgRingTarget);
-      if (Number.isFinite(target)) animateSvgRing(ringEl, target);
+      if (Number.isFinite(target)) {
+        const dashTotal = Number(ringEl.getAttribute('stroke-dasharray')) || 263.89;
+        animateSvgRing(ringEl, target, 540, { enterFrom: dashTotal });
+      }
     });
   }
 
@@ -686,6 +713,29 @@
 
   function triggerPageEnter(mainEl) {
     if (!mainEl || prefersReducedMotion()) return;
+    const direct = [...mainEl.children].filter((el) => el.nodeType === 1 && !el.classList.contains('loading'));
+    const bands = direct.length === 1 && direct[0].children.length >= 2
+      ? [...direct[0].children].filter((el) => el.nodeType === 1)
+      : direct;
+
+    if (bands.length >= 2 && typeof bands[0].animate === 'function') {
+      bands.slice(0, 6).forEach((el, idx) => {
+        el.animate(
+          [
+            { opacity: 0, transform: 'translate3d(0, 10px, 0)' },
+            { opacity: 1, transform: 'translate3d(0, 0, 0)' },
+          ],
+          {
+            duration: 270,
+            delay: idx * 40,
+            easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
+            fill: 'backwards',
+          },
+        );
+      });
+      return;
+    }
+
     mainEl.classList.remove('fg-page-enter');
     void mainEl.offsetWidth;
     mainEl.classList.add('fg-page-enter');

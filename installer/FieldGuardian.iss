@@ -3,7 +3,7 @@
 
 #define MyAppName "基于YOLO的农田卫士影像自动分析系统"
 #ifndef MyAppVersion
-  #define MyAppVersion "4.9.0"
+  #define MyAppVersion "4.10.0"
 #endif
 #define MyAppPublisher "FieldGuardian 404 Squad"
 #define MyAppExeName "FieldGuardian.exe"

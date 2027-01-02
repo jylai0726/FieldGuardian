@@ -54,6 +54,9 @@ jobs:
           node --check static/disease-atlas.js
           node --check static/guided-demo.js
           node --check static/liquid-glass-fx.js
+          node --check static/motion-core.js
+          node --check static/drag-feel.js
+          node --check static/layout-polish.js
           node --check static/login.js
           node --check static/dashboard.js
 

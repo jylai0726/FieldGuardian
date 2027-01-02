@@ -13,7 +13,7 @@ let mlCharts = [];
 let mlReqSeq = 0;
 let mlResizeTimer = null;
 
-const mlColors = ['#007aff', '#149a68', '#e58a18', '#e02f52', '#6366f1', '#0ea5e9', '#c07a1a', '#8b5cf6'];
+const mlColors = ['#0e7c5b', '#0284c7', '#d97706', '#c81e3a', '#6366f1', '#0d9488', '#b45309', '#7c3aed'];
 const mlPercent = v => (v != null && Number.isFinite(Number(v))) ? `${(Number(v) * 100).toFixed(1)}%` : '—';
 
 function mlTheme() {
@@ -21,43 +21,43 @@ function mlTheme() {
   return isLight
     ? {
         isLight: true,
-        text: '#1d1d1f',
-        textSub: '#3a3a42',
-        muted: '#63636c',
-        tooltipBg: 'rgba(255, 255, 255, 0.94)',
-        tooltipBorder: 'rgba(15, 23, 42, 0.12)',
-        tooltipText: '#1d1d1f',
-        splitLine: 'rgba(15, 23, 42, 0.075)',
-        axisLine: 'rgba(15, 23, 42, 0.16)',
+        text: '#111815',
+        textSub: '#3b4a44',
+        muted: '#66756f',
+        tooltipBg: 'rgba(255, 255, 255, 0.98)',
+        tooltipBorder: 'rgba(17, 24, 21, 0.12)',
+        tooltipText: '#111815',
+        splitLine: 'rgba(17, 24, 21, 0.065)',
+        axisLine: 'rgba(17, 24, 21, 0.14)',
         itemBorder: '#ffffff',
-        heatRange: ['#eef4fc', '#b6d8ff', '#4b9cff', '#0062e6'],
-        heatLabel: '#1d1d1f',
-        calEmpty: '#eef1f7',
+        heatRange: ['#eef7f3', '#a7dec7', '#2fa980', '#0e7c5b'],
+        heatLabel: '#111815',
+        calEmpty: '#eff2f0',
         calBorder: '#ffffff',
-        calSplit: 'rgba(15, 23, 42, 0.12)',
-        boxFill: 'rgba(0, 122, 255, 0.16)',
-        boxBorder: '#007aff',
+        calSplit: 'rgba(17, 24, 21, 0.10)',
+        boxFill: 'rgba(14, 124, 91, 0.16)',
+        boxBorder: '#0e7c5b',
         exportBg: '#ffffff',
       }
     : {
         isLight: false,
-        text: '#f5f5f7',
-        textSub: '#d1d3dc',
-        muted: '#989aa6',
-        tooltipBg: 'rgba(24, 26, 34, 0.94)',
-        tooltipBorder: 'rgba(255, 255, 255, 0.16)',
-        tooltipText: '#f5f5f7',
-        splitLine: 'rgba(255, 255, 255, 0.08)',
-        axisLine: 'rgba(255, 255, 255, 0.18)',
-        itemBorder: '#181a22',
-        heatRange: ['#161a24', '#163866', '#2675e6', '#7ac0ff'],
-        heatLabel: '#f5f5f7',
-        calEmpty: '#1b1e28',
-        calBorder: '#090a0e',
-        calSplit: 'rgba(255, 255, 255, 0.15)',
-        boxFill: 'rgba(50, 145, 255, 0.22)',
-        boxBorder: '#5aa8ff',
-        exportBg: '#090a0e',
+        text: '#f1f5f3',
+        textSub: '#c5d1cc',
+        muted: '#84948d',
+        tooltipBg: 'rgba(20, 25, 23, 0.96)',
+        tooltipBorder: 'rgba(255, 255, 255, 0.14)',
+        tooltipText: '#f1f5f3',
+        splitLine: 'rgba(255, 255, 255, 0.065)',
+        axisLine: 'rgba(255, 255, 255, 0.15)',
+        itemBorder: '#141917',
+        heatRange: ['#141b18', '#154434', '#1d8a64', '#34d399'],
+        heatLabel: '#f1f5f3',
+        calEmpty: '#191f1d',
+        calBorder: '#0b0e0d',
+        calSplit: 'rgba(255, 255, 255, 0.12)',
+        boxFill: 'rgba(34, 184, 129, 0.22)',
+        boxBorder: '#22b881',
+        exportBg: '#0b0e0d',
       };
 }
 
@@ -220,11 +220,15 @@ analyticsDashboard = async function () {
 
   const hasActiveFilters = Object.values(mlFilters).some(v => v !== '' && v != null);
 
+  const splitInline = scope === 'all' && d.scope_split
+    ? ` · 真实 ${d.scope_split.real.total}（复核 ${mlPercent(d.scope_split.real.review_coverage)}） / 演示 ${d.scope_split.demo.total}`
+    : '';
+
   return `
     <div class="ml-topbar-row">
       <div class="ml-topbar-title">
         <h1>识别结果分析</h1>
-        <span>${esc(d.date_rule || '')}</span>
+        <span>${esc(d.date_rule || '')}${esc(splitInline)}</span>
       </div>
       <div class="ml-chart-controls">
         <div class="ml-scope-seg" role="group" aria-label="业务范围切换">
@@ -240,31 +244,25 @@ analyticsDashboard = async function () {
     </div>
 
     ${scope === 'demo' ? '<div class="ml-demo-banner"><strong>演示记录视图：</strong>当前指标、图表与导出均限定在演示数据范围内，与真实业务隔离。</div>' : ''}
-    ${scope === 'all' && d.scope_split ? `
-      <div class="ml-split-ribbon">
-        <span><strong>真实业务：</strong>保存 ${d.scope_split.real.total} · 预测 ${d.scope_split.real.predicted} · 复核 ${d.scope_split.real.reviewed}（${mlPercent(d.scope_split.real.review_coverage)}）· 通知 ${d.scope_split.real.notifications}</span>
-        <span class="ml-split-sep" aria-hidden="true">|</span>
-        <span><strong>演示记录（隔离）：</strong>保存 ${d.scope_split.demo.total} · 预测 ${d.scope_split.demo.predicted} · 复核 ${d.scope_split.demo.reviewed}（${mlPercent(d.scope_split.demo.review_coverage)}）· 通知 ${d.scope_split.demo.notifications}</span>
-      </div>` : ''}
 
-    <form id="ml-filter-form" class="panel ml-filter ${hasActiveFilters ? '' : 'is-mobile-collapsed'}">
-      <label>作物<select name="crop">${cropOptions(mlFilters.crop || '', '全部作物', true)}</select></label>
-      <label>田块<select name="field_id"><option value="">全部田块</option>${fields.map(f => `<option value="${f.id}" ${String(mlFilters.field_id) === String(f.id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></label>
-      <label>病害<select name="label"><option value="">全部类别</option>${labels.map(l => `<option ${mlFilters.label === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label>上传起始<input name="from" type="date" value="${esc(mlFilters.from || '')}"></label>
-      <label>上传结束<input name="to" type="date" value="${esc(mlFilters.to || '')}"></label>
-      <label>模型版本<select name="model_version"><option value="">全部版本</option>${versions.map(v => `<option value="${esc(v)}" ${mlFilters.model_version === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>
+    <form id="ml-filter-form" class="fg-ml-filter-strip ${hasActiveFilters ? '' : 'is-mobile-collapsed'}">
+      <select name="crop" aria-label="筛选作物">${cropOptions(mlFilters.crop || '', '全部作物', true)}</select>
+      <select name="field_id" aria-label="筛选田块"><option value="">全部田块</option>${fields.map(f => `<option value="${f.id}" ${String(mlFilters.field_id) === String(f.id) ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
+      <select name="label" aria-label="筛选病害类别"><option value="">全部病害</option>${labels.map(l => `<option ${mlFilters.label === l ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
+      <input name="from" type="date" aria-label="上传起始日期" title="上传起始日期" value="${esc(mlFilters.from || '')}">
+      <input name="to" type="date" aria-label="上传结束日期" title="上传结束日期" value="${esc(mlFilters.to || '')}">
+      <select name="model_version" aria-label="筛选模型版本"><option value="">全部版本</option>${versions.map(v => `<option value="${esc(v)}" ${mlFilters.model_version === v ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>
       <div class="ml-filter-actions">
-        <button class="btn primary" type="submit">筛选</button>
+        <button class="btn" type="submit">筛选</button>
         <button class="btn link-btn" type="button" data-ml-reset>重置</button>
       </div>
     </form>
 
     <div class="ml-kpis">
-      <div class="ml-kpi"><small>已保存照片</small><strong data-fg-num-key="ml-total" data-fg-num-flash="1">${d.total}</strong><span>当前范围未删除成功上传</span></div>
-      <div class="ml-kpi"><small>已完成预测</small><strong data-fg-num-key="ml-predicted" data-fg-num-flash="1">${d.predicted}</strong><span>每张照片仅取最新预测</span></div>
-      <div class="ml-kpi"><small>复核覆盖率</small><strong data-fg-num-key="ml-coverage" data-fg-num-flash="1">${mlPercent(d.review_coverage)}</strong><span>有效复核 ${d.reviewed} / ${d.predicted}${d.flagged_pending_review > 0 ? `<em class="ml-kpi-alert-pill">告警待办 ${d.flagged_pending_review}</em>` : ` · 未复核 ${d.unreviewed_predicted}`}</span></div>
-      <div class="ml-kpi"><small>已通知照片</small><strong data-fg-num-key="ml-notifications" data-fg-num-flash="1">${d.notifications}</strong><span>关联当前有效复核${d.historical_notifications ? ` · 旧历史 ${d.historical_notifications}` : ''}</span></div>
+      <div class="ml-kpi"><small>已保存照片</small><strong data-fg-num-key="ml-total" data-fg-num-flash="1" data-fg-roll-enter="1">${d.total}</strong><span>当前范围未删除成功上传</span></div>
+      <div class="ml-kpi"><small>已完成预测</small><strong data-fg-num-key="ml-predicted" data-fg-num-flash="1" data-fg-roll-enter="1">${d.predicted}</strong><span>每张照片仅取最新预测</span></div>
+      <div class="ml-kpi"><small>复核覆盖率</small><strong data-fg-num-key="ml-coverage" data-fg-num-flash="1" data-fg-roll-enter="1">${mlPercent(d.review_coverage)}</strong><span>有效复核 ${d.reviewed} / ${d.predicted}${d.flagged_pending_review > 0 ? `<em class="ml-kpi-alert-pill">告警待办 ${d.flagged_pending_review}</em>` : ` · 未复核 ${d.unreviewed_predicted}`}</span></div>
+      <div class="ml-kpi"><small>已通知照片</small><strong data-fg-num-key="ml-notifications" data-fg-num-flash="1" data-fg-roll-enter="1">${d.notifications}</strong><span>关联当前有效复核${d.historical_notifications ? ` · 旧历史 ${d.historical_notifications}` : ''}</span></div>
     </div>
 
     <div class="ml-filters-note">
@@ -348,8 +346,14 @@ function buildBusinessOption(key) {
           crop: x.crop,
           labelName: x.label,
           itemStyle: {
-            color: x.bucket_type === 'healthy' ? '#149a68' : x.bucket_type === 'rejected' ? '#e02f52' : x.bucket_type === 'no_candidate' ? '#8c909c' : '#007aff',
-            borderRadius: [0, 6, 6, 0],
+            color: x.bucket_type === 'healthy'
+              ? (t.isLight ? '#0e7c5b' : '#22b881')
+              : x.bucket_type === 'rejected'
+                ? '#c81e3a'
+                : x.bucket_type === 'no_candidate'
+                  ? '#84948d'
+                  : (t.isLight ? '#2b7aa0' : '#38bdf8'),
+            borderRadius: [0, 5, 5, 0],
           },
         })),
       }],

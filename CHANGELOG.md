@@ -2,6 +2,18 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.10.0] - 2027-01-02
+
+### Added & Changed (Linear × Apple HIG 极简旗舰工作台重构、物理动效引擎、拖拽手势与桌面端同步)
+- **全新极简旗舰视觉体系与左侧通栏可折叠外壳（[flagship-ui.css](static/flagship-ui.css)、[index.html](templates/index.html)、[layout-polish.js](static/layout-polish.js)、[theme-toggle.js](static/theme-toggle.js)）**：移除厚重毛玻璃盒、暖色焦散阴影与高饱和蓝渐变按钮堆砌，升级为纯净暖灰白 / 线性深炭黑画布 + 精细 `1px` 线框 + 克制的**精准农业翡翠绿主色**（`#0E7C5B` / 深色 `#22B881`）；改为左侧通栏可折叠侧边栏（`228px ↔ 64px`，支持 `[` 快捷键与持久化）+ 52px 极简粘性顶栏（移除冗余 `.contextbar` 面包屑横条、将搜索与 `Ctrl+K` 合并并将主题/全屏/演示/切号收敛至右上角账户菜单）。
+- **4 大高频核心页骨架大改版（[dashboard.js](static/dashboard.js)、[v2.js](static/v2.js)、[model-insights.js](static/model-insights.js)、[app.js](static/app.js)）**：
+  - **`#dashboard` 全域数据大屏**：无框页头 + 单容器 4 列细线 KPI 指标条 + `1.6fr : 360px` 非对称布局 + 翡翠绿/青色图表重绘（解决长地块名 X 轴重叠与深色即时重绘），并将臃肿通栏 AI 栏精简移入右侧辅助栏。
+  - **`#cockpit` 环境感知与适飞总览**：将同步控制、动态航拍开关、新增地区与地块切换分段条移出航拍画面，保留纯净地块图与底部高对比 HUD；右侧三张玻璃盒合并为 1 个细线遥测面板 + 4 列紧凑闭环计数条。
+  - **`#analytics` 识别结果分析**：将上方 7 层控制条压缩为 3 层结构（标题与范围同行 + 单行 30px 无框内联筛选条 + 紧凑 4 列细线 KPI + Linear 下划线视图签），核心图表在 `1366×768` 首屏完整露出。
+  - **`#routes` 智能路由与复核中心**：修正标题与下划线子导航层级，重构 2 栏 5 步连线 Agent 推理轨迹决策卡与候选模型评分榜。
+- **零依赖物理动效引擎与拖拽/手势交互（[motion-core.js](static/motion-core.js)、[motion-core.css](static/motion-core.css)、[drag-feel.js](static/drag-feel.js)、[drag-feel.css](static/drag-feel.css)、[layout-polish.css](static/layout-polish.css)）**：纯原生实现 Bézier 缓动、阻尼弹簧与 FLIP 滑动指示器、首屏 KPI 数字滚动与 SVG 评分环入场、路由区块错峰浮现、异步按钮状态反馈、高危删除 **0.8s 长按确认**、上传队列指针/键盘无障碍拖拽排序、磁吸拖放区、病害双槽拖拽对比及抽屉轻扫关闭；100% 严格 CSP 合规并支持 `prefers-reduced-motion` 与移动端 GPU 模糊节流。
+- **工程、文档与发行版同步**：补齐 [.github/workflows/ci.yml](.github/workflows/ci.yml) 对新增 3 个前端脚本的 `node --check` 检查（共 21 个 JS）；更新 `v4.10` 双主题 Banner、13 张全新旗舰实机截图、[README.md](README.md) 与 [README_DESKTOP.md](README_DESKTOP.md)，并重新构建发布 `v4.10.0` Windows 安装包、绿色便携包与轻量源码包。
+
 ## [4.9.0] - 2027-01-02
 
 ### Added & Changed (多用户权限协同、液态玻璃数据大屏首页、90 FPS 外接摄像头与独立发行版上线)
