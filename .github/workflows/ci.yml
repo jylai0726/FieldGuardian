@@ -54,6 +54,8 @@ jobs:
           node --check static/disease-atlas.js
           node --check static/guided-demo.js
           node --check static/liquid-glass-fx.js
+          node --check static/login.js
+          node --check static/dashboard.js
 
       - name: Run full Pytest suite (architecture + ODP modules + FieldGuardian business)
         run: uv run pytest

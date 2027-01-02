@@ -5,6 +5,6 @@ from importlib.metadata import PackageNotFoundError, version
 try:
     __version__ = version("fieldguardian")
 except PackageNotFoundError:  # 未安装直接导入源码时的兜底
-    __version__ = "4.4.0"
+    __version__ = "4.9.0"
 
 __all__ = ["__version__"]

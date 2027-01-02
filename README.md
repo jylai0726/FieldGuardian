@@ -23,7 +23,7 @@
   <img src="https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.12" />
   <img src="https://img.shields.io/badge/ONNX%20Runtime-CPU%2010ms-005CED?style=flat-square&logo=onnx&logoColor=white" alt="ONNX Runtime" />
   <img src="https://img.shields.io/badge/AI%20Agent-20%20Tools%20%C2%B7%2021%20MCP-10B981?style=flat-square" alt="AI Agent 20 Tools" />
-  <img src="https://img.shields.io/badge/Pytest-187%20Passed-16A34A?style=flat-square" alt="187 Tests Passed" />
+  <img src="https://img.shields.io/badge/Pytest-190%20Passed-16A34A?style=flat-square" alt="190 Tests Passed" />
   <img src="https://img.shields.io/badge/Architecture-ODPlatform%203--Layer-6366F1?style=flat-square" alt="ODPlatform 3-Layer Architecture" />
   <img src="https://img.shields.io/badge/UI-Apple%20Liquid%20Glass-3291FF?style=flat-square" alt="Apple Liquid Glass UI" />
 </p>
@@ -45,24 +45,25 @@
 
 > **农田卫士（FieldGuardian）** 是一套面向小麦、玉米、大豆病害监测与农艺处置全流程的 **「巡—诊—治—评」全闭环智能农田工作台**（Web + 原生 Windows 桌面端 + 统一 `fg` 命令行平台）。
 >
-> 当前版本基于 **ODPlatform 三层包工程架构**（`src/fieldguardian/{common,reset,data,app,cli}` + `uv` / `uv.lock` + 统一 `fg` CLI），已完成：
+> 当前版本基于 **ODPlatform 三层包工程架构**（`src/fieldguardian/{common,reset,data,app,cli}` + `uv` / `uv.lock` + 统一 `fg` CLI），已完成 **v4.9.0 全量发版**：
+> - **v4.9.0 多用户协同、数据大屏首页与 90 FPS 巡检**：新增 `/register` 自助注册（禁注管理员）与登录页四角色一键演示切换（`404`/`tech`/`pilot`/`viewer`）、按角色动态侧边栏与路由守卫；将苹果风液态玻璃「全域数据大屏」设为默认首页并内置角色化 AI 指令条与右下角全局悬浮 AI 胶囊；重构 90 FPS 外接摄像头三线程解耦链路（Windows `MSMF` + `MJPG`），并补充模型档案训练数据溯源摘要与专项界面优化。
 > - **v4.8 苹果风液态玻璃工作台**：全新三层光学玻璃材质（磨砂卡 / 凸面胶囊按钮 / 内凹悬浮透镜标签）、动态航拍微动效驾驶舱、鼠标镜面高光追踪、浅色默认与黑曜石深色一键切换，全站 100% 严格 CSP 合规并适配 390px 移动端。
 > - **v4.7 三大业务模块与独立复验**：升级**模型档案中心**（2×2 四卡 + 检测插件 + 五页签抽屉）、**病害图鉴与河南发生日历**（20 类 47 张本地开源授权参考图 + 9 条官方调查事件）与**识别结果分析看板**（万条热态 334 ms + 首屏双图 + 钻取/分页/一致导出）。
-> - **双引擎 AI 农艺副驾驶与 CI 全绿门禁**：拓展至 **20 个领域工具 / 21 个 MCP 工具 / 40 项评测用例**；修复 Windows `cp1252` 下 `fg` CLI 中文输出编码崩溃，**GitHub Actions Quality Gate 全绿通过（187/187 Pytest）**。
+> - **双引擎 AI 农艺副驾驶与 CI 全绿门禁**：拓展至 **20 个领域工具 / 21 个 MCP 工具 / 40 项评测用例**；修复 Windows `cp1252` 下 `fg` CLI 中文输出编码崩溃，**GitHub Actions Quality Gate 全绿通过（190/190 Pytest）**。
 
 ---
 
-## 📦 桌面版下载与运行
+## 📦 桌面版下载与运行（v4.9.0 Latest）
 
-面向 Windows 10 / 11（64 位）提供**零 Python / Anaconda / PyTorch 依赖**的独立发行版，内置视觉与适飞 ONNX/ML 模型及示例数据库：
+面向 Windows 10 / 11（64 位）提供**零 Python / Anaconda / PyTorch 依赖**的独立发行版，内置最新 v4.9.0 液态玻璃数据大屏、多用户权限协同、90 FPS 外接摄像头支持、ONNX/ML 模型及示例数据库：
 
 | 发行格式 | 体积 | 适用场景 | 获取方式 |
 | :--- | :---: | :--- | :---: |
-| **Windows 安装包（GitHub Releases）** | **~139.6 MB** | 免管理员权限向导安装，自动创建桌面与开始菜单快捷方式 | [⬇️ 前往 Releases 下载](https://github.com/jylai0726/FieldGuardian/releases/latest) |
-| **绿色免安装压缩包（GitHub Releases）** | **~184.6 MB** | 解压即运行 `FieldGuardian.exe`（解压体积 ~397 MB），适合答辩演示 | [⬇️ 前往 Releases 获取](https://github.com/jylai0726/FieldGuardian/releases/latest) |
-| **源码运行 / 本地构建最新版（含 v4.8 液态玻璃）** | — | 体验最新液态玻璃界面、47 张图鉴与 20 工具 AI 副驾驶 | 见 [源码开发与打包构建](#-源码开发与打包构建) |
+| **Windows 安装包（`FieldGuardian-Desktop-Setup-4.9.0.exe`）** | **137.82 MB** | 免管理员权限向导安装，自动创建桌面与开始菜单快捷方式 | [⬇️ 下载 v4.9.0 安装包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
+| **绿色免安装压缩包（`FieldGuardian-Desktop-Lite-v4.9.0-win64-portable.zip`）** | **180.38 MB** | 解压即运行 `FieldGuardian.exe`（零 Python 依赖），适合答辩演示 | [⬇️ 下载 v4.9.0 便携版](https://github.com/jylai0726/FieldGuardian/releases/latest) |
+| **轻量无数据集可运行源码包（`FieldGuardian-Source-Lite-v4.9.0.zip`）** | **38.61 MB** | 剔除训练数据集与冗余缓存，含 ONNX/适飞权重，适合源码审阅与二次开发 | [⬇️ 下载 v4.9.0 轻量源码包](https://github.com/jylai0726/FieldGuardian/releases/latest) |
 
-> **提示**：GitHub Releases 预构建包尚未随本次 `v4.7 / v4.8` 源码同步重新发版；如需体验最新**苹果风液态玻璃 UI、动态航拍驾驶舱与三模块升级**，请拉取 `main` 分支并通过 `uv run fg serve` 或本地构建脚本运行。默认本地演示账号 `404` / 密码 `123456`。
+> **提示**：v4.9.0 Releases 预构建包已完整同步至最新主分支，内置 `SHA256SUMS.txt` 校验文件。登录界面支持自助注册与四角色一键演示切换（统一密码 `123456`）：管理员 `404` / 植保技术师 `tech` / 飞手运维员 `pilot` / 只读访客 `viewer`。
 
 ---
 
@@ -271,7 +272,7 @@ uv run fg serve --open-browser --with-phone-gateway
 uv run fg desktop
 ```
 
-- 默认演示账号：`404` / 密码：`123456`
+- 内置四角色演示账号（登录页支持一键切换与自助注册，统一密码 `123456`）：管理员 `404` / 植保技术师 `tech` / 飞手运维员 `pilot` / 只读访客 `viewer`
 - 快捷操作：**`Ctrl+J`** 打开 AI 农艺副驾驶 · **`Ctrl+K`** 全局命令面板 · **`Alt+P`** 进入 16:9 汇报指挥大屏 · 顶部日/月图标一键切换浅色 / 黑曜石深色液态玻璃主题
 
 ### 2. 质量闸门、评测与打包构建
@@ -291,7 +292,7 @@ uv run fg agent alerts
 uv run fg agent eval
 uv run fg agent mcp
 
-# 完整质量闸门（192 文件格式化 + ruff 检查 + 187 项 pytest 测试）
+# 完整质量闸门（193 文件格式化 + ruff 检查 + 190 项 pytest 测试）
 uv run ruff format --check
 uv run ruff check
 uv run pytest
@@ -320,9 +321,9 @@ FieldGuardian/
 ├── static/ & templates/            # Apple Liquid Glass v4.8 (liquid-glass-theme.css / fx.js)、47 张病害图鉴、AI 副驾驶、Three.js 3D
 ├── scripts/                        # ONNX 打包、三模块 QA 核验、E2E 与训练评测脚本
 ├── installer/FieldGuardian.iss     # Inno Setup 6 Windows 安装程序脚本
-├── tests/                          # 26 个测试文件 / 187 项测试（架构、ODP、闭环、Agent、三模块与 cp1252 CLI 回归）
+├── tests/                          # 27 个测试文件 / 190 项测试（架构、ODP、闭环、Agent、多用户、三模块与 cp1252 CLI 回归）
 ├── docs/                           # 工程架构、ADR、评测基准、独立复验报告与液态玻璃实机截图
-└── .github/workflows/ci.yml        # Windows UTF-8 强化版 Quality Gate（uv + ruff + 16 JS + 187 pytest + fg check）
+└── .github/workflows/ci.yml        # Windows UTF-8 强化版 Quality Gate（uv + ruff + 18 JS + 190 pytest + fg check）
 ```
 
 </details>
@@ -342,7 +343,7 @@ FieldGuardian/
 | [docs/current-status.md](docs/current-status.md) | 当前已实现能力与使用边界汇总 |
 | [README_DESKTOP.md](README_DESKTOP.md) | 桌面端专属能力说明、快捷键、拖拽上传与故障排查 |
 | [docs/model-contract.md](docs/model-contract.md) / [docs/reproduce.md](docs/reproduce.md) | 模型契约、两阶段重训、ONNX 导出与评测复现步骤 |
-| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.8） |
+| [CHANGELOG.md](CHANGELOG.md) | 版本演进记录（v2.0 → v4.9） |
 
 ---
 

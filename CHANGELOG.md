@@ -2,6 +2,15 @@
 
 All notable changes to **FieldGuardian（农田卫士）** are documented in this file.
 
+## [4.9.0] - 2027-01-02
+
+### Added & Changed (多用户权限协同、液态玻璃数据大屏首页、90 FPS 外接摄像头与独立发行版上线)
+- **多用户自助注册与四角色演示工作台（[auth.py](src/fieldguardian/app/auth.py)、[rbac.py](src/fieldguardian/app/rbac.py)、[login.html](templates/login.html)、[app.js](static/app.js)、[governance.js](static/governance.js)）**：新增 `/register` 与 `/api/auth/register` 自助注册接口（硬性禁止普通页面注册管理员）、管理员重置密码/删号及四角色权限矩阵；启动自动预置 `404`（系统管理员）/ `tech`（植保技术师）/ `pilot`（飞手运维员）/ `viewer`（只读访客）四套演示账号并在登录页直接提供一键切换卡片；按当前角色动态渲染侧边栏菜单、专属待办与越权路由守卫。
+- **「全域数据大屏」默认首页与全站显眼 AI 智能体触达（[dashboard.js](static/dashboard.js)、[dashboard.css](static/dashboard.css)、[agent.js](static/agent.js)、[index.html](templates/index.html)）**：将苹果风液态玻璃数据大屏（`#dashboard`）升级为默认首页（支持浅/深主题与一键 16:9 全屏投屏），内置角色化 AI 指令条与快捷提示芯片，并在全站右下角新增随手可点的悬浮液态玻璃 AI 胶囊（`#fg-agent-fab`，同步主动预警红点）。
+- **90 FPS 外接摄像头三线程解耦链路（[camera.py](src/fieldguardian/app/frame_source/sources/camera.py)、[camera_service.py](src/fieldguardian/app/camera_service.py)、[v2.js](static/v2.js)）**：Windows 默认启用 `MSMF` + `MJPG` 与单帧缓冲区、移除 `30 FPS` 硬上限，将原始采集、按需 MJPEG 编码与异步零拷贝推理拆分为三线程解耦架构，前端支持目标帧率/编码选择与采集/预览双帧率 HUD。
+- **模型档案数据溯源与界面专项优化（[model_archives.py](src/fieldguardian/app/model_archives.py)、[model-registry.js](static/model-registry.js)、[disease-atlas.css](static/disease-atlas.css)、[model-insights.css](static/model-insights.css)）**：为模型注册卡片新增训练数据类型、采集时间、采集地点与样本规模溯源摘要条，并专项优化病害图鉴、识别分析、数据大屏与桌面端窗口排版。
+- **工程与发版同步**：修复 [scripts/build_desktop_lite.ps1](scripts/build_desktop_lite.ps1) 在 PowerShell 5.1 下的内联脚本引号转义；新增 [test_multiuser_dashboard_ux.py](tests/test_multiuser_dashboard_ux.py) 使全量测试增至 **190 项**；正式构建并上线 `v4.9.0` Windows 安装包、免 Python 绿色便携包与无数据集轻量源码包。
+
 ## [4.8.0-ui] - 2026-12-29
 
 ### Added & Changed (Apple Liquid Glass 全站 UI 重构与 Windows CI 修复)
